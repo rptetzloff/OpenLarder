@@ -4,6 +4,7 @@ import CoverThumb from "../components/CoverThumb.vue";
 import EquipmentListsPicker from "../components/EquipmentListsPicker.vue";
 import LarderPicker from "../components/LarderPicker.vue";
 import OptionList from "../components/OptionList.vue";
+import ShelfChooseBar from "../components/ShelfChooseBar.vue";
 import { KINDS, listTags, type Tag } from "../tags";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { findBooks } from "../books";
@@ -652,6 +653,14 @@ onMounted(async () => {
     arriving.value = false;
   }
 });
+
+// Ticking books recipes come from, to put on your shelf or want list at
+// once (*Ray, 2026-12-06: "tick books in lists"*): books only.
+const choosing = ref(false);
+const ticked = ref<string[]>([]);
+const anyBooks = computed(
+  () => result.value?.recipes.some((r) => r.source_kind === "book") ?? false,
+);
 </script>
 
 <template>
@@ -1112,6 +1121,19 @@ onMounted(async () => {
           <p v-else-if="result.total === 0" class="status">
             Nothing matched. If the book isn't indexed yet, <a href="/requests">request it</a>.
           </p>
+          <!-- Ticking the books recipes are from, for your shelf (*Ray,
+               2026-12-06: "tick books in lists"*). A book's box ticks it
+               wherever it's listed; kept across pages and searches. -->
+          <p v-if="user && (anyBooks || choosing)" class="choose-toggle">
+            <button
+              type="button"
+              class="secondary small"
+              :aria-pressed="choosing"
+              @click="choosing = !choosing"
+            >
+              Check books for your shelf
+            </button>
+          </p>
           <ul class="hits">
             <li v-for="r in result.recipes" :key="r.id" class="hit">
               <CoverThumb :src="r.cover_url" :title="r.source_title" />
@@ -1125,6 +1147,10 @@ onMounted(async () => {
                     · Equipment not recorded</template
                   >
                 </p>
+                <label v-if="choosing && r.source_kind === 'book'" class="check choose-book"
+                  ><input v-model="ticked" type="checkbox" :value="r.source_id" /> Check its
+                  book<span class="visually-hidden">, {{ r.source_title }}</span></label
+                >
                 <template v-if="r.lines !== null">
                   <!-- Kept to what you can make: what's missing is the thing to say. -->
                   <template v-if="missingMax === null">
@@ -1159,6 +1185,7 @@ onMounted(async () => {
               Next
             </button>
           </nav>
+          <ShelfChooseBar v-if="user && choosing" :ids="ticked" @clear="ticked = []" />
         </template>
       </section>
     </div>

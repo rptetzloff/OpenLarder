@@ -1516,6 +1516,59 @@ const ISBNS_TYPED = `(() => {
   if (button !== "Add 2 books") return "With two ISBNs typed (one twice) the button reads “" + button + "”";
   return "";
 })()`;
+// Ticking books for your shelf (Ray, 2026-12-06: "tick books in lists"):
+// the button says it's pressed, Add pressed with nothing ticked says why
+// (nothing is sent), and then one book ticked, which takes that away. Not added: views run at
+// once, and adding would change the cook's shelf for the rest.
+const TICK_BOOKS = `(async () => {
+  const wait = async (ok) => { for (let i = 0; i < 50 && !ok(); i++) await new Promise((r) => setTimeout(r, 100)); };
+  document.querySelector(".choose-toggle button").click();
+  await wait(() => document.querySelector(".shelf-choose-bar"));
+  [...document.querySelectorAll(".shelf-choose-bar button")].find((b) => b.textContent.trim() === "Add to my shelf").click();
+  await wait(() => document.querySelector(".ticked-said")?.textContent.trim());
+  window.saidWithNone = document.querySelector(".ticked-said").textContent.trim();
+  document.querySelector(".choose-book input").click();
+  await wait(() => document.querySelector(".ticked-count")?.textContent.includes("1 book"));
+})()`;
+const BOOKS_TICKED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const toggle = document.querySelector(".choose-toggle button");
+  if (toggle?.getAttribute("aria-pressed") !== "true") return "“Check books for your shelf” isn't pressed, or isn't there";
+  const bar = document.querySelector(".shelf-choose-bar");
+  if (!bar) return "No bar of ticked books";
+  if (window.saidWithNone !== "Check a book first.") return "Add with nothing ticked says “" + window.saidWithNone + "”";
+  if (words(bar.querySelector(".ticked-said"))) return "With a book ticked, the bar still says “" + words(bar.querySelector(".ticked-said")) + "”";
+  if (bar.querySelector(".ticked-said").getAttribute("role") !== "status") return "What Add says isn't a status";
+  if (words(bar.querySelector(".ticked-count")) !== "1 book checked") return "With one ticked the bar says “" + words(bar.querySelector(".ticked-count")) + "”";
+  const buttons = [...bar.querySelectorAll("button")].map(words).join();
+  if (buttons !== "Add to my shelf,Add to my want list,Uncheck all") return "The bar's buttons are " + buttons;
+  const boxes = [...document.querySelectorAll(".choose-book input")];
+  if (!boxes.length) return "No books have a box";
+  for (const box of boxes) {
+    const label = box.closest("label");
+    if (!label || label.querySelector("a")) return "A box isn't in a label of its own";
+    if (label.closest("a")) return "A box is inside a link";
+  }
+  const sources = document.querySelector(".cover-grid");
+  if (sources) {
+    // A box on every book's card, and on nothing else's.
+    for (const li of sources.children) {
+      const book = words(li.querySelector(".cover-card .kind")).startsWith("book");
+      const box = li.querySelector(".choose-book");
+      if (book !== !!box) return (book ? "A book has no box: " : "Not a book, but has a box: ") + words(li.querySelector(".cover-card strong"));
+      if (box && words(box) !== "Check: " + words(li.querySelector(".cover-card strong"))) return "A box is labelled “" + words(box) + "”";
+    }
+  } else {
+    // A recipe's box names its book; one book's box is ticked wherever it is.
+    for (const box of boxes) {
+      const hit = box.closest(".hit");
+      const book = words(hit.querySelector(".hit-where a"));
+      if (words(box.closest("label")) !== "Check its book, " + book) return "A recipe's box is labelled “" + words(box.closest("label")) + "”";
+      if (box.checked !== (box.value === boxes[0].value)) return "One book's boxes don't agree";
+    }
+  }
+  return "";
+})()`;
 const COVERS_SHOWN = `(() => {
   const cover = (title) =>
     [...document.querySelectorAll(".cover-card")]
@@ -1986,10 +2039,12 @@ function pages(s) {
     ["/search?q=biscuits", null, { expect: `(${THUMBS_DRAWN}) || (${FILTERS_IN_MORE})` }],
     ["/search?q=thumbnail+toast", null, { expect: `(${THUMBS_DRAWN}) || (${THUMB_PICTURES})` }],
     ["/search?q=biscuits&kind=book&kind=website", null],
+    ["/search?q=biscuits", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
     [`/search?tag=${s.vegetarian}`, null, { expect: `(${FILTERS_IN_MORE}) || (${FILTER_ARRIVED})` }],
     [`/search?q=biscuits&x=${s.cheddar}`, null, { expect: OLD_LINK }],
     ["/sources", null, { expect: COVERS_SHOWN }],
     ["/sources", "cook"],
+    ["/sources", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
     ["/sources", "admin"],
     ["/sources?kind=book&kind=website&sort=recipes", null],
     ["/sources?decade=2020&sort=oldest", null, { phone: true, expect: FROM_DECADE(2020) }],

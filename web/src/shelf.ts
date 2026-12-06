@@ -147,3 +147,23 @@ export function isbnsIn(text: string): string[] {
     .filter((s) => /^(\d{9}[\dX]|\d{13})$/.test(s));
   return [...new Set(found)];
 }
+
+// Books ticked in the Sources list or search's results, put on your shelf or
+// your want list at once (routers/shelf.py). What isn't a book you can see
+// is skipped, and counted.
+export const MAX_TICKED = 500;
+export interface ShelvedTicked {
+  added: number;
+  already: number;
+  skipped: number;
+}
+
+export async function shelveTicked(sources: string[], state: ShelfState): Promise<ShelvedTicked> {
+  const res = await fetch("/api/shelf/chosen", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sources, state }),
+  });
+  if (!res.ok) await failed(res);
+  return res.json();
+}
