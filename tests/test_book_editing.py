@@ -339,6 +339,63 @@ async def test_sources_are_browsed_by_when_they_were_published(admin, client, ad
         assert (await client.get("/api/sources", params={"decade": bad})).status_code == 422
 
 
+async def test_sources_are_browsed_by_cuisine(admin, client, adb) -> None:
+    """*Ray, 2026-12-06: a cookbook's country is its cuisine tags, made
+    easier to browse.* A source's own cuisine tags, counted the most first;
+    each choice's counts are of what the others leave; another kind of tag
+    is no cuisine."""
+
+    # The site's starting tags (a migration's), by kind and name.
+    known = {(t["kind"], t["name"]): t["id"] for t in (await client.get("/api/tags")).json()}
+
+    async def tag(kind, name):
+        return known[(kind, name)]
+
+    italian, thai, vegan = (
+        await tag("cuisine", "Italian"),
+        await tag("cuisine", "Thai"),
+        await tag("diet", "Vegan"),
+    )
+    books = {}
+    for title, year, tags in (
+        ("Marcella", 1973, [italian]),
+        ("Plenty", 2010, [vegan]),
+        ("Pok Pok", 2013, [thai]),
+        ("Salt", 2017, [italian, thai]),
+    ):
+        books[title] = await _book(admin, title=title, authors=[], year=year)
+        put = await admin.put(f"/api/sources/{books[title]['id']}/tags", json={"tags": tags})
+        assert put.status_code == 200, put.text
+    every = (await client.get("/api/sources")).json()
+    assert [(c["name"], c["sources"]) for c in every["cuisines"]] == [("Italian", 2), ("Thai", 2)]
+    italian_ones = (await client.get("/api/sources", params={"cuisine": italian})).json()
+    assert ([s["title"] for s in italian_ones["sources"]], italian_ones["total"]) == (
+        ["Marcella", "Salt"],
+        2,
+    )
+    # The decades and kinds are of the cuisine; the cuisines of the decade.
+    assert italian_ones["decades"] == {"1970": 1, "2010": 1}
+    assert italian_ones["kinds"] == {"book": 2}
+    assert [(c["name"], c["sources"]) for c in italian_ones["cuisines"]] == [
+        ("Italian", 2),
+        ("Thai", 2),
+    ]
+    seventies = (await client.get("/api/sources", params={"decade": 1970})).json()
+    assert [(c["name"], c["sources"]) for c in seventies["cuisines"]] == [("Italian", 1)]
+    # Chosen, with none left: still said, so its choice can show it.
+    none_left = (await client.get("/api/sources", params={"decade": 1970, "cuisine": thai})).json()
+    assert none_left["total"] == 0
+    assert ("Thai", 0) in [(c["name"], c["sources"]) for c in none_left["cuisines"]]
+    # A diet isn't a cuisine: nothing is narrowed to it, and it's not counted.
+    a_diet = (await client.get("/api/sources", params={"cuisine": vegan})).json()
+    assert a_diet["total"] == 0
+    assert a_diet["cuisines"] == [
+        {"id": italian, "name": "Italian", "sources": 2},
+        {"id": thai, "name": "Thai", "sources": 2},
+    ]
+    assert (await client.get("/api/sources", params={"cuisine": "nonsense"})).status_code == 422
+
+
 async def test_sources_can_come_most_recipes_first(admin, client, adb) -> None:
     for title in ("Apple", "Banana"):
         await _book(admin, title=title, authors=[])

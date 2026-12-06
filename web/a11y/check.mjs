@@ -1385,6 +1385,26 @@ const FROM_DECADE = (decade) => `(() => {
   if (!words(document.querySelector(".results-count")).endsWith(", first published in the ${decade}s.")) return "The count reads “" + words(document.querySelector(".results-count")) + "”";
   return "";
 })()`;
+// Sources of one cuisine (*Ray, 2026-12-06*): the cuisine chosen is the
+// one the address names, with how many; each listed is tagged with it (the
+// one seeded book); the count says which; and a link leads on to every
+// recipe of the cuisine, in Search.
+const OF_CUISINE = (id, name) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const chosen = document.getElementById("source-cuisine");
+  if (!chosen) return "The Sources page has no choice of cuisine";
+  if (words(document.querySelector('label[for="source-cuisine"]')) !== "Cuisine") return "The cuisine's choice isn't labelled “Cuisine”";
+  if (chosen.value !== ${JSON.stringify(id)} || words(chosen.selectedOptions[0]) !== ${JSON.stringify(name + " (1)")}) return "The cuisine chosen reads “" + words(chosen.selectedOptions[0]) + "”";
+  if (words(chosen.options[0]) !== "Any") return "There's no “Any” to go back to";
+  const titles = [...document.querySelectorAll(".cover-card strong")].map(words);
+  if (titles.join() !== "The A11y Kitchen") return "Listed for ${name}: " + titles.join(", ");
+  const count = words(document.querySelector(".results-count"));
+  if (!count.startsWith("1 source, ${name}.")) return "The count reads “" + count + "”";
+  const more = document.querySelector(".results-count a.cuisine-recipes");
+  if (!more || words(more) !== "See every ${name} recipe") return "There's no way on to every ${name} recipe";
+  if (new URL(more.href).pathname + new URL(more.href).search !== "/search?tag=" + ${JSON.stringify(id)}) return "“See every ${name} recipe” leads to " + more.href;
+  return "";
+})()`;
 const COVERS_SHOWN = `(() => {
   const cover = (title) =>
     [...document.querySelectorAll(".cover-card")]
@@ -1452,7 +1472,9 @@ async function seed() {
   const tagged = (name) => allTags.find((t) => t.name === name).id;
   const vegetarian = tagged("Vegetarian");
   await api(`/api/recipes/${biscuits.id}/tags`, "admin", { tags: [vegetarian, tagged("Bread")] }, "PUT");
-  await api(`/api/sources/${book.id}/tags`, "admin", { tags: [tagged("Gluten-Free")] }, "PUT");
+  // A cuisine too, so the Sources page can be narrowed to one.
+  const italian = tagged("Italian");
+  await api(`/api/sources/${book.id}/tags`, "admin", { tags: [tagged("Gluten-Free"), italian] }, "PUT");
   // A long title, so a table that can't wrap shows up at phone width (the
   // ingredient page's did, with real titles, before this was here).
   // It names a recipe the book hasn't got, so it's flagged: Flagged
@@ -1806,7 +1828,7 @@ async function seed() {
   });
   await api(`/api/import/runs/${importRun.id}/finish`, "admin", { books_added: 1, books_existing: 0, books_failed: 0 });
   const imported = (await api(`/api/sources/${importedBook.id}`, "admin")).recipes[0].id;
-  return { kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
+  return { italian, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
 }
 
 // Script that presses the button whose words begin so; with none, it throws,
@@ -1858,6 +1880,7 @@ function pages(s) {
     ["/sources", "admin"],
     ["/sources?kind=book&kind=website&sort=recipes", null],
     ["/sources?decade=2020&sort=oldest", null, { phone: true, expect: FROM_DECADE(2020) }],
+    [`/sources?cuisine=${s.italian}`, null, { phone: true, expect: OF_CUISINE(s.italian, "Italian") }],
     [`/sources/${s.book.id}`, null, { expect: `(${TOP_RATED_SHOWN}) || (${CRUMBS}) || (${BUY_BY_FORMAT}) || (${BUY_OUTLINED})` }],
     [`/sources/${s.book.id}`, "admin", { expect: ADMIN_BAR("This book") }],
     [`/sources/${s.site.id}`, null],

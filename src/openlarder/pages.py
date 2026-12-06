@@ -895,6 +895,7 @@ async def sources_list(session: AsyncSession) -> Page:
         kind=None,
         min_recipes=0,
         decade=None,
+        cuisine=None,
     )
     items = [_listed_source(s) for s in found.sources]
     return _list_page("sources", "Sources", items, found.total, "sources")
@@ -973,6 +974,7 @@ async def front(session: AsyncSession) -> Page:
         kind=None,
         min_recipes=1,
         decade=None,
+        cuisine=None,
     )
     ways = [
         _a("/search", "Search recipes"),
