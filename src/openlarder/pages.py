@@ -886,7 +886,15 @@ async def sources_list(session: AsyncSession) -> Page:
     """Sources, A to Z by title, as its page first shows them to someone
     signed out."""
     found = await sources.list_books(
-        session, None, q="", offset=0, limit=sources.PAGE, sort="title", kind=None, min_recipes=0
+        session,
+        None,
+        q="",
+        offset=0,
+        limit=sources.PAGE,
+        sort="title",
+        kind=None,
+        min_recipes=0,
+        decade=None,
     )
     items = [_listed_source(s) for s in found.sources]
     return _list_page("sources", "Sources", items, found.total, "sources")
@@ -956,7 +964,15 @@ async def front(session: AsyncSession) -> Page:
     """The front page: what the site is, the ways in, and the newest
     sources with a recipe, as its row asks for them."""
     found = await sources.list_books(
-        session, None, q="", offset=0, limit=FRONT_ROW, sort="recent", kind=None, min_recipes=1
+        session,
+        None,
+        q="",
+        offset=0,
+        limit=FRONT_ROW,
+        sort="recent",
+        kind=None,
+        min_recipes=1,
+        decade=None,
     )
     ways = [
         _a("/search", "Search recipes"),

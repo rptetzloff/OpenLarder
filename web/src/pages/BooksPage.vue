@@ -40,11 +40,18 @@ const params = new URLSearchParams(location.search);
 const filter = ref(params.get("q") ?? "");
 // Which kinds to show (all when none), and in what order.
 const kinds = ref<string[]>(params.getAll("kind").filter((k) => k in KIND_NAMES));
-const sort = ref<"title" | "recipes" | "recent">(
-  (["recipes", "recent"] as const).find((s) => s === params.get("sort")) ?? "title",
+const sort = ref<"title" | "recipes" | "recent" | "oldest" | "newest">(
+  (["recipes", "recent", "oldest", "newest"] as const).find((s) => s === params.get("sort")) ??
+    "title",
 );
+// When first published (*Ray, 2026-12-06*): a decade, as 1960, or any time.
+const asDecade = (value: string | null) =>
+  value && /^\d{0,3}0$/.test(value) && Number(value) <= 2100 ? Number(value) : null;
+const decade = ref<number | null>(asDecade(params.get("decade")));
 // How many of each kind match the words.
 const kindCounts = ref<Record<string, number>>({});
+// And how many from each decade.
+const decadeCounts = ref<Record<string, number>>({});
 const anyKind = computed(() => Object.values(kindCounts.value).reduce((a, b) => a + b, 0));
 // Answers can arrive out of order as someone types; only the latest counts.
 let asked = 0;
@@ -60,11 +67,14 @@ async function load(more = false) {
       undefined,
       sort.value === "title" ? undefined : sort.value,
       kinds.value,
+      0,
+      decade.value,
     );
     if (mine !== asked) return;
     books.value = more ? [...(books.value ?? []), ...page.sources] : page.sources;
     total.value = page.total;
     kindCounts.value = page.kinds;
+    decadeCounts.value = page.decades;
   } catch {
     if (mine === asked) failed.value = true;
   } finally {
@@ -78,9 +88,11 @@ function remember() {
   url.searchParams.delete("q");
   url.searchParams.delete("kind");
   url.searchParams.delete("sort");
+  url.searchParams.delete("decade");
   if (filter.value.trim()) url.searchParams.set("q", filter.value.trim());
   for (const kind of kinds.value) url.searchParams.append("kind", kind);
   if (sort.value !== "title") url.searchParams.set("sort", sort.value);
+  if (decade.value !== null) url.searchParams.set("decade", String(decade.value));
   history.replaceState(null, "", url);
 }
 
@@ -92,7 +104,7 @@ watch(filter, () => {
     load();
   }, 200);
 });
-watch([kinds, sort], () => {
+watch([kinds, sort, decade], () => {
   remember();
   load();
 });
@@ -108,6 +120,13 @@ const kindChoices = computed(() => {
   const found = Object.entries(kindCounts.value).sort((a, b) => b[1] - a[1]);
   for (const kind of kinds.value) if (!(kind in kindCounts.value)) found.push([kind, 0]);
   return found;
+});
+// The decades there are, newest first, and the one chosen if it has none.
+const decadeChoices = computed(() => {
+  const found = Object.entries(decadeCounts.value).map(([d, n]) => [Number(d), n]);
+  if (decade.value !== null && !(String(decade.value) in decadeCounts.value))
+    found.push([decade.value, 0]);
+  return found.sort((a, b) => b[0] - a[0]);
 });
 const capitalised = (kind: string) => {
   const name = KIND_NAMES[kind] ?? "source";
@@ -400,13 +419,28 @@ async function add() {
           Can't find a source? <a href="/requests">Request it</a>
         </p>
       </div>
+      <!-- Each label stays beside its choice: on a phone the row wraps,
+           and "Published" ended one line with its choice on the next. -->
       <div class="table-controls">
-        <label for="source-sort">Sort</label>
-        <select id="source-sort" v-model="sort">
-          <option value="title">Title</option>
-          <option value="recipes">Most recipes</option>
-          <option value="recent">Newest added</option>
-        </select>
+        <span class="pair">
+          <label for="source-sort">Sort</label>
+          <select id="source-sort" v-model="sort">
+            <option value="title">Title</option>
+            <option value="recipes">Most recipes</option>
+            <option value="recent">Newest added</option>
+            <option value="oldest">Oldest published</option>
+            <option value="newest">Newest published</option>
+          </select>
+        </span>
+        <span class="pair">
+          <label for="source-decade">Published</label>
+          <select id="source-decade" v-model="decade">
+            <option :value="null">Any time</option>
+            <option v-for="[d, count] in decadeChoices" :key="d" :value="d">
+              {{ d }}s ({{ count.toLocaleString() }})
+            </option>
+          </select>
+        </span>
       </div>
     </div>
     <div v-if="kindChoices.length > 1 || kinds.length" class="kind-filter" role="group" aria-label="Kinds">
@@ -427,13 +461,15 @@ async function add() {
 
     <p v-if="failed" role="alert">The sources couldn't be loaded. Try reloading the page.</p>
     <p v-else-if="books === null" class="status">Loading…</p>
-    <p v-else-if="total === 0 && !filter.trim() && !kinds.length">No sources yet.</p>
+    <p v-else-if="total === 0 && !filter.trim() && !kinds.length && decade === null">
+      No sources yet.
+    </p>
     <p v-else class="status results-count" role="status">
       {{ total.toLocaleString() }} {{ total === 1 ? "source" : "sources" }}<template
         v-if="filter.trim()"
       >
         {{ total === 1 ? "matches" : "match" }} “{{ filter.trim() }}”</template
-      >.
+      ><template v-if="decade !== null">, first published in the {{ decade }}s</template>.
       <a v-if="total === 0 && filter.trim()" :href="`/search?q=${encodeURIComponent(filter.trim())}`"
         >Look for recipes with “{{ filter.trim() }}” in the title instead</a
       >
@@ -448,7 +484,10 @@ async function add() {
             :kind="book.kind"
             :eager="i < FIRST_ROW"
           />
-          <span class="kind">{{ KIND_NAMES[book.kind] ?? "source" }}</span>
+          <span class="kind"
+            >{{ KIND_NAMES[book.kind] ?? "source"
+            }}<template v-if="book.year"> · {{ book.year }}</template></span
+          >
           <strong>{{ book.title }}</strong>
           <span v-if="book.authors.length" class="byline">{{ book.authors.join(", ") }}</span>
           <span v-else-if="book.host" class="byline">{{ book.host }}</span>

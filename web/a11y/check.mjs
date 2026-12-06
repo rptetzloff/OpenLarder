@@ -1364,6 +1364,27 @@ const OLD_LINK = `(() => {
 })()`;
 // On the sources page: the cover that arrived is shown, and the one that
 // failed has left the printed face with its title, not a broken picture.
+// Sources from one decade, oldest first (*Ray, 2026-12-06*): the decade
+// chosen is the one the address names, said with how many; each card says
+// its year, from that decade, in order; and the count says which decade.
+const FROM_DECADE = (decade) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const chosen = document.getElementById("source-decade");
+  if (!chosen) return "The Sources page has no choice of when they were published";
+  const label = document.querySelector('label[for="source-decade"]');
+  if (words(label) !== "Published") return "The decade's choice is labelled “" + words(label) + "”";
+  const option = chosen.selectedOptions[0];
+  if (!/^${decade}s \\(\\d+\\)$/.test(words(option))) return "The decade chosen reads “" + words(option) + "”";
+  if (![...chosen.options].some((o) => words(o) === "Any time")) return "There's no “Any time” to go back to";
+  if (document.getElementById("source-sort").value !== "oldest") return "The sort isn't oldest published";
+  const years = [...document.querySelectorAll(".cover-card .kind")].map((k) => Number((words(k).match(/ · (\\d{4})$/) ?? [])[1]));
+  if (!years.length) return "No sources are listed from the ${decade}s";
+  if (years.some((y) => !(y >= ${decade} && y <= ${decade} + 9))) return "A card's year isn't from the ${decade}s: " + years.join(", ");
+  if (years.some((y, i) => i && y < years[i - 1])) return "The cards aren't oldest first: " + years.join(", ");
+  if (Number(words(option).match(/\\((\\d+)\\)/)[1]) !== years.length) return "The decade says " + words(option) + " and " + years.length + " are listed";
+  if (!words(document.querySelector(".results-count")).endsWith(", first published in the ${decade}s.")) return "The count reads “" + words(document.querySelector(".results-count")) + "”";
+  return "";
+})()`;
 const COVERS_SHOWN = `(() => {
   const cover = (title) =>
     [...document.querySelectorAll(".cover-card")]
@@ -1836,6 +1857,7 @@ function pages(s) {
     ["/sources", "cook"],
     ["/sources", "admin"],
     ["/sources?kind=book&kind=website&sort=recipes", null],
+    ["/sources?decade=2020&sort=oldest", null, { phone: true, expect: FROM_DECADE(2020) }],
     [`/sources/${s.book.id}`, null, { expect: `(${TOP_RATED_SHOWN}) || (${CRUMBS}) || (${BUY_BY_FORMAT}) || (${BUY_OUTLINED})` }],
     [`/sources/${s.book.id}`, "admin", { expect: ADMIN_BAR("This book") }],
     [`/sources/${s.site.id}`, null],
