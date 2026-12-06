@@ -297,6 +297,9 @@ by `scripts/countries.py` from Natural Earth's countries at 1:50m (release
 v5.1.2, public domain). Run it again rather than editing the file; it
 fetches the release from GitHub. The map's outlines, `web/src/worldmap.json`,
 are written the same way by `scripts/world_map.py`, from the same release.
+Each country's cuisine, `src/openlarder/cuisine_adjectives.py` (India,
+Indian), is written by `scripts/cuisine_adjectives.py` from Wikidata (CC0),
+with the picks Ray checked kept in the script.
 
 For speed, `scripts/perf/scale.sql` turns a copy of the catalog into one the
 size of production's (every recipe 19 more times), and `scripts/perf/bench.sh`

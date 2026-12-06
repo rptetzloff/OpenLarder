@@ -26,6 +26,7 @@ from openlarder.models.catalog import (
     TagKind,
     WebPage,
 )
+from openlarder.models.cuisine_suggestions import CuisineSuggestion
 from openlarder.models.dumps import Dump
 from openlarder.models.equipment import (
     Equipment,
@@ -130,6 +131,7 @@ __all__ = [
     "Revision",
     "Substitution",
     "Suggestion",
+    "CuisineSuggestion",
     "Tag",
     "TagKind",
     "User",

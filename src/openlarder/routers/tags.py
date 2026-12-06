@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from openlarder import visibility
 from openlarder.auth import CurrentUser, ModeratorUser, SameOrigin
 from openlarder.countries import COUNTRIES
+from openlarder.cuisine_naming import NoCuisine, name_cuisine
 from openlarder.db import Session
 from openlarder.models import RecipeTag, Source, SourceTag, Tag, TagKind
 from openlarder.routers.recipes import _catalog_write, _editable_source, _recipe_or_404
@@ -24,6 +25,7 @@ from openlarder.tagging import (
     MAX_TAGS,
     RecipeTagOut,
     TagOut,
+    cuisines,
     order,
     recipe_tags,
     source_tags,
@@ -54,12 +56,23 @@ async def add_tag(body: NewTag, admin: ModeratorUser, session: Session) -> TagOu
     name = " ".join(body.name.split())
     if not name:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Give the tag a name.")
+    countries: list[str] = []
+    # A cuisine is named as one typed for a book is (cuisine_naming.py):
+    # "morocco" adds Moroccan, of Morocco (*Ray, 2026-12-06*).
+    if body.kind == TagKind.CUISINE:
+        try:
+            named = name_cuisine(name, await cuisines(session))
+        except NoCuisine as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+        if named.existing:
+            raise HTTPException(status.HTTP_409_CONFLICT, f"“{named.name}” is a tag already.")
+        name, countries = named.name, list(named.countries)
     taken = await session.scalar(
         select(Tag).where(Tag.kind == body.kind, func.lower(Tag.name) == name.lower())
     )
     if taken is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"“{taken.name}” is a tag already.")
-    tag = Tag(kind=body.kind, name=name)
+    tag = Tag(kind=body.kind, name=name, countries=countries)
     session.add(tag)
     await session.commit()
     return tag_out(tag)

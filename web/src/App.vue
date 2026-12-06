@@ -3143,13 +3143,24 @@ main h2 {
   font-weight: 600;
 }
 .tag-new select,
-.tag-new input {
+.tag-new input,
+.cuisine-suggest input,
+.suggested-cuisine input {
   font: inherit;
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
   color: var(--fg);
+}
+/* A cuisine typed for a book, and its name in Review (Ray, 2026-12-06). */
+.cuisine-suggest label {
+  display: block;
+  font-weight: 600;
+}
+.cuisine-suggest input {
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 /* Groups: the list, a group's page and an invite. */
 .group-form {

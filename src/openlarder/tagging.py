@@ -2,12 +2,16 @@
 them). A source's tags are its recipes' too."""
 
 import uuid
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openlarder.models import Recipe, RecipeTag, SourceTag, Tag, TagKind
+
+if TYPE_CHECKING:
+    from openlarder.cuisine_naming import Cuisine
 
 # The kinds in the order pages show them.
 KIND_ORDER = [TagKind.DIET, TagKind.COURSE, TagKind.CUISINE, TagKind.TECHNIQUE]
@@ -60,3 +64,13 @@ async def source_tags(session: AsyncSession, source_id: uuid.UUID) -> list[TagOu
         .order_by(*order())
     )
     return [tag_out(t) for t in rows]
+
+
+async def cuisines(session: AsyncSession) -> list["Cuisine"]:
+    """The cuisines there are, for cuisine_naming.name_cuisine."""
+    from openlarder.cuisine_naming import Cuisine
+
+    rows = await session.execute(
+        select(Tag.id, Tag.name, Tag.countries).where(Tag.kind == TagKind.CUISINE)
+    )
+    return [Cuisine(i, n, tuple(c)) for i, n, c in rows]

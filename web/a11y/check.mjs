@@ -1461,6 +1461,38 @@ const ITALY_TAPPED = `(() => {
   if (!document.querySelector(".shelf-map .chosen-outline")) return "Italy isn't outlined once tapped";
   return "";
 })()`;
+// Suggesting a cuisine (Ray, 2026-12-06): on a phone, behind More, a
+// labelled box offering the cuisines and the countries, saying a country is
+// taken as its cuisine, and what of the cook's is waiting.
+const OPEN_SUGGEST = `document.querySelector(".fold-toggle").click(); document.querySelector("details.cuisine-suggest").open = true`;
+const CUISINE_SUGGEST = `(() => {
+  const box = document.querySelector("details.cuisine-suggest");
+  if (!box?.open) return "The book's page has no “Suggest a cuisine” for the cook";
+  const input = box.querySelector("input");
+  const label = document.querySelector('label[for="' + input?.id + '"]');
+  if (label?.textContent.trim() !== "A cuisine, or a country") return "The cuisine's box is labelled “" + label?.textContent.trim() + "”";
+  const offered = [...(input.list?.options ?? [])].map((o) => o.value);
+  if (!offered.includes("Italian") || !offered.includes("Morocco")) return "The box offers " + offered.length + " choices, not the cuisines and countries";
+  if (!document.getElementById(input.getAttribute("aria-describedby"))?.textContent.includes("Morocco is Moroccan")) return "The box doesn't say a country is taken as its cuisine";
+  const waiting = box.querySelector(".suggested-cuisines")?.textContent.replace(/\\s+/g, " ").trim();
+  if (waiting !== "Waiting for a moderator: Moroccan.") return "What's waiting reads “" + waiting + "”";
+  return "";
+})()`;
+// Review shows it: the book, who and what they typed, that it's new and of
+// Morocco, and the name to approve it as, labelled, to change.
+const REVIEW_CUISINE = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const item = [...document.querySelectorAll(".suggested-cuisine")].find((a) => words(a).includes("“morocco”"));
+  if (!item) return "Review doesn't show the cuisine typed as “morocco”";
+  if (words(item.querySelector("h3")) !== "The A11y Kitchen") return "The suggestion is for “" + words(item.querySelector("h3")) + "”";
+  if (!words(item).includes("A new cuisine of Morocco.")) return "The suggestion doesn't say it's a new cuisine of Morocco";
+  const input = item.querySelector("input");
+  if (input?.value !== "Moroccan") return "It's to be approved as “" + input?.value + "”";
+  if (!document.querySelector('label[for="' + input.id + '"]')) return "The cuisine's name has no label";
+  const buttons = [...item.querySelectorAll("button")].map(words);
+  if (buttons.join() !== "Approve,Decline") return "Its buttons are " + buttons.join(", ");
+  return "";
+})()`;
 const COVERS_SHOWN = `(() => {
   const cover = (title) =>
     [...document.querySelectorAll(".cover-card")]
@@ -1635,6 +1667,8 @@ async function seed() {
     equipment: [...biscuitPage.equipment.map((n) => n.text), "bisquit tin"],
     reason: "Page 31 in my printing.",
   });
+  // A cuisine typed as a country, waiting in Review (Ray, 2026-12-06).
+  await api(`/api/sources/${book.id}/cuisines`, "cook", { typed: "morocco" });
   // And one to the book's details.
   const bookPage = await api(`/api/sources/${book.id}`, "admin");
   await api(`/api/sources/${book.id}/proposals`, "cook", {
@@ -2032,7 +2066,8 @@ function pages(s) {
     ["/admin/links", "admin"],
     ["/admin/people", "admin"],
     ["/admin/changes", "admin"],
-    ["/admin/review", "admin", { phone: true, expect: `(${PROPOSED_EQUIPMENT}) || (${REVIEW_NEW_EQUIPMENT(false)})` }],
+    ["/admin/review", "admin", { phone: true, expect: `(${PROPOSED_EQUIPMENT}) || (${REVIEW_NEW_EQUIPMENT(false)}) || (${REVIEW_CUISINE})` }],
+    [`/sources/${s.book.id}`, "cook", { phone: true, then: OPEN_SUGGEST, expect: onPhone(CUISINE_SUGGEST) }],
     ["/admin/review", "admin", { phone: true, then: `[...document.querySelectorAll(".review-items .review-new")].find((d) => d.textContent.includes("New equipment")).querySelector("button").click()`, expect: onPhone(REVIEW_NEW_EQUIPMENT(true)) }],
     ["/admin/reports", "admin", { expect: REPORTED_EQUIPMENT }],
     [`/recipes/${s.biscuits.id}`, null, { phone: true, then: OPEN_REPORT, expect: onPhone(REPORT_REASONS(true)) }],

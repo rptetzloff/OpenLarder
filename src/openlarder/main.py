@@ -45,6 +45,7 @@ from openlarder.routers import (
     authors,
     book_requests,
     covers,
+    cuisine_suggestions,
     equipment,
     equipment_lists,
     flags,
@@ -247,6 +248,7 @@ app.include_router(sitemaps.router)
 app.include_router(substitutions.router)
 app.include_router(suggestions.router)
 app.include_router(tags.router)
+app.include_router(cuisine_suggestions.router)
 app.include_router(web_pages.router)
 
 

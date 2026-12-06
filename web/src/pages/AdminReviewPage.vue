@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import Crumbs from "../components/Crumbs.vue";
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import type { Me } from "../me";
 import EquipmentPicker from "../components/EquipmentPicker.vue";
 import IngredientPicker from "../components/IngredientPicker.vue";
 import ProposalDiff from "../components/ProposalDiff.vue";
+import { type WaitingCuisine, decideCuisine, waitingCuisines } from "../cuisineSuggestions";
 import { mergeEquipment } from "../equipment";
 import { mergeIngredient, type Named } from "../ingredients";
 import {
@@ -29,6 +30,10 @@ document.title = "Review · Admin · OpenLarder";
 const allowed = computed(() => !!props.user?.may_edit);
 const groups = ref<Group[] | null>(null);
 const proposals = ref<Proposal[]>([]);
+// Cuisines members suggest for a book (Ray, 2026-12-06), and the name each
+// is to be approved as: the one suggested unless a moderator changes it.
+const cuisines = ref<WaitingCuisine[]>([]);
+const cuisineNames = reactive<Record<string, string>>({});
 const pending = ref(0);
 const error = ref("");
 const busy = ref(false);
@@ -37,8 +42,14 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateS
 async function load() {
   error.value = "";
   try {
-    const [queue, suggested] = await Promise.all([reviewQueue(), openProposals()]);
+    const [queue, suggested, typed] = await Promise.all([
+      reviewQueue(),
+      openProposals(),
+      waitingCuisines(),
+    ]);
     proposals.value = suggested;
+    cuisines.value = typed;
+    for (const c of typed) cuisineNames[c.id] ??= c.name;
     groups.value = queue.groups;
     pending.value = queue.pending;
   } catch (e) {
@@ -150,6 +161,42 @@ watch(allowed, (yes) => yes && !groups.value && load(), { immediate: true });
             </div>
           </div>
           <ProposalDiff :proposal="p" />
+        </article>
+      </section>
+      <section v-if="groups && cuisines.length" class="review-proposals" aria-labelledby="cuisines-title">
+        <h2 id="cuisines-title">Suggested cuisines</h2>
+        <article v-for="c in cuisines" :key="c.id" class="review-group suggested-cuisine">
+          <div class="review-head">
+            <div>
+              <h3><a :href="`/sources/${c.source_id}`">{{ c.source_title }}</a></h3>
+              <p class="muted">
+                Suggested by {{ c.by ?? "someone" }} on {{ day(c.created_at) }}, typed as “{{ c.typed }}”
+              </p>
+              <p>
+                <template v-if="c.exists">{{ c.name }}, a cuisine there is.</template>
+                <template v-else>
+                  A new cuisine<template v-if="c.countries.length">
+                    of {{ c.countries.map((k) => k.name).join(", ") }}</template
+                  ><template v-else>, of no country yet</template>.
+                </template>
+              </p>
+            </div>
+            <form class="row-actions" @submit.prevent="act(() => decideCuisine(c.id, 'approve', cuisineNames[c.id]))">
+              <label :for="`cuisine-name-${c.id}`" class="visually-hidden">
+                The cuisine to tag {{ c.source_title }} with
+              </label>
+              <input :id="`cuisine-name-${c.id}`" v-model="cuisineNames[c.id]" maxlength="60" required />
+              <button type="submit" class="primary small" :disabled="busy">Approve</button>
+              <button
+                type="button"
+                class="secondary small"
+                :disabled="busy"
+                @click="act(() => decideCuisine(c.id, 'decline'))"
+              >
+                Decline
+              </button>
+            </form>
+          </div>
         </article>
       </section>
       <template v-if="groups?.length">
@@ -283,7 +330,7 @@ watch(allowed, (yes) => yes && !groups.value && load(), { immediate: true });
           </ul>
         </section>
       </template>
-      <p v-if="groups && !groups.length && !proposals.length" class="status">
+      <p v-if="groups && !groups.length && !proposals.length && !cuisines.length" class="status">
         Nothing waiting for review.
       </p>
     </template>
