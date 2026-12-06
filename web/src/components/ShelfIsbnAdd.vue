@@ -4,9 +4,11 @@
 // list"; asked: one choice for the batch, and a book not here added from
 // Open Library and asked to be indexed*). Sent one at a time, so each line
 // says what happened as it does, and Open Library is asked at a person's
-// pace; Stop ends it after the one in hand.
+// pace; Stop ends it after the one in hand. Or read out of a file another
+// site exported (bookFile.ts), into the same box.
 import { computed, ref } from "vue";
 import ShelfTarget from "./ShelfTarget.vue";
+import { NotABookList, readBookFile } from "../bookFile";
 import { type ShelfState, type ShelvedByIsbn, isbnsIn, shelveByIsbn } from "../shelf";
 
 const props = defineProps<{ publishesDirectly: boolean }>();
@@ -21,6 +23,47 @@ const results = ref<{ isbn: string; title: string | null; said: string; failed: 
 const isbns = computed(() => isbnsIn(text.value));
 const doneCount = computed(() => results.value.length);
 const total = ref(0);
+
+// What a file chosen held: how many books, and those with no ISBN, which
+// are listed to add by hand (*Ray, 2026-12-06*), not looked for by title.
+const fileSaid = ref("");
+const fileFailed = ref(false);
+const without = ref<string[]>([]);
+// A file bigger than any book list is likely to be: 20 MB is some 50,000
+// books exported with reviews (Claude's choice).
+const MAX_FILE = 20 * 1024 * 1024;
+const books = (n: number) => `${n.toLocaleString()} ${n === 1 ? "book" : "books"}`;
+
+async function chooseFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  fileSaid.value = "";
+  fileFailed.value = false;
+  without.value = [];
+  if (!file) return;
+  try {
+    if (file.size > MAX_FILE) throw new NotABookList("That file is over 20 MB: is it a list of books?");
+    const found = readBookFile(await file.text());
+    // Beside anything pasted already, less what's there.
+    const there = new Set(isbnsIn(text.value));
+    const adding = found.isbns.filter((i) => !there.has(i));
+    text.value = [text.value.trim(), ...adding].filter(Boolean).join("\n");
+    without.value = found.without;
+    fileSaid.value =
+      `${books(found.rows)} in ${file.name}: ` +
+      (found.isbns.length === 1
+        ? "the one with an ISBN is added to the box above"
+        : found.isbns.length
+          ? `the ${found.isbns.length.toLocaleString()} with an ISBN are added to the box above`
+          : "none has an ISBN") +
+      (found.without.length ? `; ${found.without.length.toLocaleString()} without one, listed below to add by hand.` : ".");
+  } catch (e) {
+    fileFailed.value = true;
+    fileSaid.value = e instanceof NotABookList ? e.message : "That file couldn't be read.";
+  }
+  // The same file again reads again.
+  input.value = "";
+}
 
 // "On Kitchen, as one you want."
 const AS: Record<ShelfState, string> = {
@@ -75,7 +118,7 @@ async function run() {
 
 <template>
   <details class="add-panel shelf-isbn-add">
-    <summary>Add books by ISBN</summary>
+    <summary>Add books by ISBN, or from a file</summary>
     <form @submit.prevent="run">
       <label for="shelf-isbns">ISBNs, one per line</label>
       <p id="shelf-isbns-help" class="help">
@@ -90,6 +133,26 @@ async function run() {
         :disabled="running"
         placeholder="9780393541113"
       ></textarea>
+      <label for="shelf-isbn-file">Or a file of your books</label>
+      <p id="shelf-isbn-file-help" class="help">
+        Exported from Goodreads, LibraryThing or StoryGraph, as a CSV file. Its ISBNs are added to the
+        box above; only they are sent, as if you'd pasted them.
+      </p>
+      <input
+        id="shelf-isbn-file"
+        type="file"
+        accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
+        aria-describedby="shelf-isbn-file-help"
+        :disabled="running"
+        @change="chooseFile"
+      />
+      <p class="shelf-isbn-file-said" :class="{ error: fileFailed }" role="status">{{ fileSaid }}</p>
+      <details v-if="without.length" class="shelf-isbn-without">
+        <summary>{{ without.length === 1 ? "The book" : `The ${without.length.toLocaleString()} books` }} with no ISBN</summary>
+        <ul>
+          <li v-for="(w, i) in without" :key="i">{{ w }}</li>
+        </ul>
+      </details>
       <ShelfTarget
         id="shelf-isbns-to"
         v-model:shelf="shelf"
@@ -122,7 +185,13 @@ async function run() {
 <style scoped>
 form {
   display: grid;
+  /* As wide as the panel, not as its widest box: a file box's button and
+     "No file chosen" beside it are 357px on a 360px phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
+}
+form > input[type="file"] {
+  min-width: 0;
 }
 form > label {
   font-weight: 600;
@@ -139,6 +208,20 @@ textarea {
   color: var(--fg);
   width: 100%;
   box-sizing: border-box;
+}
+.shelf-isbn-file-said {
+  margin: 0;
+}
+.shelf-isbn-file-said:empty {
+  display: none;
+}
+.shelf-isbn-without ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.5rem;
+}
+.shelf-isbn-without li,
+.shelf-isbn-file-said {
+  overflow-wrap: anywhere;
 }
 .shelf-isbn-results {
   margin: 0.5rem 0 0;

@@ -207,7 +207,9 @@ document.title = "Privacy policy · OpenLarder";
         your shelves, if you keep them: what you name each, which books are on it, and whether
         you have each, have ordered it or want it, and which edition. Only you see them,
         and the members of the groups you share each with (their editors change what's on it);
-        they aren't part of the open data, the edit history or the API. Leaving a group stops
+        they aren't part of the open data, the edit history or the API. A file of your books
+        you choose to add from (a list exported from another site) is read in your browser, and
+        only its ISBNs are sent; the file isn't. Leaving a group stops
         sharing your shelves, saved recipes, larder lists, equipment lists and family collections with it;
       </li>
       <li>
