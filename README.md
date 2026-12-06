@@ -292,6 +292,11 @@ points at it if it isn't where the script looks), and
 takes about a minute with four browsers at once (`A11Y_WORKERS` for another
 number).
 
+The countries a cuisine can name, `src/openlarder/countries.py`, are written
+by `scripts/countries.py` from Natural Earth's countries at 1:50m (release
+v5.1.2, public domain). Run it again rather than editing the file; it
+fetches the release from GitHub.
+
 For speed, `scripts/perf/scale.sql` turns a copy of the catalog into one the
 size of production's (every recipe 19 more times), and `scripts/perf/bench.sh`
 times the search endpoints for any images against it. Local figures are a

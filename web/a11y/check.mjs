@@ -1405,6 +1405,28 @@ const OF_CUISINE = (id, name) => `(() => {
   if (new URL(more.href).pathname + new URL(more.href).search !== "/search?tag=" + ${JSON.stringify(id)}) return "“See every ${name} recipe” leads to " + more.href;
   return "";
 })()`;
+// The Cuisines page (*Ray, 2026-12-06*), for moderators: each cuisine
+// with its countries (Italian, Italy; Mediterranean, Ray's eleven), each
+// with a button that names what it takes off; choosing a country and
+// pressing Add puts it on, and says so (not done here, where other views
+// run at once and read the same cuisines: the PR's own run does it).
+const CUISINES_PAGE = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const rows = [...document.querySelectorAll(".cuisines-admin > li")];
+  const row = (name) => rows.find((li) => words(li.querySelector("h2")) === name);
+  const has = (name) => [...(row(name)?.querySelectorAll(".cuisine-countries .chip") ?? [])].map((c) => words(c).replace(/ ×$/, ""));
+  if (words(document.querySelector("h1")) !== "Cuisines") return "The page is headed “" + words(document.querySelector("h1")) + "”";
+  if (rows.length < 14) return rows.length + " cuisines are listed";
+  if (has("Italian").join() !== "Italy") return "Italian is of " + has("Italian").join(", ");
+  if (has("Mediterranean").length !== 11) return "Mediterranean is of " + has("Mediterranean").join(", ");
+  const off = row("Italian").querySelector(".remove-country");
+  if (off?.getAttribute("aria-label") !== "Take Italy off Italian") return "Italy's button is named “" + off?.getAttribute("aria-label") + "”";
+  if (!document.querySelector('label[for="' + row("Italian").querySelector("select").id + '"]')) return "Italian's choice of country has no label";
+  if (has("Korean").join() !== "South Korea") return "Korean is of " + has("Korean").join(", ");
+  // It was a blank choice, as nothing was chosen to begin with.
+  if (words(row("Italian").querySelector("select").selectedOptions[0]) !== "Choose a country") return "Italian's choice of country shows “" + words(row("Italian").querySelector("select").selectedOptions[0]) + "”";
+  return "";
+})()`;
 const COVERS_SHOWN = `(() => {
   const cover = (title) =>
     [...document.querySelectorAll(".cover-card")]
@@ -1967,6 +1989,8 @@ function pages(s) {
     ["/admin/merges", "admin"],
     ["/admin/shops", "admin"],
     ["/admin/shops", "cook"],
+    ["/admin/cuisines", "admin", { phone: true, expect: CUISINES_PAGE }],
+    ["/admin/cuisines", "cook", { expect: `document.querySelector("main .status")?.textContent.trim() === "This is for moderators." ? "" : "Someone not a moderator isn't told the page is for moderators"` }],
     ["/admin/links", "admin"],
     ["/admin/people", "admin"],
     ["/admin/changes", "admin"],

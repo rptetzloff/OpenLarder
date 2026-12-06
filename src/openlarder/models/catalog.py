@@ -45,7 +45,7 @@ from sqlalchemy import (
     false,
     text,
 )
-from sqlalchemy.dialects.postgresql import ENUM, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, ENUM, UUID
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from openlarder.author_names import name_key
@@ -650,11 +650,24 @@ class Tag(Timestamps, Base):
         Index("uq_tags_kind_name", "kind", text("lower(name)"), unique=True),
         # The target of substitutions' composite key, which pins it to diets.
         UniqueConstraint("kind", "id"),
+        # Only a cuisine is of countries (migration 0087), and they're codes;
+        # which codes is openlarder/countries.py's list, checked as they're set.
+        CheckConstraint(
+            "kind = 'cuisine' OR cardinality(countries) = 0", name="countries_only_cuisines"
+        ),
+        CheckConstraint(
+            "array_to_string(countries, ',') ~ '^([A-Z]{2}(,[A-Z]{2})*)?$'",
+            name="countries_are_codes",
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     kind: Mapped[TagKind] = mapped_column(tag_kind, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
+    # A cuisine's countries, by ISO 3166 code: where its books go on a map.
+    countries: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
+    )
 
 
 class SourceTag(Base):

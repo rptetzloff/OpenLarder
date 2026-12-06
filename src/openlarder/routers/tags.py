@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from openlarder import visibility
 from openlarder.auth import CurrentUser, ModeratorUser, SameOrigin
+from openlarder.countries import COUNTRIES
 from openlarder.db import Session
 from openlarder.models import RecipeTag, Source, SourceTag, Tag, TagKind
 from openlarder.routers.recipes import _catalog_write, _editable_source, _recipe_or_404
@@ -111,3 +112,72 @@ async def set_source_tags(
     session.add_all(SourceTag(source_id=source.id, tag_id=t) for t in wanted)
     await session.commit()
     return await source_tags(session, source.id)
+
+
+# A cuisine's countries (migration 0087): where its books go on a map of
+# someone's cookbooks. *Ray, 2026-12-06: each cuisine names its countries,
+# set by moderators; a regional one several.*
+
+
+class Country(BaseModel):
+    code: str
+    name: str
+
+
+class CuisineOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    countries: list[Country]
+
+
+class CountriesIn(BaseModel):
+    countries: list[str] = Field(default=[], max_length=len(COUNTRIES))
+
+
+def _countries(codes: list[str]) -> list[Country]:
+    """As the list has them, A to Z by name."""
+    ranked = {code: n for n, code in enumerate(COUNTRIES)}
+    return [
+        Country(code=c, name=COUNTRIES[c])
+        for c in sorted(set(codes), key=lambda c: ranked.get(c, len(ranked)))
+        if c in COUNTRIES
+    ]
+
+
+def cuisine_out(tag: Tag) -> CuisineOut:
+    return CuisineOut(id=tag.id, name=tag.name, countries=_countries(tag.countries))
+
+
+@router.get("/api/countries", response_model=list[Country])
+async def list_countries() -> list[Country]:
+    """Every country a cuisine can name, A to Z by name (countries.py)."""
+    return [Country(code=code, name=name) for code, name in COUNTRIES.items()]
+
+
+@router.get("/api/cuisines", response_model=list[CuisineOut])
+async def list_cuisines(session: Session) -> list[CuisineOut]:
+    """Every cuisine, A to Z, with its countries."""
+    found = await session.scalars(
+        select(Tag).where(Tag.kind == TagKind.CUISINE).order_by(func.lower(Tag.name))
+    )
+    return [cuisine_out(t) for t in found]
+
+
+@router.put(
+    "/api/cuisines/{tag_id}/countries", response_model=CuisineOut, dependencies=[SameOrigin]
+)
+async def set_cuisine_countries(
+    tag_id: uuid.UUID, body: CountriesIn, moderator: ModeratorUser, session: Session
+) -> CuisineOut:
+    """The cuisine's countries, all of them: any not given are taken off."""
+    tag = await session.get(Tag, tag_id)
+    if tag is None or tag.kind != TagKind.CUISINE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such cuisine.")
+    codes = [c.strip().upper() for c in body.countries]
+    if unknown := [c for c in codes if c not in COUNTRIES]:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"No such country: {unknown[0]}."
+        )
+    tag.countries = [c.code for c in _countries(codes)]
+    await session.commit()
+    return cuisine_out(tag)

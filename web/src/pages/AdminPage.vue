@@ -100,6 +100,8 @@ const tools = computed(() => {
     { href: "/admin/changes", name: "Recent changes" },
     { href: "/admin/merges", name: "Merged books", run: true },
     { href: "/admin/people", name: "People and roles" },
+    // The countries each cuisine is of, for the map of someone's cookbooks.
+    { href: "/admin/cuisines", name: "Cuisines" },
     // How many there have been, not something waiting: it keeps its place.
     { href: "/admin/imports", name: "Import history", run: true, said: n(imports.value, "import", "imports") },
   ].filter((t) => !t.run || props.user?.may_run);
