@@ -86,6 +86,8 @@ class BookSummary(BaseModel):
     recipes: int = 0
     # A family collection only its owner sees.
     private: bool = False
+    # When it was first published: its earliest edition's year (first_year).
+    year: int | None = None
 
 
 class Credit(BaseModel):
@@ -234,9 +236,14 @@ class SourceList(BaseModel):
     sources: list[BookSummary]
     # How many match, however many this page holds.
     total: int
-    # How many of each kind match the words, whichever kinds were asked
-    # for, for the Sources page's filter.
+    # How many of each kind match the words (and the decade, if one was
+    # asked for), whichever kinds were asked for, for the Sources page's
+    # filter.
     kinds: dict[str, int] = {}
+    # How many were first published in each decade (1960 for the 1960s),
+    # of those matching the words and kinds, whichever decade was asked
+    # for. One with no year is in none.
+    decades: dict[int, int] = {}
 
 
 SourceKind = Literal[
@@ -256,6 +263,21 @@ SourceKind = Literal[
 PAGE = 100
 
 
+def first_year():
+    """A source's year, for browsing by when it was published: its
+    earliest edition's. *Ray, 2026-12-06: "year" is when it was published.*
+    The earliest, not the newest (Claude's choice): a book of 1961 reprinted
+    in 2001 is a book of 1961. Only a book's editions have years; a
+    magazine's issues and a show's episodes have dates, which aren't
+    counted, so those have none."""
+    return (
+        select(func.min(Edition.published_year))
+        .where(Edition.source_id == Source.id)
+        .correlate(Source)
+        .scalar_subquery()
+    )
+
+
 @router.get("", response_model=SourceList)
 async def list_books(
     session: Session,
@@ -264,10 +286,13 @@ async def list_books(
     offset: int = Query(0, ge=0),
     limit: int = Query(PAGE, ge=1, le=PAGE),
     # "recent": newest added first, for the front page; "recipes": the most
-    # recipes first; otherwise by title.
-    sort: Literal["title", "recent", "recipes"] = "title",
+    # recipes first; "oldest" and "newest": by when it was first published,
+    # those with no year last; otherwise by title.
+    sort: Literal["title", "recent", "recipes", "oldest", "newest"] = "title",
     # Only these kinds; every kind when none are given.
     kind: Annotated[list[SourceKind] | None, Query()] = None,
+    # Only those first published in this decade: 1960 for 1960 to 1969.
+    decade: int | None = Query(None, ge=0, le=2100, multiple_of=10),
     # Only sources with at least this many published recipes: the front
     # page asks for one, so a first click doesn't land on an empty source.
     min_recipes: int = Query(0, ge=0),
@@ -297,20 +322,48 @@ async def list_books(
     )
     if min_recipes:
         query = query.where(recipe_count >= min_recipes)
-    counted = query.subquery()
+    # Each filter's counts are of what the others leave: choosing a decade
+    # says how many of each kind are from it, and the other way about.
+    year = first_year()
+    in_decade = year.between(decade, decade + 9) if decade is not None else None
+    of_kind = Source.kind.in_(kind) if kind else None
+    by_kind = query.where(in_decade) if in_decade is not None else query
+    counted = by_kind.subquery()
     kinds = dict(
         (await session.execute(select(counted.c.kind, func.count()).group_by(counted.c.kind))).all()
     )
-    if kind:
-        query = query.where(Source.kind.in_(kind))
+    by_decade = (query.where(of_kind) if of_kind is not None else query).add_columns(
+        (year // 10 * 10).label("decade")
+    )
+    dated = by_decade.subquery()
+    decades = dict(
+        (
+            await session.execute(
+                select(dated.c.decade, func.count())
+                .where(dated.c.decade.is_not(None))
+                .group_by(dated.c.decade)
+            )
+        ).all()
+    )
+    if of_kind is not None:
+        query = query.where(of_kind)
+    if in_decade is not None:
+        query = query.where(in_decade)
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
     order = {
         "recent": (Source.created_at.desc(), Source.id),
         "recipes": (recipe_count.desc(), func.lower(Source.title), Source.id),
+        "oldest": (year.asc().nulls_last(), func.lower(Source.title), Source.id),
+        "newest": (year.desc().nulls_last(), func.lower(Source.title), Source.id),
         "title": (func.lower(Source.title), Source.id),
     }[sort]
     page = await session.scalars(query.order_by(*order).offset(offset).limit(limit))
-    return SourceList(sources=await summaries(session, page.all()), total=total or 0, kinds=kinds)
+    return SourceList(
+        sources=await summaries(session, page.all()),
+        total=total or 0,
+        kinds=kinds,
+        decades=decades,
+    )
 
 
 async def summaries(session: Session, works: Sequence[Source]) -> list[BookSummary]:
@@ -329,7 +382,7 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
     ).all()
     editions = (
         await session.execute(
-            select(Edition.source_id, Edition.open_library_cover_id)
+            select(Edition.source_id, Edition.open_library_cover_id, Edition.published_year)
             .where(Edition.source_id.in_(ids))
             .order_by(Edition.source_id, Edition.published_year.desc().nulls_last())
         )
@@ -348,8 +401,12 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
         names.setdefault(source_id, []).append(shown_name(printed, name))
     covers: dict[uuid.UUID, int | None] = {}
     counts: dict[uuid.UUID, int] = {}
-    for source_id, cover_id in editions:
+    # The earliest year, as first_year() has it.
+    years: dict[uuid.UUID, int] = {}
+    for source_id, cover_id, published in editions:
         counts[source_id] = counts.get(source_id, 0) + 1
+        if published is not None:
+            years[source_id] = min(published, years.get(source_id, published))
         # The newest edition with a cover stands for the book.
         if covers.get(source_id) is None:
             covers[source_id] = cover_id
@@ -365,6 +422,7 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
             editions=counts.get(w.id, 0),
             recipes=recipe_counts.get(w.id, 0),
             private=w.private,
+            year=years.get(w.id),
         )
         for w in works
     ]

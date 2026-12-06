@@ -1131,6 +1131,11 @@ a.secondary.small::after {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+.table-controls .pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .table-controls input,
 .table-controls select {
   font: inherit;

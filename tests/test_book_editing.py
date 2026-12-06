@@ -289,6 +289,56 @@ async def test_sources_are_narrowed_by_kind_and_counted_by_it(admin, client, adb
     assert (await client.get("/api/sources", params={"kind": "nonsense"})).status_code == 422
 
 
+async def test_sources_are_browsed_by_when_they_were_published(admin, client, adb) -> None:
+    """*Ray, 2026-12-06: "year" is when it was published.* A source's year
+    is its earliest edition's; one reprinted later is still of its first
+    decade. Each filter's counts are of what the other leaves."""
+    await _book(admin, title="Joy", authors=[], year=1975)
+    await _book(admin, title="Plenty", authors=[], year=2010)
+    await _book(admin, title="Simple", authors=[], year=2019)
+    await _book(admin, title="Undated", authors=[], year=None)
+    # Joy again, in 2006: still a book of the 1970s.
+    await adb.execute(
+        text(
+            "INSERT INTO editions (source_id, published_year)"
+            " SELECT id, 2006 FROM sources WHERE title = 'Joy'"
+        )
+    )
+    saveur = await admin.post(
+        "/api/sources/periodicals", json={"kind": "magazine", "title": "Saveur"}
+    )
+    assert saveur.status_code == 200, saveur.text
+    every = (await client.get("/api/sources")).json()
+    assert every["decades"] == {"1970": 1, "2010": 2}
+    assert {s["title"]: s["year"] for s in every["sources"]} == {
+        "Joy": 1975,
+        "Plenty": 2010,
+        "Saveur": None,
+        "Simple": 2019,
+        "Undated": None,
+    }
+    tens = (await client.get("/api/sources", params={"decade": 2010})).json()
+    assert ([s["title"] for s in tens["sources"]], tens["total"]) == (["Plenty", "Simple"], 2)
+    # Counted by kind within the decade; by decade within the kinds.
+    assert tens["kinds"] == {"book": 2}
+    assert tens["decades"] == {"1970": 1, "2010": 2}
+    magazines = (await client.get("/api/sources", params={"kind": "magazine"})).json()
+    assert magazines["decades"] == {}
+    assert (await client.get("/api/sources", params={"decade": 2000})).json()["total"] == 0
+
+    # Oldest and newest first; those with no year last either way.
+    async def order(sort):
+        found = (await client.get("/api/sources", params={"sort": sort})).json()
+        return [s["title"] for s in found["sources"]]
+
+    assert (await order("oldest"))[:3] == ["Joy", "Plenty", "Simple"]
+    assert (await order("newest"))[:3] == ["Simple", "Plenty", "Joy"]
+    assert sorted((await order("oldest"))[3:]) == ["Saveur", "Undated"]
+    assert sorted((await order("newest"))[3:]) == ["Saveur", "Undated"]
+    for bad in (1965, -10, 2110):
+        assert (await client.get("/api/sources", params={"decade": bad})).status_code == 422
+
+
 async def test_sources_can_come_most_recipes_first(admin, client, adb) -> None:
     for title in ("Apple", "Banana"):
         await _book(admin, title=title, authors=[])
@@ -357,7 +407,7 @@ async def test_the_newest_come_first_when_asked(admin, client, adb) -> None:
     )
     page = (await client.get("/api/sources", params={"sort": "recent", "limit": 2})).json()
     assert [(b["title"], b["recipes"]) for b in page["sources"]] == [("Book 1", 1), ("Book 2", 0)]
-    assert (await client.get("/api/sources", params={"sort": "oldest"})).status_code == 422
+    assert (await client.get("/api/sources", params={"sort": "nonsense"})).status_code == 422
 
 
 async def test_a_website_is_found_by_its_address(admin, client) -> None:

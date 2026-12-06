@@ -18,6 +18,8 @@ export interface BookSummary {
   recipes: number;
   // A family collection only its owner sees.
   private: boolean;
+  // When it was first published: its earliest edition's year.
+  year: number | null;
 }
 
 export interface Edition {
@@ -263,15 +265,25 @@ export async function listSources(
   offset = 0,
   limit?: number,
   // "recent": newest added first, for the front page; "recipes": the most
-  // recipes first; by title otherwise.
-  sort?: "recent" | "recipes",
+  // recipes first; "oldest" and "newest": by when first published; by
+  // title otherwise.
+  sort?: "recent" | "recipes" | "oldest" | "newest",
   // Only these kinds; every kind when empty.
   kinds: string[] = [],
   // Only sources with at least this many recipes; all of them when 0.
   minRecipes = 0,
-): Promise<{ sources: BookSummary[]; total: number; kinds: Record<string, number> }> {
+  // Only those first published in this decade (1960 for the 1960s).
+  decade: number | null = null,
+): Promise<{
+  sources: BookSummary[];
+  total: number;
+  kinds: Record<string, number>;
+  // How many in each decade, keyed "1960".
+  decades: Record<string, number>;
+}> {
   const query = new URLSearchParams({ q });
   if (minRecipes) query.set("min_recipes", String(minRecipes));
+  if (decade !== null) query.set("decade", String(decade));
   if (offset) query.set("offset", String(offset));
   if (limit) query.set("limit", String(limit));
   if (sort) query.set("sort", sort);

@@ -1936,6 +1936,33 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
 
 ## Planned features
 
+- [ ] **Cookbook themes: year and country.** *Ray, 2026-12-06: "two
+      different features for people to track cookbook themes: year and
+      country". Asked what each means: year is when it was published;
+      country, the cuisine tags are enough, made easier to browse; and
+      both for everyone and for members' own tracking.*
+      - [x] **Browse sources by when they were published (#239).** The
+        Sources page chooses a decade, with how many are from each, and
+        sorts oldest or newest published first; each card says its year.
+        A source's year is its earliest edition's (*Claude's choice*: a
+        book of 1961 reprinted in 2001 is of 1961). Measured live
+        2026-12-06: 114 of 124 sources have a year, in four decades
+        (1990s 2, 2000s 15, 2010s 89, 2020s 8); one book has two
+        editions. Magazines' issues and shows' episodes have dates, not
+        counted, so those have no year.
+      - [ ] Cuisine tags, easier to browse.
+      - [ ] Your own: the decades and cuisines on your shelf and in what
+        you've saved or cooked.
+- [ ] **Shelves in places, and books ordered.** *Ray, 2026-12-06: "separate
+      shelf locations for books (I have a shelf in kitchen and living room
+      and loft, for example, and ordered but not delivered)". Asked:*
+      - *Separate shelves*, like larder lists: several named shelves,
+        each shared with groups on its own (not one shelf with a place on
+        each book, which was offered first).
+      - *Ordered is a state of its own*, between want and have: an
+        ordered book isn't one you have in search until it's marked
+        arrived.
+      - *Search can keep to one shelf or more.*
 - [ ] **An app to install.** *Ray, 2026-11-17, asked about apps and shown
       three ways with what each costs: the site made installable; the
       site wrapped for the app stores; apps written for each phone. "Ok,
