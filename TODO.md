@@ -2101,7 +2101,16 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         as it was. Pasted ISBNs and checked books choose a shelf and have,
         ordered or want. Everyone's shelf is "My shelf" now (*Claude's
         choice*, the name too). The map is of all your shelves.
-        - [ ] Search keeping to one shelf or more: the next PR.
+        - [x] Search keeping to one shelf or more (#247): under "Only
+          books on my shelves", a box for each shelf you see, yours and
+          those shared with you, all checked to begin with; the address
+          keeps which (`?sh=`), and the chip names them. Unchecking the
+          last stops keeping to shelves (*Claude's choice*: rather than
+          searching none). Asked only of someone who sees two or more.
+      - [x] Found on the way (#247; Ray, 2026-12-06): checking books on the
+        Sources list, a source that isn't a book had no box, so its cover
+        sat a row higher than the books' beside it. It keeps the box's row,
+        empty, and the check now fails a row whose covers aren't level.
         - [ ] Shelves can't be put in another order yet: newest last. The
           API takes a position; the page has no way to set it.
         - [ ] A shelf's books move between their owner's shelves only, not

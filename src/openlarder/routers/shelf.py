@@ -50,6 +50,7 @@ the map is of).
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -126,11 +127,13 @@ def seen_shelf_ids(user: User):
     return select(Shelf.id).where(or_(Shelf.owner_id == user.id, Shelf.id.in_(shared)))
 
 
-def shelf_source_ids(user: User):
+def shelf_source_ids(user: User, shelves: Sequence[uuid.UUID] = ()):
     """The books someone has, on their shelves and those shared with them,
-    that they can see. Not the ones wanted or ordered: search with your
-    shelf is for what's in the kitchen (*Ray, 2026-11-14, 2026-12-06*)."""
-    return (
+    that they can see; only on the shelves named, if some are, of those
+    (a shelf they can't see names nothing). Not the ones wanted or ordered:
+    search with your shelf is for what's in the kitchen (*Ray, 2026-11-14,
+    2026-12-06*)."""
+    query = (
         select(ShelfBook.source_id)
         .join(Source, Source.id == ShelfBook.source_id)
         .where(
@@ -140,6 +143,9 @@ def shelf_source_ids(user: User):
         )
         .distinct()
     )
+    if shelves:
+        query = query.where(ShelfBook.shelf_id.in_(shelves))
+    return query
 
 
 @dataclass
