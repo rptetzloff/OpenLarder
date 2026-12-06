@@ -21,7 +21,7 @@ import SwapList from "../components/SwapList.vue";
 import { type Flag, recipeFlags, typo } from "../flags";
 import type { Me } from "../me";
 import { archivePage, markGone, type Recipe, removeRecipe } from "../recipes";
-import { type OnShelf, onShelf } from "../shelf";
+import { type OnShelf, onShelf, shelfName } from "../shelf";
 import RecipeActions from "../components/RecipeActions.vue";
 import RecipeNotes from "../components/RecipeNotes.vue";
 import type { Thing } from "../substitutions";
@@ -109,17 +109,15 @@ function editionLabel(p: Recipe["pages"][number]) {
 // shared with you, shown first if the recipe is in it.
 const yours = ref<string | null>(null);
 const whose = ref("yours");
-// The book on your shelf, or one shared with you, for the sidebar to say.
+// The book had on a shelf of yours, or one shared with you, for the
+// sidebar to say: yours first, in your order.
 const shelf = ref<OnShelf | null>(null);
 const shelved = computed(() => {
-  const s = shelf.value;
-  if (!s) return null;
-  const other = s.others.find((o) => o.on_shelf);
-  if (!s.on_shelf && !other) return null;
-  const editionId = s.on_shelf ? s.edition_id : other!.edition_id;
-  const page = recipe.value?.pages.find((p) => p.edition_id === editionId);
+  const had = shelf.value?.shelves.find((s) => s.state === "have");
+  if (!had) return null;
+  const page = recipe.value?.pages.find((p) => p.edition_id === had.edition_id);
   return {
-    where: s.on_shelf ? "On your shelf" : `On ${other!.owner_name ?? "someone"}'s shelf`,
+    where: `On ${shelfName(had)}`,
     edition: page
       ? [page.published_year, page.isbn13 && `ISBN ${page.isbn13}`].filter(Boolean).join(" · ")
       : "",
@@ -130,12 +128,13 @@ async function showYours(r: Recipe) {
     const mine = await onShelf(r.source.id);
     shelf.value = mine;
     const has = (id: string | null) => !!id && r.pages.some((p) => p.edition_id === id);
-    const other = mine.others.find((o) => has(o.edition_id));
-    const found = has(mine.edition_id) ? mine.edition_id : (other?.edition_id ?? null);
+    // Had or ordered, yours first: an ordered copy's pages are the ones
+    // it will have.
+    const found = mine.shelves.find((s) => s.state !== "want" && has(s.edition_id));
     if (found) {
-      if (found !== mine.edition_id) whose.value = `${other!.owner_name ?? "someone"}'s`;
-      yours.value = found;
-      editionId.value = found;
+      if (!found.mine) whose.value = `${found.owner_name ?? "someone"}'s`;
+      yours.value = found.edition_id;
+      editionId.value = found.edition_id;
     }
   } catch {
     // The newest edition, as for anyone.

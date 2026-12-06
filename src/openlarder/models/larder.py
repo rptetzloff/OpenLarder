@@ -141,21 +141,41 @@ class EquipmentListGroup(Base):
     )
 
 
+class Shelf(Timestamps, Base):
+    """One of someone's shelves, named as they like: "Kitchen", "Loft"
+    (migration 0089; *Ray, 2026-12-06: "separate shelf locations for
+    books"*, chosen as larder lists are, each shared on its own). Search with
+    your shelf keeps to the books you have on all of them, or the ones you
+    choose. Private, like the larder."""
+
+    __tablename__ = "shelves"
+    __table_args__ = (CheckConstraint("name <> ''", name="name_not_empty"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    # Their order.
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+
+
 class ShelfBook(Timestamps, Base):
-    """A book someone owns, and which edition if they've said (migration
-    0062), or one they want (0078): their shelf, which search can keep to
-    the books they have. Private, like the larder."""
+    """A book on a shelf (migration 0062; by shelf since 0089): one its
+    owner has, and which edition if they've said; or has ordered (0089);
+    or wants (0078). A book may be on two shelves, a copy on each (*Ray,
+    2026-12-06*)."""
 
     __tablename__ = "shelf_books"
     __table_args__ = (
-        PrimaryKeyConstraint("user_id", "source_id"),
-        CheckConstraint("state IN ('have', 'want')", name="state_known"),
-        # Which edition is owned is said once the book is.
-        CheckConstraint("state = 'have' OR edition_id IS NULL", name="wanted_has_no_edition"),
+        PrimaryKeyConstraint("shelf_id", "source_id"),
+        CheckConstraint("state IN ('have', 'ordered', 'want')", name="state_known"),
+        # Which edition is said once one is bought.
+        CheckConstraint("state <> 'want' OR edition_id IS NULL", name="wanted_has_no_edition"),
     )
 
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    shelf_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("shelves.id", ondelete="CASCADE"), nullable=False
     )
     source_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -167,19 +187,21 @@ class ShelfBook(Timestamps, Base):
     edition_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("editions.id", ondelete="SET NULL"), index=True
     )
-    # "have", or "want" (*Ray, 2026-11-14*).
+    # "have", "ordered" (*Ray, 2026-12-06*: between the two, and not one
+    # you have in search until it's arrived), or "want" (*Ray, 2026-11-14*).
     state: Mapped[str] = mapped_column(Text, nullable=False, server_default="have")
 
 
 class ShelfGroup(Base):
-    """Someone's shelf shared with a group, as a larder list is (migration
-    0063): view members see it, edit and admin members change what's on it."""
+    """A shelf shared with a group, as a larder list is (migration 0063; by
+    shelf since 0089): view members see it, edit and admin members change
+    what's on it."""
 
     __tablename__ = "shelf_groups"
-    __table_args__ = (PrimaryKeyConstraint("user_id", "group_id"),)
+    __table_args__ = (PrimaryKeyConstraint("shelf_id", "group_id"),)
 
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    shelf_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("shelves.id", ondelete="CASCADE"), nullable=False
     )
     group_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True

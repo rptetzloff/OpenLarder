@@ -2088,6 +2088,28 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         ordered book isn't one you have in search until it's marked
         arrived.
       - *Search can keep to one shelf or more.*
+      - *Wanted and ordered books are on a shelf too*, as equipment's
+        "want" is on a list: an ordered book can go on the shelf it's
+        for, and stays there when it arrives. *And a book may be on two
+        shelves*, a copy in each. *Ray, 2026-12-06, asked.*
+      - [x] **Shelves, ordered, and moving books (#246, migration 0089).**
+        Your shelves: add, rename, remove, share each; a book's page has a
+        Shelf box when there's more than one you may change, and "I've
+        ordered it" between have and want; the shelf page lists each
+        shelf's books had, then Ordered ("Arrived"), then Wanted; "Move
+        books between shelves" checks books and moves them together, each
+        as it was. Pasted ISBNs and checked books choose a shelf and have,
+        ordered or want. Everyone's shelf is "My shelf" now (*Claude's
+        choice*, the name too). The map is of all your shelves.
+        - [ ] Search keeping to one shelf or more: the next PR.
+        - [ ] Shelves can't be put in another order yet: newest last. The
+          API takes a position; the page has no way to set it.
+        - [ ] A shelf's books move between their owner's shelves only, not
+          to someone else's, even one shared with you to change.
+      - [x] Found on the way (#246): a screen reader heard "Remove" run
+        into the name on the shop form's buttons. Vue drops a space that
+        starts an element's text when an interpolation follows it; text
+        before the interpolation keeps it.
 - [ ] **An app to install.** *Ray, 2026-11-17, asked about apps and shown
       three ways with what each costs: the site made installable; the
       site wrapped for the app stores; apps written for each phone. "Ok,

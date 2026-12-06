@@ -50,6 +50,7 @@ from openlarder.models.larder import (
     LarderListGroup,
     SavedGroup,
     SavedRecipe,
+    Shelf,
     ShelfBook,
     ShelfGroup,
 )
@@ -110,6 +111,7 @@ __all__ = [
     "RecipeNoteGroup",
     "RecipeRating",
     "SavedRecipe",
+    "Shelf",
     "ShelfBook",
     "ShelfGroup",
     "Shop",

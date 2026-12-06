@@ -1511,7 +1511,10 @@ const ISBNS_TYPED = `(() => {
   if (!words(document.getElementById(document.getElementById("shelf-isbns").getAttribute("aria-describedby"))).includes("added from Open Library")) return "The box doesn't say what happens to a book not here";
   if (words(panel.querySelector("legend")) !== "These are books") return "The choice of have or want has no legend";
   const choices = [...panel.querySelectorAll('input[type="radio"]')].map((r) => words(r.closest("label")));
-  if (choices.join() !== "I have,I want") return "The choices are " + choices.join(", ");
+  if (choices.join() !== "I have,I've ordered,I want") return "The choices are " + choices.join(", ");
+  // The cook has two shelves: which one is asked, labelled.
+  const which = document.getElementById("shelf-isbns-to-shelf");
+  if (words(panel.querySelector('label[for="shelf-isbns-to-shelf"]')) !== "Shelf" || which?.options.length !== 2) return "The shelf the books go on isn't asked, or isn't labelled";
   const button = words(panel.querySelector('button[type="submit"]'));
   if (button !== "Add 2 books") return "With two ISBNs typed (one twice) the button reads “" + button + "”";
   return "";
@@ -1524,7 +1527,7 @@ const TICK_BOOKS = `(async () => {
   const wait = async (ok) => { for (let i = 0; i < 50 && !ok(); i++) await new Promise((r) => setTimeout(r, 100)); };
   document.querySelector(".choose-toggle button").click();
   await wait(() => document.querySelector(".shelf-choose-bar"));
-  [...document.querySelectorAll(".shelf-choose-bar button")].find((b) => b.textContent.trim() === "Add to my shelf").click();
+  [...document.querySelectorAll(".shelf-choose-bar button")].find((b) => b.textContent.trim() === "Add them").click();
   await wait(() => document.querySelector(".ticked-said")?.textContent.trim());
   window.saidWithNone = document.querySelector(".ticked-said").textContent.trim();
   document.querySelector(".choose-book input").click();
@@ -1541,7 +1544,10 @@ const BOOKS_TICKED = `(() => {
   if (bar.querySelector(".ticked-said").getAttribute("role") !== "status") return "What Add says isn't a status";
   if (words(bar.querySelector(".ticked-count")) !== "1 book checked") return "With one ticked the bar says “" + words(bar.querySelector(".ticked-count")) + "”";
   const buttons = [...bar.querySelectorAll("button")].map(words).join();
-  if (buttons !== "Add to my shelf,Add to my want list,Uncheck all") return "The bar's buttons are " + buttons;
+  if (buttons !== "Add them,Uncheck all") return "The bar's buttons are " + buttons;
+  const asked = [...bar.querySelectorAll('input[type="radio"]')].map((r) => words(r.closest("label"))).join();
+  if (asked !== "I have,I've ordered,I want" || words(bar.querySelector("legend")) !== "These are books") return "The bar asks “" + asked + "” as what they are";
+  if (words(bar.querySelector('label[for="ticked-to-shelf"]')) !== "Shelf" || bar.querySelector("#ticked-to-shelf")?.options.length !== 2) return "The bar doesn't ask which of the cook's two shelves";
   const boxes = [...document.querySelectorAll(".choose-book input")];
   if (!boxes.length) return "No books have a box";
   for (const box of boxes) {
@@ -1566,6 +1572,75 @@ const BOOKS_TICKED = `(() => {
       if (words(box.closest("label")) !== "Check its book, " + book) return "A recipe's box is labelled “" + words(box.closest("label")) + "”";
       if (box.checked !== (box.value === boxes[0].value)) return "One book's boxes don't agree";
     }
+  }
+  return "";
+})()`;
+// Shelves in places (Ray, 2026-12-06): the cook's wordy book is on two of
+// his shelves, had on "My shelf" and ordered on the one named with the long
+// word. Its page asks which shelf the pills are for, labelled; says both;
+// and offers to take it off the other.
+const SHELVES_ON_BOOK = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const box = document.querySelector(".shelf-which select");
+  if (!box || words(document.querySelector('label[for="' + box.id + '"]')) !== "Shelf") return "A book on two of the cook's shelves doesn't ask which, labelled “Shelf”";
+  if (box.options.length !== 2) return "The Shelf box offers " + box.options.length + " shelves, not the cook's two";
+  const lines = [...document.querySelectorAll(".shelf-others li")].map((li) => words(li.querySelector("a")));
+  if (lines.length !== 2 || !lines[0].startsWith("On My shelf") || !lines[1].endsWith(", ordered.")) return "The shelves it's on read: " + lines.join(" | ");
+  const off = [...document.querySelectorAll(".shelf-others button")];
+  if (off.length !== 1 || !off[0].getAttribute("aria-label")?.startsWith("Take it off ")) return "“Take it off” isn't on the other shelf's line alone, named";
+  const pills = [...document.querySelectorAll(".shelf-pills button")].map(words);
+  if (pills.length !== 1 || !pills[0].startsWith("I have this")) return "A book had on the shelf chosen offers " + pills.join(", ");
+  return "";
+})()`;
+// The shelf page's Ordered list, under the long-named shelf: its book, with
+// "Arrived" and "Take off", each naming it to a screen reader.
+const ORDERED_ON_SHELF = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const heads = [...document.querySelectorAll(".shelf-ordered")];
+  if (heads.length !== 1 || words(heads[0]) !== "Ordered") return "The shelf page has " + heads.length + " Ordered lists, not one";
+  const cards = [...heads[0].nextElementSibling.children];
+  if (cards.length !== 1) return "The Ordered list has " + cards.length + " books, not the one planted";
+  const buttons = [...cards[0].querySelectorAll(".shelf-book-actions button")].map(words);
+  const title = words(cards[0].querySelector(".cover-card strong"));
+  if (buttons.join("|") !== "Arrived: " + title + "|Take off " + title) return "An ordered book's buttons read " + buttons.join(", ");
+  return "";
+})()`;
+// Moving books between shelves: the button says it's pressed; Move with
+// nothing checked says why, and with no shelf chosen says that; a box on
+// each of his own shelves' books, in a label of its own. Not moved: views
+// run at once, on the same shelves.
+const MOVE_BOOKS = `(async () => {
+  const wait = async (ok) => { for (let i = 0; i < 50 && !ok(); i++) await new Promise((r) => setTimeout(r, 100)); };
+  const said = () => document.querySelector(".shelf-move-bar .ticked-said")?.textContent.trim() ?? "";
+  const press = () => [...document.querySelectorAll(".shelf-move-bar button")].find((b) => b.textContent.trim() === "Move them").click();
+  [...document.querySelectorAll(".choose-toggle button")].find((b) => b.textContent.includes("Move books")).click();
+  await wait(() => document.querySelector(".shelf-move-bar"));
+  press();
+  await wait(said);
+  window.saidWithNone = said();
+  document.querySelector(".shelf-page .choose-book input").click();
+  await wait(() => !said());
+  press();
+  await wait(said);
+})()`;
+const BOOKS_MOVING = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const toggle = [...document.querySelectorAll(".choose-toggle button")].find((b) => b.textContent.includes("Move books"));
+  if (toggle?.getAttribute("aria-pressed") !== "true") return "“Move books between shelves” isn't pressed, or isn't there";
+  const bar = document.querySelector(".shelf-move-bar");
+  if (!bar) return "No bar of books to move";
+  if (window.saidWithNone !== "Check a book first.") return "Move with nothing checked says “" + window.saidWithNone + "”";
+  const said = bar.querySelector(".ticked-said");
+  if (said?.getAttribute("role") !== "status" || words(said) !== "Choose the shelf to move them to.") return "Move with no shelf chosen says “" + words(said) + "”";
+  if (words(bar.querySelector(".ticked-count")) !== "1 book checked") return "With one checked the bar says “" + words(bar.querySelector(".ticked-count")) + "”";
+  if (words(bar.querySelector('label[for="move-to"]')) !== "Move to") return "The shelf to move to isn't labelled";
+  const buttons = [...bar.querySelectorAll("button")].map(words).join();
+  if (buttons !== "Move them,Uncheck all") return "The bar's buttons are " + buttons;
+  for (const li of document.querySelectorAll(".shelf-section .cover-grid > li")) {
+    const box = li.querySelector(".choose-book");
+    if (!box) return "A book on his shelf has no box: " + words(li.querySelector(".cover-card strong"));
+    if (box.closest("a") || box.querySelector("a")) return "A box is inside a link";
+    if (words(box) !== "Check: " + words(li.querySelector(".cover-card strong"))) return "A box is labelled “" + words(box) + "”";
   }
   return "";
 })()`;
@@ -1780,9 +1855,10 @@ async function seed() {
   await api(`/api/equipment-lists/lists/${kitchen.id}/items`, "cook", { name: "Ice cream maker", state: "want" });
   await api(`/api/equipment-lists/lists/${kitchen.id}/groups`, "cook", { groups: [group.id] }, "PUT");
   // Cy owns the book, the edition with the recipe's page.
-  await api(`/api/shelf/${book.id}`, "cook", { edition_id: biscuitPage.pages[0].edition_id }, "PUT");
+  await api(`/api/shelf/${book.id}`, "cook", { edition_id: biscuitPage.pages[0].edition_id });
   // And shares his shelf with the family group: Ada sees it.
-  await api("/api/shelf/groups", "cook", { groups: [group.id] }, "PUT");
+  const cyShelf = (await api("/api/shelf?books=false", "cook")).shelves[0];
+  await api(`/api/shelf/shelves/${cyShelf.id}/groups`, "cook", { groups: [group.id] }, "PUT");
   // Cy wants to cook the biscuits, has cooked the blend, and shares the list.
   await api(`/api/saved/${biscuits.id}`, "cook", { state: "want" }, "PUT");
   await api(`/api/saved/${blend.id}`, "cook", { state: "cooked" }, "PUT");
@@ -1850,9 +1926,15 @@ async function seed() {
   await api("/api/reports", "cook", { kind: "recipe", id: word.id, reason: "wrong", note: `${LONG} ${address}` });
   await api(`/api/recipes/${word.id}/notes`, "cook", { body: `${LONG}\n${address}`, groups: [group.id] }, "PUT");
   await api(`/api/saved/${word.id}`, "cook", { state: "want" }, "PUT");
-  await api(`/api/shelf/${wordy.id}`, "cook", { edition_id: wordyEdition }, "PUT");
+  await api(`/api/shelf/${wordy.id}`, "cook", { edition_id: wordyEdition });
   // And wants the long one, which has an ISBN and so shops to buy it from.
-  await api(`/api/shelf/${long.id}`, "cook", { state: "want" }, "PUT");
+  await api(`/api/shelf/${long.id}`, "cook", { state: "want" });
+  // A second shelf, named with the long word, and a second copy of the
+  // wordy book on it, ordered (Ray, 2026-12-06: shelves in places, a book on
+  // two, and ordered): a book's page then asks which shelf, and the shelf
+  // page has an Ordered list.
+  const loft = await api("/api/shelf/shelves", "cook", { name: LONG });
+  await api(`/api/shelf/shelves/${loft.id}/books/${wordy.id}`, "cook", { state: "ordered", edition_id: wordyEdition }, "PUT");
   await api(`/api/recipes/${word.id}/rating`, "cook", { spoons: 5 }, "PUT");
   await api("/api/requests", "cook", { title: LONG, author: LONG, note: `${LONG} ${address}` });
   await api(`/api/larder/lists/${pantry.id}/items`, "cook", { name: LONG });
@@ -2025,7 +2107,7 @@ function pages(s) {
     ["/search?q=biscuits", null, { phone: true, offline: true, expect: OFFLINE_PAGE }],
     ["/account", "cook", { phone: true, expect: KEPT_SWITCH_OFF }],
     ["/larder", "cook", { phone: true, kept: true, expect: KEPT_PAGE("Your larder", "Pantry") }],
-    ["/shelf", "cook", { phone: true, kept: true, expect: KEPT_PAGE("Your shelf", "Books you want") }],
+    ["/shelf", "cook", { phone: true, kept: true, expect: KEPT_PAGE("Your shelves", "Wanted") }],
     ["/equipment/mine", "cook", { phone: true, kept: true, expect: KEPT_PAGE("Your equipment", "Kitchen") }],
     ["/saved", "cook", { phone: true, kept: true, expect: KEPT_PAGE("Saved recipes", "Cheddar Biscuits") }],
     ["/search?q=biscuits", "cook", { phone: true, kept: true, expect: KEPT_LINKS }],
@@ -2172,7 +2254,8 @@ function pages(s) {
     ["/search?equipment=mine", "cook", { phone: true, expect: OWN_EQUIPMENT({ lists: ["Kitchen", "Cabin"], has: "Cheddar Biscuits", all: true }) }],
     [`/search?q=cheddar&el=${s.kitchenList}&el=${s.cabinList}`, "cook", { expect: OWN_EQUIPMENT({ lists: ["Kitchen", "Cabin"], has: "Cheddar Biscuits" }) }],
     [`/search?q=cheddar&el=${s.kitchenList}`, "cook", { phone: true, expect: OWN_EQUIPMENT({ lists: ["Kitchen"], hasnt: "Cheddar Biscuits" }) }],
-    ["/shelf", "cook", { phone: true, expect: `(${WANTS_ON_SHELF}) || (${HOW_FOLDED(false)})` }],
+    ["/shelf", "cook", { phone: true, expect: `(${WANTS_ON_SHELF}) || (${ORDERED_ON_SHELF}) || (${HOW_FOLDED(false)})` }],
+    ["/shelf", "cook", { phone: true, then: MOVE_BOOKS, expect: onPhone(BOOKS_MOVING) }],
     ["/shelf", "admin", { phone: true, expect: WANTS_ON_SHELF }],
     ["/shelf", null, { phone: true, expect: HOW_FOLDED(true) }],
     // The book Cy wants: its shops first, on a phone.
@@ -2302,7 +2385,7 @@ function pages(s) {
     // shelf and saved recipes, the lists of sources, ingredients and authors.
     [`/sources/${s.wordy.id}`, null],
     [`/sources/${s.wordy.id}`, "admin"],
-    [`/sources/${s.wordy.id}`, "cook"],
+    [`/sources/${s.wordy.id}`, "cook", { phone: true, expect: SHELVES_ON_BOOK }],
     [`/sources/${s.wordy.id}/edit`, "admin"],
     [`/sources/${s.wordy.id}/bulk`, "admin"],
     [`/recipes/${s.word.id}`, null, { expect: CRUMBS }],

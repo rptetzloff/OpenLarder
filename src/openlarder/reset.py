@@ -13,16 +13,17 @@ episodes, web pages, credits), recipes with their lines and the equipment
 each needs, ingredients,
 aliases and swaps, authors, and the tags given to sources and recipes. With
 them: which ingredients each producer supplies (the producers stay),
-people's larder items (the lists stay, empty), shelves, saved recipes,
+people's larder items (the lists stay, empty), the books on shelves (the
+shelves stay, empty), saved recipes,
 ratings and notes, the catalog's edit history, flags, reports, suggested
 changes, cuisines suggested for books, n8n's suggestions and embeddings,
 and import history. Accounts,
-groups, larder lists, people's equipment lists (the equipment list stays,
+groups, larder lists, shelves, people's equipment lists (the equipment list stays,
 so what they have of it does) and requests stay; requests are unlinked from their
 books, to link again as each comes back (migration 0050).
 
 `--everything` empties those too: every account with its sessions, API keys,
-larder and equipment lists and group memberships, every group, request and vote, all edit
+larder and equipment lists, shelves and group memberships, every group, request and vote, all edit
 history, the sign-ups recorded for ads (adclicks.py), the clicks on
 producers' links, and the list of published data dumps (the files stay in
 their bucket; a fresh dump is built within the hour). Anyone signing in
@@ -118,6 +119,7 @@ PEOPLE = (
     "equipment_lists",
     "equipment_list_items",
     "equipment_list_groups",
+    "shelves",
     "shelf_groups",
     "saved_groups",
     "book_requests",

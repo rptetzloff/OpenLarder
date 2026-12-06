@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from openlarder.countries import COUNTRIES
-from test_shelf import _book, _user_id
+from test_shelf import _book, _first, _on, _user_id
 
 MAP = Path(__file__).resolve().parents[1] / "web" / "src" / "worldmap.json"
 
@@ -25,13 +25,18 @@ async def test_your_books_by_their_cuisines_countries(people, client, adb) -> No
     jolene, _ = await _book(mo, adb, "Jolene")
     salt, _ = await _book(mo, adb, "Salt Fat")
     wanted, _ = await _book(mo, adb, "Wanted")
+    ordered, _ = await _book(mo, adb, "Ordered")
     plain, _ = await _book(mo, adb, "Plain")
     for book, tags in ((plenty, [med]), (jolene, [italian]), (salt, [italian, japanese])):
         assert (await mo.put(f"/api/sources/{book}/tags", json={"tags": tags})).status_code == 200
-    await mo.put(f"/api/sources/{wanted}/tags", json={"tags": [japanese]})
+    for book in (wanted, ordered):
+        await mo.put(f"/api/sources/{book}/tags", json={"tags": [japanese]})
     for book in (plenty, jolene, salt, plain):
-        await ann.put(f"/api/shelf/{book}", json={})
-    await ann.put(f"/api/shelf/{wanted}", json={"state": "want"})
+        await _on(ann, book)
+    await _on(ann, wanted, state="want")
+    # On a shelf of its own: the map is of all her shelves.
+    loft = (await ann.post("/api/shelf/shelves", json={"name": "Loft"})).json()["id"]
+    await _on(ann, ordered, loft, state="ordered")
 
     found = (await ann.get("/api/shelf/map")).json()
     by = {c["code"]: c for c in found["countries"]}
@@ -46,8 +51,8 @@ async def test_your_books_by_their_cuisines_countries(people, client, adb) -> No
     assert len(by) == 12
     # The most books first.
     assert found["countries"][0]["code"] == "IT"
-    # The wanted book is on no country, and isn't counted.
-    assert wanted not in title and found["have"] == 4
+    # The wanted and ordered books are on no country, and aren't counted.
+    assert wanted not in title and ordered not in title and found["have"] == 4
     # The untagged one is counted off the map, and its card isn't sent.
     assert found["off_map"] == 1 and plain not in title
 
@@ -55,7 +60,7 @@ async def test_your_books_by_their_cuisines_countries(people, client, adb) -> No
     from test_larder import _group_of
 
     group = await _group_of(ann, (bob, "view"))
-    await ann.put("/api/shelf/groups", json={"groups": [group]})
+    await ann.put(f"/api/shelf/shelves/{await _first(ann)}/groups", json={"groups": [group]})
     assert (await bob.get("/api/shelf/map")).json() == {
         "countries": [],
         "books": [],
@@ -80,9 +85,13 @@ async def test_a_book_you_cant_see_isnt_on_your_map(people, client, adb) -> None
         {"s": box, "t": italian},
     )
     for who in ("ann", "bo"):
+        shelf = await adb.scalar(
+            text("INSERT INTO shelves (owner_id, name) VALUES (:u, 'Kitchen') RETURNING id"),
+            {"u": await _user_id(adb, who)},
+        )
         await adb.execute(
-            text("INSERT INTO shelf_books (user_id, source_id) VALUES (:u, :s)"),
-            {"u": await _user_id(adb, who), "s": box},
+            text("INSERT INTO shelf_books (shelf_id, source_id) VALUES (:h, :s)"),
+            {"h": shelf, "s": box},
         )
     await adb.commit()
     assert (await ann.get("/api/shelf/map")).json()["countries"] == []
