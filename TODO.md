@@ -1963,6 +1963,24 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           are tagged.
       - [ ] Your own: the decades and cuisines on your shelf and in what
         you've saved or cooked.
+      - [ ] **Your cookbooks on a map.** *Ray, 2026-12-06: "I also want to
+        be able to put someone's cookbooks on a map.... so they can see
+        all their cookbooks that have cuisine from a country". Asked:*
+        - *Each cuisine names its countries*, set by moderators on the
+          cuisine tag: Italian, Italy; a regional one several
+          (Mediterranean; Middle Eastern). A book tagged with it is on
+          each of them. Not a country on each book, and regional ones
+          not left off.
+        - *Books they have*, not wanted ones; once there are shelves in
+          places, the map can keep to one, as search will.
+        - *A shaded world map*: each country by how many of their books
+          are from it; tapping one lists them; beside it, the same as a
+          list by country, for screen readers and small phones.
+        - Needs a world map's outlines, kept on the site, not fetched
+          from a map service. Which, and that its terms allow it, to be
+          checked before it's used.
+        - In two PRs (*Claude's plan*): countries on cuisine tags; then
+          the map.
 - [ ] **Split an edition off into a book of its own, and a second source
       for books.** *Ray, 2026-12-06: "split editions from books....
       sometimes open library does a horrible job with that... we might
