@@ -295,7 +295,8 @@ number).
 The countries a cuisine can name, `src/openlarder/countries.py`, are written
 by `scripts/countries.py` from Natural Earth's countries at 1:50m (release
 v5.1.2, public domain). Run it again rather than editing the file; it
-fetches the release from GitHub.
+fetches the release from GitHub. The map's outlines, `web/src/worldmap.json`,
+are written the same way by `scripts/world_map.py`, from the same release.
 
 For speed, `scripts/perf/scale.sql` turns a copy of the catalog into one the
 size of production's (every recipe 19 more times), and `scripts/perf/bench.sh`

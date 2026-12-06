@@ -34,6 +34,7 @@ import IngredientPage from "./pages/IngredientPage.vue";
 import IngredientsPage from "./pages/IngredientsPage.vue";
 import LarderPage from "./pages/LarderPage.vue";
 import MyEquipmentPage from "./pages/MyEquipmentPage.vue";
+import ShelfMapPage from "./pages/ShelfMapPage.vue";
 import ShelfPage from "./pages/ShelfPage.vue";
 import SavedPage from "./pages/SavedPage.vue";
 import BookEditPage from "./pages/BookEditPage.vue";
@@ -97,6 +98,7 @@ const onLarder = path === "/larder";
 // equipment's page: those are /equipment/<id>.
 const onMyEquipment = path === "/equipment/mine";
 const onShelf = path === "/shelf";
+const onShelfMap = path === "/shelf/map";
 const onSaved = path === "/saved";
 // Sign-in's own two pages (routers/auth.py): where a new account chooses
 // its name, and where a sign-in that didn't work lands.
@@ -232,6 +234,7 @@ onMounted(async () => {
     <LarderPage v-else-if="onLarder" :user="user" />
     <MyEquipmentPage v-else-if="onMyEquipment" :user="user" />
     <ShelfPage v-else-if="onShelf" :user="user" />
+    <ShelfMapPage v-else-if="onShelfMap" :user="user" />
     <SavedPage v-else-if="onSaved" :user="user" />
     <FlagsPage v-else-if="flagScope" :user="user" :scope="flagScope" />
     <BookPage v-else-if="bookId" :id="bookId" :user="user" />
@@ -349,6 +352,14 @@ onMounted(async () => {
   /* The brand's deep mustard: decorative only on light backgrounds, so
      the rating's number is always beside its spoons. */
   --rating: #d49a2a;
+  /* The map of someone's cookbooks (ShelfMapPage): land with none of
+     their books; then one, two to four, five or more, each 3:1 against
+     the bare land; and a disputed place's hatching. */
+  --map-land: #e4ddcb;
+  --map-few: #5a8569;
+  --map-some: #46705a;
+  --map-many: #2e4a3b;
+  --map-disputed: #7a7765;
   /* Sizes and corners (Ray's cleanup pass, 2026-11-11): used by what
      that pass touches, the rest as each page is. Phones end at 40rem,
      tablets at 56rem; media queries can't read variables. */
@@ -384,6 +395,11 @@ onMounted(async () => {
   --notice-bg: #e58b63;
   --notice-fg: #14201a;
   --rating: #e8b866;
+  --map-land: #2b3d33;
+  --map-few: #a08348;
+  --map-some: #c99d4f;
+  --map-many: #e8b866;
+  --map-disputed: #7d9384;
 }
 :focus-visible {
   outline: 2px solid var(--focus);

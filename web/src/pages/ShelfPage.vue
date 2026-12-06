@@ -149,6 +149,7 @@ watch(
             >.</span
           >
           <a v-if="count" href="/search?own=1" class="secondary">Search my shelf</a>
+          <a v-if="count" href="/shelf/map" class="secondary">See them on a map</a>
         </p>
         <div v-if="every.length > 8" class="list-find">
           <label for="shelf-filter">Find on the shelves</label>
