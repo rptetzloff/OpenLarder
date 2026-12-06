@@ -1950,9 +1950,33 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         (1990s 2, 2000s 15, 2010s 89, 2020s 8); one book has two
         editions. Magazines' issues and shows' episodes have dates, not
         counted, so those have no year.
-      - [ ] Cuisine tags, easier to browse.
+      - [x] **Browse sources by cuisine (#240).** The Sources page
+        chooses a cuisine, with how many sources are tagged with each,
+        and from one leads on to every recipe of it in Search. A
+        source's own cuisine tags (*Claude's choice*: its recipes'
+        tags don't make a book Italian). The menu shows only once a
+        source has a cuisine. Each of kind, decade and cuisine is
+        counted from what the other two leave.
+        - [ ] Nothing has a cuisine yet. Measured live 2026-12-06: each
+          of the 14 cuisine tags reaches 0 recipes, own or from their
+          book, so on the live site the menu doesn't show until sources
+          are tagged.
       - [ ] Your own: the decades and cuisines on your shelf and in what
         you've saved or cooked.
+- [ ] **Split an edition off into a book of its own, and a second source
+      for books.** *Ray, 2026-12-06: "split editions from books....
+      sometimes open library does a horrible job with that... we might
+      need an alternate source, because it's truly awful at times".*
+      An ISBN added joins whichever book has the same Open Library work
+      (books.py), so where Open Library has put two books under one work,
+      the second arrives as an edition of the first. Two books can be
+      merged (book_merge.py); nothing separates them.
+      - [ ] Splitting: an edition, and what's indexed against it, made a
+        book of its own; and a later ISBN of that work not sent back to
+        the wrong one.
+      - [ ] Another source for books, beside Open Library. Not chosen:
+        which, and whether its terms let its data into ODbL open data,
+        are to be checked and taken to Ray before anything is built.
 - [ ] **Shelves in places, and books ordered.** *Ray, 2026-12-06: "separate
       shelf locations for books (I have a shelf in kitchen and living room
       and loft, for example, and ordered but not delivered)". Asked:*

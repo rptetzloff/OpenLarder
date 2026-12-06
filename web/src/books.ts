@@ -260,6 +260,12 @@ export async function findBooks(q: string, limit = 8): Promise<BookSummary[]> {
 }
 
 // A page of sources, narrowed by q; total is how many match in all.
+export interface CuisineCount {
+  id: string;
+  name: string;
+  sources: number;
+}
+
 export async function listSources(
   q: string,
   offset = 0,
@@ -274,16 +280,21 @@ export async function listSources(
   minRecipes = 0,
   // Only those first published in this decade (1960 for the 1960s).
   decade: number | null = null,
+  // Only those tagged with this cuisine (its tag's id).
+  cuisine: string | null = null,
 ): Promise<{
   sources: BookSummary[];
   total: number;
   kinds: Record<string, number>;
   // How many in each decade, keyed "1960".
   decades: Record<string, number>;
+  // The cuisines sources are tagged with, the most first.
+  cuisines: CuisineCount[];
 }> {
   const query = new URLSearchParams({ q });
   if (minRecipes) query.set("min_recipes", String(minRecipes));
   if (decade !== null) query.set("decade", String(decade));
+  if (cuisine !== null) query.set("cuisine", cuisine);
   if (offset) query.set("offset", String(offset));
   if (limit) query.set("limit", String(limit));
   if (sort) query.set("sort", sort);

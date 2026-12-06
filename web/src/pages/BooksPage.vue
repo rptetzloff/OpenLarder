@@ -12,6 +12,7 @@ import {
   addShow,
   addWebsite,
   type BookSummary,
+  type CuisineCount,
   KIND_NAMES,
   kindPlural,
   listSources,
@@ -48,10 +49,17 @@ const sort = ref<"title" | "recipes" | "recent" | "oldest" | "newest">(
 const asDecade = (value: string | null) =>
   value && /^\d{0,3}0$/.test(value) && Number(value) <= 2100 ? Number(value) : null;
 const decade = ref<number | null>(asDecade(params.get("decade")));
+// A cuisine, by its tag's id (*Ray, 2026-12-06: a cookbook's country is
+// its cuisine tags, made easier to browse*), or any.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const cuisine = ref<string | null>(
+  UUID.test(params.get("cuisine") ?? "") ? params.get("cuisine") : null,
+);
 // How many of each kind match the words.
 const kindCounts = ref<Record<string, number>>({});
-// And how many from each decade.
+// And how many from each decade, and of each cuisine.
 const decadeCounts = ref<Record<string, number>>({});
+const cuisineCounts = ref<CuisineCount[]>([]);
 const anyKind = computed(() => Object.values(kindCounts.value).reduce((a, b) => a + b, 0));
 // Answers can arrive out of order as someone types; only the latest counts.
 let asked = 0;
@@ -69,12 +77,14 @@ async function load(more = false) {
       kinds.value,
       0,
       decade.value,
+      cuisine.value,
     );
     if (mine !== asked) return;
     books.value = more ? [...(books.value ?? []), ...page.sources] : page.sources;
     total.value = page.total;
     kindCounts.value = page.kinds;
     decadeCounts.value = page.decades;
+    cuisineCounts.value = page.cuisines;
   } catch {
     if (mine === asked) failed.value = true;
   } finally {
@@ -89,10 +99,12 @@ function remember() {
   url.searchParams.delete("kind");
   url.searchParams.delete("sort");
   url.searchParams.delete("decade");
+  url.searchParams.delete("cuisine");
   if (filter.value.trim()) url.searchParams.set("q", filter.value.trim());
   for (const kind of kinds.value) url.searchParams.append("kind", kind);
   if (sort.value !== "title") url.searchParams.set("sort", sort.value);
   if (decade.value !== null) url.searchParams.set("decade", String(decade.value));
+  if (cuisine.value !== null) url.searchParams.set("cuisine", cuisine.value);
   history.replaceState(null, "", url);
 }
 
@@ -104,7 +116,7 @@ watch(filter, () => {
     load();
   }, 200);
 });
-watch([kinds, sort, decade], () => {
+watch([kinds, sort, decade, cuisine], () => {
   remember();
   load();
 });
@@ -128,6 +140,10 @@ const decadeChoices = computed(() => {
     found.push([decade.value, 0]);
   return found.sort((a, b) => b[0] - a[0]);
 });
+// The cuisine chosen, by name, once the server has said; null if none is.
+const cuisineName = computed(
+  () => cuisineCounts.value.find((c) => c.id === cuisine.value)?.name ?? null,
+);
 const capitalised = (kind: string) => {
   const name = KIND_NAMES[kind] ?? "source";
   return name[0].toUpperCase() + name.slice(1);
@@ -441,6 +457,15 @@ async function add() {
             </option>
           </select>
         </span>
+        <span v-if="cuisineCounts.length || cuisine !== null" class="pair">
+          <label for="source-cuisine">Cuisine</label>
+          <select id="source-cuisine" v-model="cuisine">
+            <option :value="null">Any</option>
+            <option v-for="c in cuisineCounts" :key="c.id" :value="c.id">
+              {{ c.name }} ({{ c.sources.toLocaleString() }})
+            </option>
+          </select>
+        </span>
       </div>
     </div>
     <div v-if="kindChoices.length > 1 || kinds.length" class="kind-filter" role="group" aria-label="Kinds">
@@ -461,7 +486,11 @@ async function add() {
 
     <p v-if="failed" role="alert">The sources couldn't be loaded. Try reloading the page.</p>
     <p v-else-if="books === null" class="status">Loading…</p>
-    <p v-else-if="total === 0 && !filter.trim() && !kinds.length && decade === null">
+    <p
+      v-else-if="
+        total === 0 && !filter.trim() && !kinds.length && decade === null && cuisine === null
+      "
+    >
       No sources yet.
     </p>
     <p v-else class="status results-count" role="status">
@@ -469,7 +498,12 @@ async function add() {
         v-if="filter.trim()"
       >
         {{ total === 1 ? "matches" : "match" }} “{{ filter.trim() }}”</template
+      ><template v-if="cuisineName">, {{ cuisineName }}</template
       ><template v-if="decade !== null">, first published in the {{ decade }}s</template>.
+      <!-- Recipes tagged with it in any source, as well as these sources'. -->
+      <a v-if="cuisineName" class="cuisine-recipes" :href="`/search?tag=${cuisine}`"
+        >See every {{ cuisineName }} recipe</a
+      >
       <a v-if="total === 0 && filter.trim()" :href="`/search?q=${encodeURIComponent(filter.trim())}`"
         >Look for recipes with “{{ filter.trim() }}” in the title instead</a
       >

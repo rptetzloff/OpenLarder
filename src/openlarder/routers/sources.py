@@ -55,6 +55,9 @@ from openlarder.models import (
     Source,
     SourceCredit,
     SourceGroup,
+    SourceTag,
+    Tag,
+    TagKind,
     User,
 )
 from openlarder.routers.ingredients import UsedBy, contains_pattern
@@ -232,6 +235,12 @@ def _cover(cover_id: int | None) -> str | None:
     return openlibrary.cover_url(cover_id) if cover_id else None
 
 
+class CuisineCount(BaseModel):
+    id: uuid.UUID
+    name: str
+    sources: int
+
+
 class SourceList(BaseModel):
     sources: list[BookSummary]
     # How many match, however many this page holds.
@@ -244,6 +253,10 @@ class SourceList(BaseModel):
     # of those matching the words and kinds, whichever decade was asked
     # for. One with no year is in none.
     decades: dict[int, int] = {}
+    # The cuisines sources are tagged with, and how many of each, the most
+    # first; of those the other choices leave, whichever cuisine was asked
+    # for. A source's own tags: its recipes' don't make it the cuisine's.
+    cuisines: list[CuisineCount] = []
 
 
 SourceKind = Literal[
@@ -293,6 +306,9 @@ async def list_books(
     kind: Annotated[list[SourceKind] | None, Query()] = None,
     # Only those first published in this decade: 1960 for 1960 to 1969.
     decade: int | None = Query(None, ge=0, le=2100, multiple_of=10),
+    # Only those tagged with this cuisine (*Ray, 2026-12-06: the cuisine
+    # tags are a cookbook's country, made easier to browse*).
+    cuisine: uuid.UUID | None = None,
     # Only sources with at least this many published recipes: the front
     # page asks for one, so a first click doesn't land on an empty source.
     min_recipes: int = Query(0, ge=0),
@@ -322,20 +338,35 @@ async def list_books(
     )
     if min_recipes:
         query = query.where(recipe_count >= min_recipes)
-    # Each filter's counts are of what the others leave: choosing a decade
-    # says how many of each kind are from it, and the other way about.
+    # Each choice's counts are of what the others leave: choosing a decade
+    # says how many of each kind and cuisine are from it, and so on.
     year = first_year()
-    in_decade = year.between(decade, decade + 9) if decade is not None else None
-    of_kind = Source.kind.in_(kind) if kind else None
-    by_kind = query.where(in_decade) if in_decade is not None else query
-    counted = by_kind.subquery()
+    chosen = {
+        "kind": Source.kind.in_(kind) if kind else None,
+        "decade": year.between(decade, decade + 9) if decade is not None else None,
+        # A cuisine's: another kind of tag's id narrows to nothing.
+        "cuisine": exists().where(
+            SourceTag.source_id == Source.id,
+            SourceTag.tag_id == cuisine,
+            Tag.id == SourceTag.tag_id,
+            Tag.kind == TagKind.CUISINE,
+        )
+        if cuisine is not None
+        else None,
+    }
+
+    def but(left_out: str):
+        narrowed = query
+        for name, condition in chosen.items():
+            if name != left_out and condition is not None:
+                narrowed = narrowed.where(condition)
+        return narrowed
+
+    counted = but("kind").subquery()
     kinds = dict(
         (await session.execute(select(counted.c.kind, func.count()).group_by(counted.c.kind))).all()
     )
-    by_decade = (query.where(of_kind) if of_kind is not None else query).add_columns(
-        (year // 10 * 10).label("decade")
-    )
-    dated = by_decade.subquery()
+    dated = but("decade").add_columns((year // 10 * 10).label("decade")).subquery()
     decades = dict(
         (
             await session.execute(
@@ -345,10 +376,29 @@ async def list_books(
             )
         ).all()
     )
-    if of_kind is not None:
-        query = query.where(of_kind)
-    if in_decade is not None:
-        query = query.where(in_decade)
+    tagged = but("cuisine").subquery()
+    cuisines = [
+        CuisineCount(id=tag_id, name=name, sources=n)
+        for tag_id, name, n in (
+            await session.execute(
+                select(Tag.id, Tag.name, func.count())
+                .select_from(tagged)
+                .join(SourceTag, SourceTag.source_id == tagged.c.id)
+                .join(Tag, Tag.id == SourceTag.tag_id)
+                .where(Tag.kind == TagKind.CUISINE)
+                .group_by(Tag.id, Tag.name)
+                .order_by(func.count().desc(), func.lower(Tag.name))
+            )
+        ).all()
+    ]
+    # The one chosen is said even with none left, so its choice can show it.
+    if cuisine is not None and all(c.id != cuisine for c in cuisines):
+        named = await session.scalar(
+            select(Tag.name).where(Tag.id == cuisine, Tag.kind == TagKind.CUISINE)
+        )
+        if named is not None:
+            cuisines.append(CuisineCount(id=cuisine, name=named, sources=0))
+    query = but("")
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
     order = {
         "recent": (Source.created_at.desc(), Source.id),
@@ -363,6 +413,7 @@ async def list_books(
         total=total or 0,
         kinds=kinds,
         decades=decades,
+        cuisines=cuisines,
     )
 
 
