@@ -76,6 +76,10 @@ EDITING_ROLES = ("edit", "admin")
 # from Open Library (*Claude's choice*: a big shelf in a day or two, not a
 # flood of books waiting for review). Moderators and admins aren't limited.
 NEW_PER_DAY = 200
+# Books checked in a list and sent at once (*Claude's choice*): more than
+# five of the Sources list's pages of 100, and one request the server answers
+# quickly; a shelf holds MAX_BOOKS whatever arrives.
+MAX_CHOSEN = 500
 
 
 class GroupRef(BaseModel):
@@ -434,6 +438,43 @@ async def by_isbn(
         title=source.title,
         had=was == "have" and body.state == "want",
     )
+
+
+class Chosen(BaseModel):
+    # Checked in the Sources list or search's results, as many as a page
+    # shows and more after "Show more".
+    sources: list[uuid.UUID] = Field(min_length=1, max_length=MAX_CHOSEN)
+    state: State = "have"
+
+
+class ChosenOut(BaseModel):
+    # Put on, as asked; there already (a book had, for a want list, stays
+    # had); and not books, or not ones you can see, which nothing is done to.
+    added: int
+    already: int
+    skipped: int
+
+
+@router.post("/chosen", response_model=ChosenOut, dependencies=[SameOrigin])
+async def chosen(body: Chosen, user: CurrentUser, session: Session) -> ChosenOut:
+    """Books checked in a list, onto your shelf or your want list at once
+    (*Ray, 2026-12-06*: books checked in lists, and one choice of have or
+    want a batch). With no edition said, as from a book's page."""
+    wanted = list(dict.fromkeys(body.sources))
+    books = list(
+        await session.scalars(
+            select(Source).where(
+                Source.id.in_(wanted),
+                Source.kind == "book",
+                visibility.sources_seen_by(user),
+            )
+        )
+    )
+    added = 0
+    for source in books:
+        added += await _put(session, user, source, None, body.state)
+    await session.commit()
+    return ChosenOut(added=added, already=len(books) - added, skipped=len(wanted) - len(books))
 
 
 class SharingIn(BaseModel):

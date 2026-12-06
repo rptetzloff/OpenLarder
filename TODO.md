@@ -2062,8 +2062,22 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         not ones here already with no recipes (*Claude's choice*).
         - [ ] Any ISBN Open Library knows is added, cookbook or not: a
           moderator declines the rest in Review.
-      - [ ] Ticked in the Sources list and search results.
-      - [ ] A file imported: Goodreads, LibraryThing or StoryGraph.
+      - [x] **Checked in the Sources list and search results (#245).**
+        "Check books for your shelf" puts a box on each book's card, or
+        under each recipe found, naming its book; a bar along the bottom
+        counts them and adds them to your shelf or want list in one go
+        (`POST /api/shelf/chosen`). Books only: not websites or family
+        collections, nor a book you can't see, which the server skips and
+        counts. Kept across "Show more", search's pages and new words, so a
+        batch can be gathered from several searches; at most 500 at once
+        (*Claude's choices*).
+        - [ ] What's checked is lost on leaving the page or reloading it.
+      - [ ] A file imported: Goodreads, LibraryThing or StoryGraph. After
+        shelves in places and ordered, below, so a batch can go to a shelf
+        of your choosing or be marked ordered from the start; the two ways
+        above get the same choices then. *Ray, 2026-12-06: "hard to mass
+        add to ordered list or separate lists if that feature doesn't
+        exist yet".*
 - [ ] **Shelves in places, and books ordered.** *Ray, 2026-12-06: "separate
       shelf locations for books (I have a shelf in kitchen and living room
       and loft, for example, and ordered but not delivered)". Asked:*

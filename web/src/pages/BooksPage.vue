@@ -3,6 +3,7 @@ import SourceCover from "../components/SourceCover.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import AgreementPanel from "../components/AgreementPanel.vue";
+import ShelfChooseBar from "../components/ShelfChooseBar.vue";
 import {
   addByIsbn,
   addManually,
@@ -240,6 +241,14 @@ async function addByHand() {
 }
 
 const reload = () => location.reload();
+
+// Ticking books to put on your shelf or want list at once (*Ray,
+// 2026-12-06: "tick books in lists"*). Books only: a website or a family
+// collection doesn't go on a shelf. Kept across "Show more" and a change of
+// words, so a list can be gathered from several searches.
+const choosing = ref(false);
+const ticked = ref<string[]>([]);
+const anyBooks = computed(() => books.value?.some((b) => b.kind === "book") ?? false);
 
 async function add() {
   adding.value = true;
@@ -508,8 +517,24 @@ async function add() {
         >Look for recipes with “{{ filter.trim() }}” in the title instead</a
       >
     </p>
+    <p v-if="user && (anyBooks || choosing)" class="choose-toggle">
+      <button
+        type="button"
+        class="secondary small"
+        :aria-pressed="choosing"
+        @click="choosing = !choosing"
+      >
+        Check books for your shelf
+      </button>
+    </p>
     <ul v-if="books?.length" class="cover-grid">
       <li v-for="(book, i) in books" :key="book.id">
+        <label v-if="choosing && book.kind === 'book'" class="check choose-book"
+          ><input v-model="ticked" type="checkbox" :value="book.id" /> Check<span
+            class="visually-hidden"
+            >: {{ book.title }}</span
+          ></label
+        >
         <a :href="`/sources/${book.id}`" class="cover-card">
           <SourceCover
             :src="book.cover_url"
@@ -537,5 +562,6 @@ async function add() {
         Show more ({{ (total - books.length).toLocaleString() }} left)
       </button>
     </p>
+    <ShelfChooseBar v-if="user && choosing" :ids="ticked" @clear="ticked = []" />
   </article>
 </template>

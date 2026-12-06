@@ -1931,6 +1931,25 @@ a.secondary.small::after {
   color: var(--muted);
   font-size: 0.8125rem;
 }
+/* Ticking books for your shelf, on the Sources list and search's results
+   (components/ShelfChooseBar.vue): a box a finger can find, 2.75rem tall,
+   above a book's card and under a recipe's book. */
+.choose-toggle {
+  margin: 0 0 1rem;
+}
+.choose-book {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.choose-book input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  flex: none;
+}
 .value-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
