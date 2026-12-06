@@ -23,6 +23,14 @@ it, its edit and admin members put books on it and take them off. Sharing
 stays its owner's. Search with your shelf counts the shelves shared with
 you. A book you can't see (a private one not shared with you) isn't shown
 to you on anyone's shelf.
+
+**Your shelf on a map** (*Ray, 2026-12-06: "put someone's cookbooks on a
+map... so they can see all their cookbooks that have cuisine from a
+country"*): each of the books you have, on each country of each cuisine
+it's tagged with (tags.countries, migration 0087). A book's own tags, as
+the sources list's cuisine is: its recipes' don't put it on the map.
+Books you have, not ones you want (*Ray*). Your own shelf, not those shared
+with you (*Claude's choice*: it's your cookbooks the map is of).
 """
 
 import uuid
@@ -35,6 +43,7 @@ from sqlalchemy import delete, func, or_, select
 
 from openlarder import visibility
 from openlarder.auth import CurrentUser, SameOrigin
+from openlarder.countries import COUNTRIES
 from openlarder.db import Session
 from openlarder.models import (
     Edition,
@@ -43,6 +52,9 @@ from openlarder.models import (
     ShelfBook,
     ShelfGroup,
     Source,
+    SourceTag,
+    Tag,
+    TagKind,
     User,
 )
 from openlarder.routers.sources import BookSummary, summaries
@@ -223,6 +235,69 @@ async def mine(user: CurrentUser, session: Session) -> Shelf:
         shared_with=[GroupRef(id=i, name=n) for i, n, shared in my_groups if shared],
         groups=[GroupRef(id=i, name=n) for i, n, _ in my_groups],
         shared=list(others.values()),
+    )
+
+
+class MapCountry(BaseModel):
+    code: str
+    name: str
+    # Which of the books, by id: a book of two countries is in both.
+    books: list[uuid.UUID]
+
+
+class ShelfMap(BaseModel):
+    # The countries your books are from, the most books first.
+    countries: list[MapCountry]
+    # Those books, A to Z.
+    books: list[BookSummary]
+    # How many books you have, and how many of them aren't on the map: no
+    # cuisine, or none with a country.
+    have: int
+    off_map: int
+
+
+# Before /{source_id}, which would otherwise take "map" for a book.
+@router.get("/map", response_model=ShelfMap)
+async def on_a_map(user: CurrentUser, session: Session) -> ShelfMap:
+    """The books you have, by the countries of their cuisines."""
+    sources = list(
+        await session.scalars(
+            select(Source)
+            .join(ShelfBook, ShelfBook.source_id == Source.id)
+            .where(
+                ShelfBook.user_id == user.id,
+                ShelfBook.state == "have",
+                visibility.sources_seen_by(user),
+            )
+            .order_by(func.lower(Source.title), Source.id)
+        )
+    )
+    rows = (
+        await session.execute(
+            select(SourceTag.source_id, Tag.countries)
+            .join(Tag, Tag.id == SourceTag.tag_id)
+            .where(
+                SourceTag.source_id.in_([s.id for s in sources]),
+                Tag.kind == TagKind.CUISINE,
+            )
+        )
+    ).all()
+    by_country: dict[str, set[uuid.UUID]] = {}
+    for source_id, codes in rows:
+        for code in codes:
+            by_country.setdefault(code, set()).add(source_id)
+    placed = set().union(*by_country.values())
+    order = {s.id: i for i, s in enumerate(sources)}
+    countries = [
+        MapCountry(code=code, name=COUNTRIES.get(code, code), books=sorted(ids, key=order.get))
+        for code, ids in by_country.items()
+    ]
+    countries.sort(key=lambda c: (-len(c.books), c.name.casefold()))
+    return ShelfMap(
+        countries=countries,
+        books=await summaries(session, [s for s in sources if s.id in placed]),
+        have=len(sources),
+        off_map=len(sources) - len(placed),
     )
 
 

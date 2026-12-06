@@ -1995,9 +1995,28 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           code and can't be named.
           - [ ] Not in the open data dumps yet: the CSV needs a way to
             write a list (dumps.py names each column).
-          - [ ] Disputed borders: Natural Earth draws the ones in
-            control on the ground by default, and has versions as other
-            countries see them. Which to draw is for Ray, with the map.
+          - [x] Disputed borders (#242): *Ray, 2026-12-06: "the most
+            neutral approach".* Natural Earth's 28 disputed places
+            (Kashmir, Crimea, Western Sahara, the Golan Heights...) are
+            hatched over its borders and counted as no country's
+            (*Claude's reading*).
+        - [x] **The map (#242).** Your shelf → "See them on a map": a
+          world map (Equal Earth, so no country is drawn larger for
+          being near a pole), each country shaded by how many of your
+          books are from it (one; two to four; five or more), the
+          smallest given a dot; tapping one goes to it in the list beside,
+          which has every country with its books. Books you have, on your
+          own shelf (*Claude's choice*: not those shared with you). The
+          outlines are 124 KB (46 KB gzipped), fetched only by this page.
+          - [ ] Keep to one shelf, once there are shelves in places.
+        - [ ] **New cuisines, typed and reviewed.** *Ray, 2026-12-06: "we
+          also need the ability to enter country/cuisine tags manually...
+          I have a book that is moroccan for example". Asked: typed by
+          whoever tags a book, then reviewed before it's used; and a
+          country can be typed, which becomes its cuisine ("india ->
+          indian").* Today there are the fourteen, and only an admin adds
+          one, by the API. To work out before building: where the
+          adjectives come from (Natural Earth has none), and who reviews.
 - [ ] **Split an edition off into a book of its own, and a second source
       for books.** *Ray, 2026-12-06: "split editions from books....
       sometimes open library does a horrible job with that... we might

@@ -1427,6 +1427,40 @@ const CUISINES_PAGE = `(() => {
   if (words(row("Italian").querySelector("select").selectedOptions[0]) !== "Choose a country") return "Italian's choice of country shows “" + words(row("Italian").querySelector("select").selectedOptions[0]) + "”";
   return "";
 })()`;
+// Your cookbooks on a map (*Ray, 2026-12-06*): the cook has the A11y
+// Kitchen, tagged Italian, and a book with no cuisine. Italy is shaded as
+// one book's, and nothing else is; the 28 disputed places are drawn as
+// nobody's; the list beside has Italy and the book, and the caption says
+// the other book isn't on it.
+const SHELF_MAP = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  if (words(document.querySelector("h1")) !== "Your cookbooks on a map") return "The map's page is headed “" + words(document.querySelector("h1")) + "”";
+  const map = document.querySelector("svg.shelf-map");
+  if (map?.getAttribute("role") !== "img") return "The map isn't an image to a screen reader";
+  const caption = words(document.getElementById(map.getAttribute("aria-labelledby")));
+  if (caption !== "Your books are from 1 country. Not on it: 1 of your 2 books, with no cuisine that has a country.") return "The map's caption reads “" + caption + "”";
+  const shaded = [...map.querySelectorAll("path.has")].map((p) => p.dataset.code);
+  if (shaded.join() !== "IT") return "The map shades " + (shaded.join(", ") || "nothing");
+  if (!map.querySelector('path[data-code="IT"]').classList.contains("few")) return "Italy isn't shaded as one book's";
+  if (map.querySelectorAll("path.disputed").length !== 28) return map.querySelectorAll("path.disputed").length + " disputed places are drawn";
+  if (map.querySelector("path.disputed.has, path.disputed[data-code]")) return "A disputed place is drawn as a country's";
+  const countries = [...document.querySelectorAll(".shelf-map-country")];
+  if (countries.length !== 1 || words(countries[0].querySelector("h3")) !== "Italy 1 book") return "The list has " + countries.map((c) => words(c.querySelector("h3"))).join(", ");
+  const link = countries[0].querySelector("a");
+  if (words(link) !== "The A11y Kitchen" || !new URL(link.href).pathname.startsWith("/sources/")) return "Italy's book is “" + words(link) + "”";
+  if (document.querySelectorAll(".shelf-map-legend li").length !== 4) return "The key has " + document.querySelectorAll(".shelf-map-legend li").length + " entries";
+  return "";
+})()`;
+// Tapping Italy on the map: its place in the list is chosen and has the
+// focus, and Italy is outlined.
+const TAP_ITALY = `document.querySelector('.shelf-map path[data-code="IT"]').dispatchEvent(new MouseEvent("click", { bubbles: true }))`;
+const ITALY_TAPPED = `(() => {
+  const chosen = document.querySelector(".shelf-map-country.tapped-country h3");
+  if (!chosen?.textContent.includes("Italy")) return "Tapping Italy chose " + (chosen?.textContent.trim() ?? "nothing");
+  if (document.activeElement !== chosen) return "Tapping Italy didn't move the focus to it in the list";
+  if (!document.querySelector(".shelf-map .chosen-outline")) return "Italy isn't outlined once tapped";
+  return "";
+})()`;
 const COVERS_SHOWN = `(() => {
   const cover = (title) =>
     [...document.querySelectorAll(".cover-card")]
@@ -1990,6 +2024,10 @@ function pages(s) {
     ["/admin/shops", "admin"],
     ["/admin/shops", "cook"],
     ["/admin/cuisines", "admin", { phone: true, expect: CUISINES_PAGE }],
+    ["/shelf/map", "cook", { phone: true, expect: SHELF_MAP }],
+    ["/shelf/map", "cook", { phone: true, then: TAP_ITALY, expect: onPhone(ITALY_TAPPED) }],
+    ["/shelf/map", "admin", { expect: `document.querySelector("main .status")?.textContent.includes("Nothing on your shelf yet") ? "" : "An empty shelf's map doesn't say there's nothing on it"` }],
+    ["/shelf/map", null, { expect: `document.querySelector("main .status")?.textContent.includes("to see your cookbooks on a map") ? "" : "Signed out, the map doesn't offer to sign in"` }],
     ["/admin/cuisines", "cook", { expect: `document.querySelector("main .status")?.textContent.trim() === "This is for moderators." ? "" : "Someone not a moderator isn't told the page is for moderators"` }],
     ["/admin/links", "admin"],
     ["/admin/people", "admin"],

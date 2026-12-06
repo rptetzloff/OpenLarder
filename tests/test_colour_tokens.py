@@ -34,6 +34,12 @@ PAIRS = [
     ("accent", "bg", BOUNDARY),  # button edges
     ("focus", "bg", BOUNDARY),  # the keyboard focus ring
     ("notice-fg", "notice-bg", TEXT),  # the band saying this isn't production
+    # The cookbook map: a country with books against one without, and a
+    # disputed place's hatching against the land under it.
+    ("map-few", "map-land", BOUNDARY),
+    ("map-some", "map-land", BOUNDARY),
+    ("map-many", "map-land", BOUNDARY),
+    ("map-disputed", "map-land", BOUNDARY),
 ]
 
 
