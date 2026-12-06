@@ -1493,6 +1493,29 @@ const REVIEW_CUISINE = `(() => {
   if (buttons.join() !== "Approve,Decline") return "Its buttons are " + buttons.join(", ");
   return "";
 })()`;
+// Adding books by ISBN (Ray, 2026-12-06): a labelled box, described, two
+// labelled choices under a legend, and a button that counts the ISBNs in
+// what's typed, once each, not the rest (not pressed here: views run at
+// once on the same shelf).
+const TYPE_ISBNS = `(() => {
+  document.querySelector("details.shelf-isbn-add").open = true;
+  const box = document.getElementById("shelf-isbns");
+  box.value = "Love Is a Pink Cake 978-0-393-54111-3\\n0393541119\\nnot one\\n9780393541113";
+  box.dispatchEvent(new Event("input"));
+})()`;
+const ISBNS_TYPED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const panel = document.querySelector("details.shelf-isbn-add");
+  if (!panel?.open) return "Your shelf has no “Add books by ISBN”";
+  if (words(document.querySelector('label[for="shelf-isbns"]')) !== "ISBNs, one per line") return "The box isn't labelled";
+  if (!words(document.getElementById(document.getElementById("shelf-isbns").getAttribute("aria-describedby"))).includes("added from Open Library")) return "The box doesn't say what happens to a book not here";
+  if (words(panel.querySelector("legend")) !== "These are books") return "The choice of have or want has no legend";
+  const choices = [...panel.querySelectorAll('input[type="radio"]')].map((r) => words(r.closest("label")));
+  if (choices.join() !== "I have,I want") return "The choices are " + choices.join(", ");
+  const button = words(panel.querySelector('button[type="submit"]'));
+  if (button !== "Add 2 books") return "With two ISBNs typed (one twice) the button reads “" + button + "”";
+  return "";
+})()`;
 const COVERS_SHOWN = `(() => {
   const cover = (title) =>
     [...document.querySelectorAll(".cover-card")]
@@ -2114,6 +2137,7 @@ function pages(s) {
     ["/saved", null, { expect: HOW_FOLDED(true) }],
     // "How this works" opened by hand on each, on a phone.
     ["/shelf", "cook", { phone: true, then: OPEN_HOW }],
+    ["/shelf", "cook", { phone: true, then: TYPE_ISBNS, expect: onPhone(ISBNS_TYPED) }],
     ["/larder", "cook", { phone: true, then: OPEN_HOW }],
     ["/equipment/mine", "cook", { phone: true, then: OPEN_HOW }],
     ["/equipment/mine", "cook", { phone: true, then: `[...document.querySelectorAll(".equipment-lists-page .larder-items > li")].find((li) => li.querySelector("strong").textContent.trim() === "Nana's cauldron").querySelector(".larder-item-name button").click()`, expect: onPhone(CHOOSE_EQUIPMENT) }],

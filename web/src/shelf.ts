@@ -116,3 +116,34 @@ export async function shareShelf(groups: string[]): Promise<Shelf> {
   if (!res.ok) await failed(res);
   return res.json();
 }
+
+// One ISBN of a batch pasted on Your shelf (routers/shelf.py).
+export type IsbnOutcome = "added" | "already" | "new" | "waiting" | "not_found";
+export interface ShelvedByIsbn {
+  isbn13: string;
+  outcome: IsbnOutcome;
+  source_id: string | null;
+  title: string | null;
+  // Had already, when the batch wanted it: left as had.
+  had: boolean;
+}
+
+export async function shelveByIsbn(isbn: string, state: ShelfState): Promise<ShelvedByIsbn> {
+  const res = await fetch("/api/shelf/isbn", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ isbn, state }),
+  });
+  if (!res.ok) await failed(res);
+  return res.json();
+}
+
+// The ISBNs in what was pasted, once each, in order: ten or thirteen
+// digits (an ISBN-10 may end in X), with or without hyphens, anywhere in a
+// line, so a list with titles beside them works too.
+export function isbnsIn(text: string): string[] {
+  const found = (text.match(/[0-9][0-9-]{8,16}[0-9Xx]/g) ?? [])
+    .map((s) => s.replace(/-/g, "").toUpperCase())
+    .filter((s) => /^(\d{9}[\dX]|\d{13})$/.test(s));
+  return [...new Set(found)];
+}
