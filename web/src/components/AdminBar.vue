@@ -25,6 +25,7 @@ const LINKS = [
   ["/admin/changes", "Recent changes", false],
   ["/admin/merges", "Merged books", true],
   ["/admin/people", "People", false],
+  ["/admin/cuisines", "Cuisines", false],
   ["/admin/api", "API usage", true],
   ["/admin/clicks", "Buy-link clicks", true],
   ["/admin/shops", "Shops", true],

@@ -19,6 +19,7 @@ import AdminImportsPage from "./pages/AdminImportsPage.vue";
 import AdminLinksPage from "./pages/AdminLinksPage.vue";
 import AdminMergesPage from "./pages/AdminMergesPage.vue";
 import AdminShopsPage from "./pages/AdminShopsPage.vue";
+import AdminCuisinesPage from "./pages/AdminCuisinesPage.vue";
 import AdminPage from "./pages/AdminPage.vue";
 import AuthorPage from "./pages/AuthorPage.vue";
 import AuthorsPage from "./pages/AuthorsPage.vue";
@@ -87,6 +88,7 @@ const onPeople = path === "/admin/people";
 const onChanges = path === "/admin/changes";
 const onMerges = path === "/admin/merges";
 const onShops = path === "/admin/shops";
+const onCuisines = path === "/admin/cuisines";
 const onReview = path === "/admin/review";
 const onReports = path === "/admin/reports";
 const onRequests = path === "/requests";
@@ -223,6 +225,7 @@ onMounted(async () => {
     <AdminChangesPage v-else-if="onChanges" :user="user" />
     <AdminMergesPage v-else-if="onMerges" :user="user" />
     <AdminShopsPage v-else-if="onShops" :user="user" />
+    <AdminCuisinesPage v-else-if="onCuisines" :user="user" />
     <AdminReviewPage v-else-if="onReview" :user="user" />
     <AdminReportsPage v-else-if="onReports" :user="user" />
     <RequestsPage v-else-if="onRequests" :user="user" />

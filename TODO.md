@@ -1981,6 +1981,23 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           checked before it's used.
         - In two PRs (*Claude's plan*): countries on cuisine tags; then
           the map.
+        - [x] **Each cuisine names its countries (#241).** Admin's
+          Cuisines page, for moderators: each cuisine with its countries,
+          added by a choice of country and taken off by a button beside
+          each. The fourteen begin with theirs: Ray chose Mediterranean's
+          eleven and Middle Eastern's sixteen (2026-12-06); Korean is
+          South Korea and Chinese is China (*Claude's choices*). The
+          countries are Natural Earth's 237 at 1:50m (public domain: "No
+          permission is needed"; its terms, read 2026-12-06); the coarsest
+          map has 177, without Singapore, Malta, Hong Kong or Bahrain. A
+          name is the shorter of two it gives, so not "Dem. Rep. Korea".
+          Somaliland, Northern Cyprus and the Siachen Glacier have no
+          code and can't be named.
+          - [ ] Not in the open data dumps yet: the CSV needs a way to
+            write a list (dumps.py names each column).
+          - [ ] Disputed borders: Natural Earth draws the ones in
+            control on the ground by default, and has versions as other
+            countries see them. Which to draw is for Ray, with the map.
 - [ ] **Split an edition off into a book of its own, and a second source
       for books.** *Ray, 2026-12-06: "split editions from books....
       sometimes open library does a horrible job with that... we might
