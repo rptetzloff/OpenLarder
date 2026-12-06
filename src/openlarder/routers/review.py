@@ -16,10 +16,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import aliased
 
-from openlarder import agreement, equipment_rules, title_rules, trust
+from openlarder import agreement, equipment_rules, title_rules, trust, visibility
 from openlarder.auth import CurrentUser, ModeratorUser, SameOrigin
 from openlarder.db import Session
 from openlarder.models import (
+    CuisineSuggestion,
     Equipment,
     EquipmentOption,
     Ingredient,
@@ -200,6 +201,14 @@ async def queue(moderator: ModeratorUser, session: Session) -> Queue:
         (await session.scalar(select(func.count()).where(Source.review == "pending")))
         + await session.scalar(select(func.count()).where(Recipe.review == "pending"))
         + await session.scalar(select(func.count()).where(Proposal.status == "open"))
+        # Cuisines members suggest (routers/cuisine_suggestions.py), of a
+        # source still anyone's to see.
+        + await session.scalar(
+            select(func.count())
+            .select_from(CuisineSuggestion)
+            .join(Source, Source.id == CuisineSuggestion.source_id)
+            .where(visibility.sources_seen_by(None))
+        )
     )
     return Queue(groups=groups, pending=pending)
 

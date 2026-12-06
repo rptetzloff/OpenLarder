@@ -2009,14 +2009,26 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           own shelf (*Claude's choice*: not those shared with you). The
           outlines are 124 KB (46 KB gzipped), fetched only by this page.
           - [ ] Keep to one shelf, once there are shelves in places.
-        - [ ] **New cuisines, typed and reviewed.** *Ray, 2026-12-06: "we
-          also need the ability to enter country/cuisine tags manually...
-          I have a book that is moroccan for example". Asked: typed by
-          whoever tags a book, then reviewed before it's used; and a
-          country can be typed, which becomes its cuisine ("india ->
-          indian").* Today there are the fourteen, and only an admin adds
-          one, by the API. To work out before building: where the
-          adjectives come from (Natural Earth has none), and who reviews.
+        - [x] **New cuisines, typed and reviewed (#243).** *Ray,
+          2026-12-06: "we also need the ability to enter country/cuisine
+          tags manually... I have a book that is moroccan for example".
+          Asked: any member, for any book; moderators approve in Review; a
+          country typed becomes its cuisine ("india -> indian"), from a
+          fixed list checked once; "admin can override".* A book's page
+          (More) has "Suggest a cuisine": a cuisine there is, a country
+          (South Korea is Korean; Malta is Maltese, not Mediterranean), an
+          adjective, or a new name as typed. Review lists them, with the
+          name to approve each as, to change. A moderator's own, and a
+          cuisine a moderator adds in "Edit tags", is named the same way
+          and applied at once (*Claude's choice*). The adjectives are
+          Wikidata's (CC0), 232 of the 237, with the picks Ray checked;
+          nobody lives in the other five. *Corrected: this said only an
+          admin added a cuisine, by the API; moderators could, in Edit
+          tags, without countries.*
+          - [ ] The person who suggested one isn't told what became of
+            it (*Claude's choice*, for now).
+          - [ ] A cuisine can't be renamed after it's added, only on
+            approving it.
 - [ ] **Split an edition off into a book of its own, and a second source
       for books.** *Ray, 2026-12-06: "split editions from books....
       sometimes open library does a horrible job with that... we might
@@ -2031,6 +2043,9 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       - [ ] Another source for books, beside Open Library. Not chosen:
         which, and whether its terms let its data into ODbL open data,
         are to be checked and taken to Ray before anything is built.
+- [ ] **Add books to your shelf, or your want list, in bulk.** *Ray,
+      2026-12-06: "next feature to deal with after this... bulk add books
+      to shelf or want list".* Next, after typed cuisines (#243).
 - [ ] **Shelves in places, and books ordered.** *Ray, 2026-12-06: "separate
       shelf locations for books (I have a shelf in kitchen and living room
       and loft, for example, and ordered but not delivered)". Asked:*

@@ -15,7 +15,8 @@ aliases and swaps, authors, and the tags given to sources and recipes. With
 them: which ingredients each producer supplies (the producers stay),
 people's larder items (the lists stay, empty), shelves, saved recipes,
 ratings and notes, the catalog's edit history, flags, reports, suggested
-changes, n8n's suggestions and embeddings, and import history. Accounts,
+changes, cuisines suggested for books, n8n's suggestions and embeddings,
+and import history. Accounts,
 groups, larder lists, people's equipment lists (the equipment list stays,
 so what they have of it does) and requests stay; requests are unlinked from their
 books, to link again as each comes back (migration 0050).
@@ -92,6 +93,7 @@ CATALOG = (
     "proposals",
     "reports",
     "suggestions",
+    "cuisine_suggestions",
     "import_runs",
     "import_run_lines",
     "book_merges",

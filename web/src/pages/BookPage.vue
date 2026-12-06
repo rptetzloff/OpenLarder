@@ -15,6 +15,7 @@ import ReportButton from "../components/ReportButton.vue";
 import TopRated from "../components/TopRated.vue";
 import { arrange } from "../shops";
 import { buyHref, byFormat, DISCLOSURE, FORMAT_HEADINGS, FORMAT_SAID, notes } from "../buying";
+import CuisineSuggest from "../components/CuisineSuggest.vue";
 import TagEditor from "../components/TagEditor.vue";
 import { setSourceTags } from "../tags";
 import { computed, nextTick, onMounted, ref } from "vue";
@@ -224,6 +225,12 @@ async function saveSharing() {
 }
 const sharedNames = computed(() => (book.value?.shared_with ?? []).map((g) => g.name).join(", "));
 const adminTools = computed(() => !!props.user?.may_edit && book.value?.kind !== "family");
+// A cuisine suggested, by anyone signed in who can't tag it, for a source
+// anyone can see (routers/cuisine_suggestions.py; Ray, 2026-12-06).
+const suggestsCuisine = computed(() => {
+  const b = book.value;
+  return !!props.user && !!b && !b.tags_editable && !b.private && b.review === "published";
+});
 // What changes the source, for whoever may: on a phone, behind "More".
 const moreOpen = ref(false);
 const hasMore = computed(() => {
@@ -231,7 +238,13 @@ const hasMore = computed(() => {
   if (!b) return false;
   const suggests =
     !b.details_editable && !!props.user?.may_claim && b.review === "published" && b.kind !== "family";
-  return b.tags_editable || b.editable || suggests || (b.details_editable && !adminTools.value);
+  return (
+    b.tags_editable ||
+    b.editable ||
+    suggests ||
+    suggestsCuisine.value ||
+    (b.details_editable && !adminTools.value)
+  );
 });
 
 onMounted(async () => {
@@ -364,6 +377,7 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
               :can-add="!!user?.may_edit"
               :save="saveTags"
             />
+            <CuisineSuggest v-if="suggestsCuisine" :source-id="book.id" />
             <a
               v-if="book.editable"
               :href="`/sources/${book.id}/recipes/new`"
