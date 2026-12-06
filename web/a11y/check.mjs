@@ -1592,6 +1592,22 @@ const SHELVES_ON_BOOK = `(() => {
   if (pills.length !== 1 || !pills[0].startsWith("I have this")) return "A book had on the shelf chosen offers " + pills.join(", ");
   return "";
 })()`;
+// Search kept to some of the cook's shelves (Ray, 2026-12-06: "Search can
+// keep to one shelf or more"): under "Only books on my shelves", a box for
+// each, checked as the link says, and the chip says which.
+const SHELVES_PICKED = ({ checked, chip }) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const own = [...document.querySelectorAll("#search-more label.check")].find((l) => words(l).startsWith("Only books on"));
+  if (!own || !words(own).startsWith("Only books on my shelves")) return "The shelf box reads “" + words(own) + "”, not “Only books on my shelves”";
+  const set = document.querySelector(".shelf-picker");
+  if (!set || words(set.querySelector("legend")) !== "Shelves") return "No “Shelves” to choose from under it";
+  const boxes = [...set.querySelectorAll("label")].map((l) => [words(l), l.querySelector("input[type=checkbox]")?.checked]);
+  const want = ${JSON.stringify(checked)};
+  if (JSON.stringify(boxes.map((b) => b[1])) !== JSON.stringify(want) || !boxes[0][0].startsWith("My shelf")) return "The shelves offered: " + boxes.map((b) => b[0].slice(0, 20) + (b[1] ? " (checked)" : "")).join(", ");
+  const chips = [...document.querySelectorAll(".narrowing .filter-chip")].map(words);
+  if (!chips.some((c) => c.startsWith(${JSON.stringify(chip)}))) return "The filters in use read: " + chips.join(", ");
+  return "";
+})()`;
 // The shelf page's Ordered list, under the long-named shelf: its book, with
 // "Arrived" and "Take off", each naming it to a screen reader.
 const ORDERED_ON_SHELF = `(() => {
@@ -2076,7 +2092,7 @@ async function seed() {
   });
   await api(`/api/import/runs/${importRun.id}/finish`, "admin", { books_added: 1, books_existing: 0, books_failed: 0 });
   const imported = (await api(`/api/sources/${importedBook.id}`, "admin")).recipes[0].id;
-  return { italian, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
+  return { italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
 }
 
 // Script that presses the button whose words begin so; with none, it throws,
@@ -2122,6 +2138,8 @@ function pages(s) {
     ["/search?q=thumbnail+toast", null, { expect: `(${THUMBS_DRAWN}) || (${THUMB_PICTURES})` }],
     ["/search?q=biscuits&kind=book&kind=website", null],
     ["/search?q=biscuits", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
+    ["/search?q=biscuits&own=1", "cook", { phone: true, expect: SHELVES_PICKED({ checked: [true, true], chip: "On my shelves" }) }],
+    [`/search?q=biscuits&own=1&sh=${s.loft}`, "cook", { phone: true, expect: SHELVES_PICKED({ checked: [false, true], chip: `On ${LONG}` }) }],
     [`/search?tag=${s.vegetarian}`, null, { expect: `(${FILTERS_IN_MORE}) || (${FILTER_ARRIVED})` }],
     [`/search?q=biscuits&x=${s.cheddar}`, null, { expect: OLD_LINK }],
     ["/sources", null, { expect: COVERS_SHOWN }],

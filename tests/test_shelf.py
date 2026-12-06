@@ -174,6 +174,50 @@ async def test_search_keeps_to_your_shelf(people, client, adb) -> None:
     assert signed_out.status_code == 401
 
 
+async def test_search_keeps_to_the_shelves_named(people, adb) -> None:
+    """Ray, 2026-12-06: "Search can keep to one shelf or more"."""
+    from test_larder import _group_of
+
+    mo, ann, bob = await people("mo", role="moderator"), await people("ann"), await people("bob")
+    books = {}
+    for title in ("Plenty", "Jolene", "Falastin", "Zaitoun"):
+        book, edition = await _book(mo, adb, title)
+        await _recipe(mo, book, edition, f"{title} Shakshuka")
+        books[title] = book
+    await _on(ann, books["Plenty"])
+    home = await _first(ann)
+    cabin = await _shelf_named(ann, "Cabin")
+    await _on(ann, books["Jolene"], cabin)
+    # Wanted, on the shelf named: still not what's in the kitchen.
+    await _on(ann, books["Zaitoun"], cabin, state="want")
+    # Bob's shelf, shared with a group Ann is in; and one of his that isn't.
+    await _on(bob, books["Falastin"])
+    shared = await _first(bob)
+    await bob.put(
+        f"/api/shelf/shelves/{shared}/groups",
+        json={"groups": [await _group_of(bob, (ann, "view"))]},
+    )
+    hidden = await _shelf_named(bob, "Hidden")
+    await _on(bob, books["Zaitoun"], hidden)
+
+    async def found(*shelves, shelf=True):
+        params = {"q": "shakshuka", "shelf": shelf, "shelf_list": list(shelves)}
+        r = (await ann.get("/api/search", params=params)).json()
+        return r["shelf_books"], sorted(x["title"].split()[0] for x in r["recipes"])
+
+    assert await found() == (3, ["Falastin", "Jolene", "Plenty"])
+    assert await found(cabin) == (1, ["Jolene"])
+    assert await found(home, shared) == (2, ["Falastin", "Plenty"])
+    # A shelf she can't see names nothing, alone or with hers.
+    assert await found(hidden) == (0, [])
+    assert await found(hidden, cabin) == (1, ["Jolene"])
+    # Shelves named without keeping to shelves: they don't narrow anything.
+    r = (await ann.get("/api/search", params={"q": "shakshuka", "shelf_list": [cabin]})).json()
+    assert r["total"] == 4 and r["shelf_books"] is None
+    many = {"q": "shakshuka", "shelf": True, "shelf_list": [cabin] * 51}
+    assert (await ann.get("/api/search", params=many)).status_code == 422
+
+
 async def test_books_move_between_shelves(people, adb) -> None:
     """Splitting "My shelf" into the places the books are."""
     from test_larder import _group_of

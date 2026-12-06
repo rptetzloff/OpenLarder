@@ -5,6 +5,8 @@ import EquipmentListsPicker from "../components/EquipmentListsPicker.vue";
 import LarderPicker from "../components/LarderPicker.vue";
 import OptionList from "../components/OptionList.vue";
 import ShelfChooseBar from "../components/ShelfChooseBar.vue";
+import ShelfPicker from "../components/ShelfPicker.vue";
+import { myShelves, type Shelf, shelfName } from "../shelf";
 import { KINDS, listTags, type Tag } from "../tags";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { findBooks } from "../books";
@@ -21,7 +23,7 @@ import {
 import type { Me } from "../me";
 import { useNarrow } from "../narrow";
 
-defineProps<{ user?: Me | null }>();
+const props = defineProps<{ user?: Me | null }>();
 document.title = "Search · OpenLarder";
 
 // What can I make from these sources with what I have? Ingredients you have
@@ -117,8 +119,22 @@ function toggleOwn(on: boolean) {
   run();
 }
 const shelf = ref<Named[]>([]);
-// Only the books you own (routers/shelf.py).
+// Only the books you own (routers/shelf.py): on the shelves chosen
+// (?sh=…), or with none chosen on all of them. The shelves you see, once
+// fetched, for someone signed in.
 const onShelf = ref(params.get("own") === "1");
+const shelfIds = ref<string[]>(params.getAll("sh"));
+const seenShelves = ref<Shelf[]>([]);
+const shelvesChosen = computed(() =>
+  seenShelves.value.filter((s) => shelfIds.value.includes(s.id)),
+);
+watch(
+  () => props.user?.id,
+  (id) => {
+    if (id) myShelves(false).then((found) => (seenShelves.value = found.shelves), () => {});
+  },
+  { immediate: true },
+);
 // Only the recipes you've saved (routers/saved.py); enough to search by.
 const onlySaved = ref(params.get("sv") === "1");
 // The order: as they match (closest to made; for title words, the closest
@@ -182,7 +198,7 @@ const narrow = useNarrow();
 // arrives with some of it set (on a phone, a filter too); the button says
 // how many are in use.
 const moreOpen = ref(
-  ["x", "source", "book", "own", "sv", "li", "lx", "needs", "no_equipment", "equipment", "el", "ei", "ex"].some(
+  ["x", "source", "book", "own", "sh", "sv", "li", "lx", "needs", "no_equipment", "equipment", "el", "ei", "ex"].some(
     (k) => params.has(k),
   ) ||
     (narrow.value && ["tag", "kind"].some((k) => params.has(k))),
@@ -239,7 +255,11 @@ const narrowing = computed(() => {
     const whole = KIND_GROUPS.filter((g) => groupTicked(g.kinds)).map((g) => g.label);
     add("kinds", whole.join(", ") || "Some kinds of source", () => (kinds.value = [...ALL_KINDS]));
   }
-  if (onShelf.value) add("shelf", "On my shelf", () => (onShelf.value = false));
+  if (onShelf.value) {
+    const all = seenShelves.value.length > 1 ? "my shelves" : "my shelf";
+    const on = shelvesChosen.value.length ? shelvesChosen.value.map(shelfName).join(", ") : all;
+    add("shelf", `On ${on}`, () => (onShelf.value = false));
+  }
   if (onlySaved.value) add("saved", "Saved", () => (onlySaved.value = false));
   for (const i of unwanted.value) add(`x-${i.id}`, `Without ${i.name}`, () => dropUnwanted(i.id, false));
   for (const e of needing.value) add(`needs-${e.id}`, `Needs ${e.name}`, () => dropNeeded(e.id, false));
@@ -263,6 +283,7 @@ function clearAll() {
   tags.value = [];
   kinds.value = [...ALL_KINDS];
   onShelf.value = false;
+  shelfIds.value = [];
   onlySaved.value = false;
   unwanted.value = [];
   needing.value = [];
@@ -294,7 +315,7 @@ const searching = computed(
 
 function toAddress() {
   const url = new URL(location.href);
-  for (const key of ["i", "x", "book", "source", "q", "kind", "tag", "page", "larder", "ll", "li", "lx", "own", "sv", "sort", "missing", "needs", "no_equipment", "equipment", "el", "ei", "ex"]) {
+  for (const key of ["i", "x", "book", "source", "q", "kind", "tag", "page", "larder", "ll", "li", "lx", "own", "sh", "sv", "sort", "missing", "needs", "no_equipment", "equipment", "el", "ei", "ex"]) {
     url.searchParams.delete(key);
   }
   if (sort.value === "rating") url.searchParams.set("sort", "rating");
@@ -315,6 +336,7 @@ function toAddress() {
   for (const id of larderOnly.value) url.searchParams.append("li", id);
   for (const id of larderOut.value) url.searchParams.append("lx", id);
   if (onShelf.value) url.searchParams.set("own", "1");
+  if (onShelf.value) for (const id of shelfIds.value) url.searchParams.append("sh", id);
   if (onlySaved.value) url.searchParams.set("sv", "1");
   history.replaceState(null, "", url);
 }
@@ -345,6 +367,7 @@ async function run(toPage = 1) {
         larderItems: larderOnly.value,
         larderWithout: larderOut.value,
         onShelf: onShelf.value,
+        shelves: shelfIds.value,
         saved: onlySaved.value,
         byRating: sort.value === "rating",
         missingMax: missingMax.value,
@@ -620,6 +643,7 @@ onMounted(async () => {
       larderItems: larderOnly.value,
       larderWithout: larderOut.value,
       onShelf: onShelf.value,
+      shelves: shelfIds.value,
       saved: onlySaved.value,
       byRating: sort.value === "rating",
       missingMax: missingMax.value,
@@ -900,12 +924,20 @@ const anyBooks = computed(
         <template v-if="user">
           <label class="check more-gap">
             <input v-model="onShelf" type="checkbox" />
-            Only books on <a href="/shelf">my shelf</a
+            Only books on
+            <a href="/shelf">{{ seenShelves.length > 1 ? "my shelves" : "my shelf" }}</a
             ><template v-if="onShelf && result?.shelf_books != null">
               ({{ result.shelf_books.toLocaleString() }}
               {{ result.shelf_books === 1 ? "book" : "books" }})</template
             >
           </label>
+          <ShelfPicker
+            v-if="onShelf && seenShelves.length > 1"
+            v-model="shelfIds"
+            :shelves="seenShelves"
+            @change="run()"
+            @none="onShelf = false"
+          />
           <label class="check">
             <input v-model="onlySaved" type="checkbox" />
             Only recipes I've <a href="/saved">saved</a>

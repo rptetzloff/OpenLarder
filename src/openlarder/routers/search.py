@@ -29,8 +29,8 @@ then beginning a word, then inside one. With ingredients too, that only
 orders recipes level on what you have.
 
 **Your shelves** (routers/shelf.py): only the books you have, on any of
-your shelves or those shared with you (not those ordered or wanted), with
-any sources chosen too.
+your shelves or those shared with you, or on those of them named (not
+those ordered or wanted), with any sources chosen too.
 
 **Saved** (routers/saved.py): only the recipes you've saved, or that are
 on a list shared with you.
@@ -102,7 +102,7 @@ from openlarder.routers.ingredients import (
 from openlarder.routers.larder import seen_list_ids
 from openlarder.routers.ratings import best_first, rated
 from openlarder.routers.saved import saved_recipe_ids
-from openlarder.routers.shelf import shelf_source_ids
+from openlarder.routers.shelf import MAX_SHELVES, shelf_source_ids
 from openlarder.tagging import MAX_TAGS
 
 router = APIRouter(prefix="/api/search", tags=["search"])
@@ -182,7 +182,8 @@ class Found(BaseModel):
     # Searched with the viewer's larder: how many of its items counted
     # (have or running low, matched to an ingredient).
     larder_items: int | None = None
-    # Kept to the viewer's shelf: how many books are on it.
+    # Kept to the viewer's shelves: how many books they have on them (on
+    # those named, if some are).
     shelf_books: int | None = None
     # Kept to what the viewer has the equipment for: how many of their
     # things counted (had, and matched), and how many of the recipes found
@@ -230,8 +231,11 @@ async def search(
     larder_list: Annotated[list[uuid.UUID] | None, Query()] = None,
     larder_item: Annotated[list[uuid.UUID] | None, Query()] = None,
     larder_without: Annotated[list[uuid.UUID] | None, Query()] = None,
-    # Only the books you have on your shelves (routers/shelf.py).
+    # Only the books you have on your shelves (routers/shelf.py); on some of
+    # them, if shelf_list names some (Ray, 2026-12-06: "Search can keep to
+    # one shelf or more").
     shelf: bool = False,
+    shelf_list: Annotated[list[uuid.UUID] | None, Query()] = None,
     # Only the recipes you've saved (routers/saved.py).
     saved: bool = False,
     # "rating": the rated recipes first, best first, then the rest as they'd
@@ -252,6 +256,8 @@ async def search(
     stocked: list[uuid.UUID] = []
     if shelf and viewer is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to search your shelf.")
+    _too_many(len(shelf_list or []), MAX_SHELVES, "shelves")
+    shelves = (shelf_list or []) if shelf else []
     if saved and viewer is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to search your saved recipes.")
     if larder:
@@ -363,7 +369,7 @@ async def search(
     )
     if shelf:
         found.shelf_books = await session.scalar(
-            select(func.count()).select_from(shelf_source_ids(viewer).subquery())
+            select(func.count()).select_from(shelf_source_ids(viewer, shelves).subquery())
         )
         if not found.shelf_books:
             return found
@@ -391,7 +397,7 @@ async def search(
     if books:
         conditions.append(Recipe.source_id.in_(books))
     if shelf:
-        conditions.append(Recipe.source_id.in_(shelf_source_ids(viewer)))
+        conditions.append(Recipe.source_id.in_(shelf_source_ids(viewer, shelves)))
     if saved:
         conditions.append(Recipe.id.in_(saved_recipe_ids(viewer)))
     for t in tags_known:
