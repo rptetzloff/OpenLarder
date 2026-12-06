@@ -2107,6 +2107,10 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           keeps which (`?sh=`), and the chip names them. Unchecking the
           last stops keeping to shelves (*Claude's choice*: rather than
           searching none). Asked only of someone who sees two or more.
+      - [x] Found on the way (#247; Ray, 2026-12-06): checking books on the
+        Sources list, a source that isn't a book had no box, so its cover
+        sat a row higher than the books' beside it. It keeps the box's row,
+        empty, and the check now fails a row whose covers aren't level.
         - [ ] Shelves can't be put in another order yet: newest last. The
           API takes a position; the page has no way to set it.
         - [ ] A shelf's books move between their owner's shelves only, not

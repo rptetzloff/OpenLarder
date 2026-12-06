@@ -535,6 +535,9 @@ async function add() {
             >: {{ book.title }}</span
           ></label
         >
+        <!-- Not a book, so not for a shelf: the row kept empty, so its
+             cover stays level with the books' beside it. -->
+        <span v-else-if="choosing" class="choose-book" aria-hidden="true"></span>
         <a :href="`/sources/${book.id}`" class="cover-card">
           <SourceCover
             :src="book.cover_url"

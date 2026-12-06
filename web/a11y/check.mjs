@@ -1560,9 +1560,18 @@ const BOOKS_TICKED = `(() => {
     // A box on every book's card, and on nothing else's.
     for (const li of sources.children) {
       const book = words(li.querySelector(".cover-card .kind")).startsWith("book");
-      const box = li.querySelector(".choose-book");
+      const box = li.querySelector("label.choose-book");
       if (book !== !!box) return (book ? "A book has no box: " : "Not a book, but has a box: ") + words(li.querySelector(".cover-card strong"));
       if (box && words(box) !== "Check: " + words(li.querySelector(".cover-card strong"))) return "A box is labelled “" + words(box) + "”";
+    }
+    // And each cover level with the others in its row, box or none (Ray,
+    // 2026-12-06: a TV show's cover sat a row higher than the books').
+    const rows = new Map();
+    for (const li of sources.children) {
+      const top = Math.round(li.getBoundingClientRect().top);
+      const cover = Math.round(li.querySelector(".cover-card").getBoundingClientRect().top);
+      if (rows.has(top) && rows.get(top).cover !== cover) return "Covers in a row aren't level: " + rows.get(top).title + " and " + words(li.querySelector(".cover-card strong"));
+      rows.set(top, { cover, title: words(li.querySelector(".cover-card strong")) });
     }
   } else {
     // A recipe's box names its book; one book's box is ticked wherever it is.
