@@ -41,8 +41,9 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
-from openlarder import visibility
+from openlarder import daily, isbn, openlibrary, visibility
 from openlarder.auth import CurrentUser, SameOrigin
+from openlarder.books import AlreadyIndexed, add_book
 from openlarder.countries import COUNTRIES
 from openlarder.db import Session
 from openlarder.models import (
@@ -57,13 +58,24 @@ from openlarder.models import (
     TagKind,
     User,
 )
-from openlarder.routers.sources import BookSummary, summaries
+from openlarder.routers.book_requests import ask_for_isbn
+from openlarder.routers.sources import (
+    BookSummary,
+    Transport,
+    _check_title,
+    _mark_new,
+    summaries,
+)
 
 router = APIRouter(prefix="/api/shelf", tags=["shelf"])
 # More than any kitchen holds; a bound on what one person's rows can grow to.
 MAX_BOOKS = 5000
 # Group roles that change what's on a shelf shared with them.
 EDITING_ROLES = ("edit", "admin")
+# Books new to OpenLarder that a member's pasted ISBNs may add in a day,
+# from Open Library (*Claude's choice*: a big shelf in a day or two, not a
+# flood of books waiting for review). Moderators and admins aren't limited.
+NEW_PER_DAY = 200
 
 
 class GroupRef(BaseModel):
@@ -298,6 +310,129 @@ async def on_a_map(user: CurrentUser, session: Session) -> ShelfMap:
         books=await summaries(session, [s for s in sources if s.id in placed]),
         have=len(sources),
         off_map=len(sources) - len(placed),
+    )
+
+
+class ByIsbn(BaseModel):
+    isbn: str = Field(max_length=40)
+    # The whole batch's (*Ray, 2026-12-06: one choice per batch*).
+    state: State = "have"
+
+
+Outcome = Literal["added", "already", "new", "waiting", "not_found"]
+
+
+class ShelvedByIsbn(BaseModel):
+    isbn13: str
+    # added: it's here, and now on your shelf; already: it was; new: it
+    # wasn't here, and is now, from Open Library, waiting for review if
+    # you're not a moderator, and asked to be indexed; waiting: someone
+    # else added it and it's waiting for review; not_found: Open Library
+    # doesn't know it.
+    outcome: Outcome
+    source_id: uuid.UUID | None = None
+    title: str | None = None
+    # Had already, when a batch wanted it: not moved back to wanted.
+    had: bool = False
+
+
+async def _put(session, user: User, source: Source, edition_id, state: State) -> bool:
+    """On the shelf as asked, unless it was already; False then. A book
+    had isn't made wanted again (*Claude's choice*: a want list pasted
+    after the shelf shouldn't undo it); a wanted one is had now."""
+    row = await session.get(ShelfBook, (user.id, source.id))
+    if row is not None and (row.state == state or row.state == "have"):
+        return False
+    if row is None:
+        count = await session.scalar(
+            select(func.count()).select_from(ShelfBook).where(ShelfBook.user_id == user.id)
+        )
+        if count >= MAX_BOOKS:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, f"A shelf holds at most {MAX_BOOKS:,} books."
+            )
+        row = ShelfBook(user_id=user.id, source_id=source.id)
+        session.add(row)
+    row.state = state
+    row.edition_id = edition_id if state == "have" else None
+    return True
+
+
+@router.post("/isbn", response_model=ShelvedByIsbn, dependencies=[SameOrigin])
+async def by_isbn(
+    body: ByIsbn, user: CurrentUser, session: Session, transport: Transport
+) -> ShelvedByIsbn:
+    """One ISBN of a batch pasted on Your shelf (*Ray, 2026-12-06: "bulk add
+    books to shelf or want list"*); the page sends them one at a time, so
+    Open Library is asked at a person's pace and each is answered as it's
+    done. A book here goes on the shelf at the edition the ISBN names. One
+    that isn't is added from Open Library, as a contributor's would be (a
+    member's waits for review, *Ray*), and asked to be indexed. Without the
+    contributor agreement (*Ray, 2026-12-06: an exception, since nothing in
+    it is their own writing*)."""
+    try:
+        isbn13 = isbn.normalise(body.isbn)
+    except isbn.InvalidIsbn as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    edition = await session.scalar(select(Edition).where(Edition.isbn13 == isbn13))
+    if edition is None:
+        if not user.publishes_directly and not await daily.take(
+            session, "shelf_isbn_new", str(user.id), NEW_PER_DAY
+        ):
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                f"{NEW_PER_DAY} books new to OpenLarder a day, from a shelf. Try the rest"
+                " tomorrow.",
+            )
+        try:
+            found = await openlibrary.find_by_isbn(isbn13, transport)
+        except openlibrary.NotFound:
+            return ShelvedByIsbn(isbn13=isbn13, outcome="not_found")
+        except openlibrary.Unavailable:
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY, "Open Library didn't answer. Try again in a minute."
+            ) from None
+        try:
+            source_id = await add_book(session, found)
+        except AlreadyIndexed as exc:
+            # The same edition, known by Open Library's edition ID.
+            source_id = exc.source_id
+        else:
+            await _mark_new(session, user, source_id)
+            await _check_title(session, source_id)
+            source = await session.get_one(Source, source_id)
+            await ask_for_isbn(
+                session,
+                isbn13,
+                found.title,
+                ", ".join(a.name for a in found.authors) or None,
+                user,
+                source_id=source_id if source.review == "published" else None,
+            )
+            edition_id = await session.scalar(select(Edition.id).where(Edition.isbn13 == isbn13))
+            await _put(session, user, source, edition_id, body.state)
+            await session.commit()
+            return ShelvedByIsbn(
+                isbn13=isbn13, outcome="new", source_id=source_id, title=source.title
+            )
+        edition = await session.scalar(
+            select(Edition).where(Edition.source_id == source_id).limit(1)
+        )
+    source = await session.get_one(Source, edition.source_id)
+    if not await visibility.can_see(session, user, source):
+        return ShelvedByIsbn(isbn13=isbn13, outcome="waiting")
+    if source.kind != "book":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That isn't a book.")
+    before = await session.get(ShelfBook, (user.id, source.id))
+    was = before.state if before else None
+    put = await _put(session, user, source, edition.id, body.state)
+    await session.commit()
+    return ShelvedByIsbn(
+        isbn13=isbn13,
+        outcome="added" if put else "already",
+        source_id=source.id,
+        title=source.title,
+        had=was == "have" and body.state == "want",
     )
 
 

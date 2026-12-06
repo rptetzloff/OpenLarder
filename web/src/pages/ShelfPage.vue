@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ShelfIsbnAdd from "../components/ShelfIsbnAdd.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
 import SourceCover from "../components/SourceCover.vue";
@@ -151,6 +152,10 @@ watch(
           <a v-if="count" href="/search?own=1" class="secondary">Search my shelf</a>
           <a v-if="count" href="/shelf/map" class="secondary">See them on a map</a>
         </p>
+        <ShelfIsbnAdd
+          :publishes-directly="user.may_edit || (user.may_claim && user.trusted)"
+          @done="act(async () => {})"
+        />
         <div v-if="every.length > 8" class="list-find">
           <label for="shelf-filter">Find on the shelves</label>
           <input

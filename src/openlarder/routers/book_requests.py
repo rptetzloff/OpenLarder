@@ -397,3 +397,27 @@ async def decline(
         raise HTTPException(status.HTTP_409_CONFLICT, "That request is closed.")
     row.status, row.claimed_by, row.reason, row.closed_at = "declined", None, reason, func.now()
     return await _one(session, row, request, admin)
+
+
+async def ask_for_isbn(
+    session, isbn13: str, title: str, author: str | None, user: User, source_id=None
+) -> None:
+    """A request to index a book, from someone signed in, or their vote on
+    the one there is: for a book added to a shelf by its ISBN (routers/
+    shelf.py, *Ray, 2026-12-06: "add it from open library and request to
+    index it"*). The caller commits."""
+    existing = await session.scalar(
+        select(BookRequest).where(
+            BookRequest.isbn13 == isbn13, BookRequest.status.in_(("open", "claimed"))
+        )
+    )
+    voter = f"user:{user.id}"
+    if existing is not None:
+        await _vote(session, existing, voter)
+        return
+    row = BookRequest(
+        isbn13=isbn13, title=title, author=author, source_id=source_id, requested_by=user.id
+    )
+    session.add(row)
+    await session.flush()
+    session.add(RequestVote(request_id=row.id, voter=voter))

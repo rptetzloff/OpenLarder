@@ -2045,7 +2045,25 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         are to be checked and taken to Ray before anything is built.
 - [ ] **Add books to your shelf, or your want list, in bulk.** *Ray,
       2026-12-06: "next feature to deal with after this... bulk add books
-      to shelf or want list".* Next, after typed cuisines (#243).
+      to shelf or want list". Asked: pasted ISBNs, ticked in lists, and a
+      file imported; one choice of have or want a batch; a book not here
+      added from Open Library and asked to be indexed; a member's waits
+      for review.* In three PRs, in that order (*Claude's plan*).
+      - [x] **Pasted ISBNs (#244).** Your shelf → "Add books by ISBN":
+        ISBNs anywhere in what's pasted, once each; sent one at a time,
+        each line saying what happened; Stop ends it. A book here goes on
+        at the edition its ISBN names; one had isn't made wanted again
+        (*Claude's choice*). One not here is added from Open Library (a
+        member's waiting for review), put on the shelf, and asked to be
+        indexed (or a vote on the request there is). One someone else
+        added that's waiting isn't put on. A member adds at most 200 new
+        books a day this way (*Claude's choice*); moderators aren't
+        limited. Only books added in the batch are asked to be indexed,
+        not ones here already with no recipes (*Claude's choice*).
+        - [ ] Any ISBN Open Library knows is added, cookbook or not: a
+          moderator declines the rest in Review.
+      - [ ] Ticked in the Sources list and search results.
+      - [ ] A file imported: Goodreads, LibraryThing or StoryGraph.
 - [ ] **Shelves in places, and books ordered.** *Ray, 2026-12-06: "separate
       shelf locations for books (I have a shelf in kitchen and living room
       and loft, for example, and ordered but not delivered)". Asked:*
