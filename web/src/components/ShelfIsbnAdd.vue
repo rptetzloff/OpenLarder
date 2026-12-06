@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// Books added to your shelf, or your want list, by their ISBNs, pasted or
+// Books put on a shelf, as had, ordered or wanted, by their ISBNs, pasted or
 // scanned as a batch (*Ray, 2026-12-06: "bulk add books to shelf or want
 // list"; asked: one choice for the batch, and a book not here added from
 // Open Library and asked to be indexed*). Sent one at a time, so each line
 // says what happened as it does, and Open Library is asked at a person's
 // pace; Stop ends it after the one in hand.
 import { computed, ref } from "vue";
+import ShelfTarget from "./ShelfTarget.vue";
 import { type ShelfState, type ShelvedByIsbn, isbnsIn, shelveByIsbn } from "../shelf";
 
 const props = defineProps<{ publishesDirectly: boolean }>();
@@ -13,6 +14,7 @@ const emit = defineEmits<{ done: [] }>();
 
 const text = ref("");
 const state = ref<ShelfState>("have");
+const shelf = ref<string | null>(null);
 const running = ref(false);
 const stopping = ref(false);
 const results = ref<{ isbn: string; title: string | null; said: string; failed: boolean }[]>([]);
@@ -20,17 +22,23 @@ const isbns = computed(() => isbnsIn(text.value));
 const doneCount = computed(() => results.value.length);
 const total = ref(0);
 
-const where = () => (state.value === "have" ? "your shelf" : "your want list");
+// "On Kitchen, as one you want."
+const AS: Record<ShelfState, string> = {
+  have: "",
+  ordered: ", as ordered",
+  want: ", as one you want",
+};
+const where = (r: ShelvedByIsbn) => `on ${r.shelf_name ?? "your shelf"}${AS[r.state ?? "have"]}`;
 
 function said(r: ShelvedByIsbn): string {
   switch (r.outcome) {
     case "added":
-      return `On ${where()}.`;
+      return `Put ${where(r)}.`;
     case "already":
-      return r.had ? "You have it already: left on your shelf." : `On ${where()} already.`;
+      return `Already ${where(r)}: left there.`;
     case "new":
       return (
-        `New to OpenLarder: added from Open Library, on ${where()}, and asked to be indexed.` +
+        `New to OpenLarder: added from Open Library, put ${where(r)}, and asked to be indexed.` +
         (props.publishesDirectly ? "" : " Others see it once a moderator has looked at it.")
       );
     case "waiting":
@@ -50,7 +58,7 @@ async function run() {
   for (const isbn of batch) {
     if (stopping.value) break;
     try {
-      const r = await shelveByIsbn(isbn, state.value);
+      const r = await shelveByIsbn(isbn, state.value, shelf.value);
       results.value.push({ isbn, title: r.title, said: said(r), failed: false });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -82,11 +90,12 @@ async function run() {
         :disabled="running"
         placeholder="9780393541113"
       ></textarea>
-      <fieldset class="shelf-isbn-state">
-        <legend>These are books</legend>
-        <label><input v-model="state" type="radio" value="have" :disabled="running" /> I have</label>
-        <label><input v-model="state" type="radio" value="want" :disabled="running" /> I want</label>
-      </fieldset>
+      <ShelfTarget
+        id="shelf-isbns-to"
+        v-model:shelf="shelf"
+        v-model:state="state"
+        :disabled="running"
+      />
       <div class="row-actions">
         <button v-if="!running" type="submit" class="primary" :disabled="!isbns.length">
           Add {{ isbns.length ? isbns.length.toLocaleString() : "" }}
@@ -130,19 +139,6 @@ textarea {
   color: var(--fg);
   width: 100%;
   box-sizing: border-box;
-}
-.shelf-isbn-state {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  border: none;
-  margin: 0;
-  padding: 0;
-}
-.shelf-isbn-state legend {
-  padding: 0;
-  margin-bottom: 0.25rem;
-  font-weight: 600;
 }
 .shelf-isbn-results {
   margin: 0.5rem 0 0;

@@ -28,8 +28,9 @@ The closest titles come first (title_rank.py): the words as whole words,
 then beginning a word, then inside one. With ingredients too, that only
 orders recipes level on what you have.
 
-**Your shelf** (routers/shelf.py): only the books you own, with any
-sources chosen too.
+**Your shelves** (routers/shelf.py): only the books you have, on any of
+your shelves or those shared with you (not those ordered or wanted), with
+any sources chosen too.
 
 **Saved** (routers/saved.py): only the recipes you've saved, or that are
 on a list shared with you.
@@ -229,7 +230,7 @@ async def search(
     larder_list: Annotated[list[uuid.UUID] | None, Query()] = None,
     larder_item: Annotated[list[uuid.UUID] | None, Query()] = None,
     larder_without: Annotated[list[uuid.UUID] | None, Query()] = None,
-    # Only the books on your shelf (routers/shelf.py).
+    # Only the books you have on your shelves (routers/shelf.py).
     shelf: bool = False,
     # Only the recipes you've saved (routers/saved.py).
     saved: bool = False,

@@ -28,7 +28,7 @@ document.title = "Privacy policy · OpenLarder";
 <template>
   <article>
     <h1>Privacy policy</h1>
-    <p class="updated">Last updated November 17, 2026</p>
+    <p class="updated">Last updated December 6, 2026</p>
 
     <p>
       OpenLarder is a free, open index of the recipes in cookbooks, run by Ray Tetzloff as an
@@ -204,11 +204,11 @@ document.title = "Privacy policy · OpenLarder";
         they aren't part of the open data, the edit history or the API;
       </li>
       <li>
-        your shelf, if you keep one: which books you have, and which edition, and which books
-        you want. Only you see it,
-        and the members of the groups you share it with (their editors change what's on it); it
-        isn't part of the open data, the edit history or the API. Leaving a group stops sharing
-        your shelf, saved recipes, larder lists, equipment lists and family collections with it;
+        your shelves, if you keep them: what you name each, which books are on it, and whether
+        you have each, have ordered it or want it, and which edition. Only you see them,
+        and the members of the groups you share each with (their editors change what's on it);
+        they aren't part of the open data, the edit history or the API. Leaving a group stops
+        sharing your shelves, saved recipes, larder lists, equipment lists and family collections with it;
       </li>
       <li>
         what you add to or change in the catalog, with your display name and when: its edit
@@ -280,7 +280,7 @@ document.title = "Privacy policy · OpenLarder";
     <p>
       It keeps one page of OpenLarder's, to show when you have no connection. And only if you
       switch it on, under “This device” on your account's page, it keeps a copy of your larder,
-      shelf, equipment and saved recipes on that device, lists shared with you among them, and
+      shelves, equipment and saved recipes on that device, lists shared with you among them, and
       each recipe you have saved with your notes on it, so
       you can read them with no connection. The copy is taken off the device when you switch
       that off, sign out or delete your account there, and when the device hasn't been online
@@ -306,7 +306,7 @@ document.title = "Privacy policy · OpenLarder";
     <p>
       You can delete your account yourself, from Your account. That removes, at once, your user
       record, your sessions and API keys, your group memberships, your family collections and the
-      edit history recorded for them, your larder lists, your equipment lists, your shelf, your saved recipes, your ratings and notes, your votes on requests, your suggested
+      edit history recorded for them, your larder lists, your equipment lists, your shelves, your saved recipes, your ratings and notes, your votes on requests, your suggested
       changes still open, and what you've added that is still waiting for review. A group you were
       the last admin of passes to its longest-standing member; one with nobody else in it is
       deleted. What you added to the catalog that has been published stays, because you licensed

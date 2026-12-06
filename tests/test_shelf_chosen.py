@@ -4,13 +4,13 @@ have or want a batch.*"""
 
 from sqlalchemy import text
 
-from test_shelf import _book
+from test_shelf import _book, _mine, _on
 
 PATH = "/api/shelf/chosen"
 
 
 async def _shelf(who) -> dict[str, str]:
-    return {b["title"]: b["state"] for b in (await who.get("/api/shelf")).json()["books"]}
+    return {title: state for _, title, state in await _mine(who)}
 
 
 async def test_ticked_books_go_on_at_once(people, client, adb) -> None:
@@ -37,7 +37,7 @@ async def test_ticked_books_go_on_at_once(people, client, adb) -> None:
     )
     await adb.commit()
 
-    await ann.put(f"/api/shelf/{salt}", json={})
+    await _on(ann, salt)
     out = await ann.post(
         PATH,
         json={
@@ -48,11 +48,16 @@ async def test_ticked_books_go_on_at_once(people, client, adb) -> None:
     assert out.status_code == 200, out.text
     # Plenty once; Salt had already stays had; the website and Bo's private
     # box, and his book waiting for review, are left alone.
-    assert out.json() == {"added": 2, "already": 1, "skipped": 3}
+    assert {k: out.json()[k] for k in ("added", "already", "skipped", "shelf_name")} == {
+        "added": 2,
+        "already": 1,
+        "skipped": 3,
+        "shelf_name": "My shelf",
+    }
     assert await _shelf(ann) == {"Jolene": "want", "Plenty": "want", "Salt": "have"}
     # Then had, the want list's two moved over.
     had = (await ann.post(PATH, json={"sources": [plenty, jolene]})).json()
-    assert had == {"added": 2, "already": 0, "skipped": 0}
+    assert (had["added"], had["already"], had["skipped"]) == (2, 0, 0)
     assert set((await _shelf(ann)).values()) == {"have"}
     # Nobody else's shelf; and signed in only.
     assert await _shelf(bo) == {}

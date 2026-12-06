@@ -264,7 +264,7 @@ async function remove() {
           <li v-for="i in supplies" :key="i.id">
             <span>{{ i.name }}</span>
             <button type="button" class="secondary small" :disabled="busy" @click="unsupply(i)">
-              Remove<span class="visually-hidden"> {{ i.name }}</span>
+              Remove<span class="visually-hidden">{{ " " + i.name }}</span>
             </button>
           </li>
         </ul>

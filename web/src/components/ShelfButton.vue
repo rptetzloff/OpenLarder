@@ -1,16 +1,28 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { type OnShelf, type OtherShelf, onShelf, putOnShelf, takeOffShelf } from "../shelf";
+import {
+  type BookOnShelf,
+  type OnShelf,
+  type ShelfState,
+  onShelf,
+  putOnShelf,
+  shelfName,
+  takeOffShelf,
+} from "../shelf";
 import PillToggle from "./PillToggle.vue";
 
 // A book's "I have this book" (routers/shelf.py): a pill toggle (Ray's
-// cleanup pass, 2026-11-11), pressed when it's on your shelf; with several
-// editions, when the one shown is the one you have. Shelves shared with you
-// say whether it's on them; those you may change take it too.
+// cleanup pass, 2026-11-11), pressed when it's on the shelf; with several
+// editions, when the one shown is the one you have. "I want this book"
+// beside it (Ray, 2026-11-14), and "I've ordered it" between (Ray,
+// 2026-12-06): a book on a shelf is one of the three, so pressing one lets
+// go of the other, and those further from had aren't offered for a book
+// you have.
 //
-// And "I want this book" beside it (Ray, 2026-11-14): a second state of
-// the shelf. A book is had or wanted, never both, so pressing one lets go
-// of the other, and the one for wanting isn't there for a book you have.
+// With more than one shelf you may change, yours or one shared with you, a
+// Shelf box says which the pills are for (Ray, 2026-12-06: shelves in
+// places, a book on two if there's a copy on each). Under them, every shelf
+// it's on.
 const props = defineProps<{
   sourceId: string;
   // The book's editions, labelled as the page labels them.
@@ -19,54 +31,62 @@ const props = defineProps<{
   shown: string | null;
 }>();
 // The edition on your shelf, or a shelf shared with you, once known, for
-// the page to show; and whether you want the book, for the page to put
-// where to buy it first.
+// the page to show; and whether you only want the book, for the page to
+// put where to buy it first.
 const emit = defineEmits<{ mine: [editionId: string]; wanted: [yes: boolean] }>();
 
 const state = ref<OnShelf | null>(null);
+const here = ref<string | null>(null);
 const busy = ref(false);
 const error = ref("");
 const said = ref("");
 const several = computed(() => props.editions.length > 1);
 const label = (editionId: string | null) =>
   props.editions.find((e) => e.id === editionId)?.label ?? null;
-const name = (o: OtherShelf) => `${o.owner_name ?? "Someone"}'s shelf`;
-const who = (o: OtherShelf) => o.owner_name ?? "Someone";
-// Theirs to see: the book on a shelf shared with you, had or wanted.
-const theirs = computed(() => (state.value?.others ?? []).filter((o) => o.on_shelf || o.wanted));
-const addable = computed(() =>
-  (state.value?.others ?? []).filter((o) => !o.on_shelf && o.editable),
+
+const editable = computed(() => (state.value?.shelves ?? []).filter((s) => s.editable));
+// The shelf the pills are for.
+const target = computed<BookOnShelf | null>(
+  () => editable.value.find((s) => s.shelf_id === here.value) ?? null,
 );
+const now = computed<ShelfState | null>(() => target.value?.state ?? null);
+// Every shelf it's on.
+const on = computed(() => (state.value?.shelves ?? []).filter((s) => s.state));
 // Of several editions, another than the one shown is the one you have.
 const another = computed(
   () =>
     several.value &&
-    !!state.value?.on_shelf &&
-    !!state.value.edition_id &&
-    state.value.edition_id !== props.shown,
+    now.value === "have" &&
+    !!target.value?.edition_id &&
+    target.value.edition_id !== props.shown,
 );
-const pressed = computed(() => !!state.value?.on_shelf && !another.value);
+const pressed = computed(() => now.value === "have" && !another.value);
 
-function took(now: OnShelf) {
-  state.value = now;
-  emit("wanted", now.wanted);
+function took(next: OnShelf) {
+  state.value = next;
+  const mine = next.shelves.filter((s) => s.mine);
+  emit(
+    "wanted",
+    mine.some((s) => s.state === "want") && !mine.some((s) => s.state && s.state !== "want"),
+  );
+  // The pills stay on the shelf chosen; at first, the one it's on, else
+  // your first.
+  if (!editable.value.some((s) => s.shelf_id === here.value))
+    here.value =
+      (editable.value.find((s) => s.state) ?? editable.value.find((s) => s.mine) ?? editable.value[0])
+        ?.shelf_id ?? null;
 }
 
 onMounted(async () => {
   try {
     took(await onShelf(props.sourceId));
-    const edition =
-      state.value!.edition_id ?? state.value!.others.find((o) => o.edition_id)?.edition_id;
+    const shelves = state.value!.shelves;
+    const edition = (shelves.find((s) => s.mine && s.edition_id) ?? shelves.find((s) => s.edition_id))
+      ?.edition_id;
     if (edition) emit("mine", edition);
   } catch {
-    // Shown as not on the shelf; adding says what's wrong.
-    state.value = {
-      source_id: props.sourceId,
-      on_shelf: false,
-      wanted: false,
-      edition_id: null,
-      others: [],
-    };
+    // Shown as on no shelf; adding says what's wrong.
+    state.value = { source_id: props.sourceId, shelves: [] };
   }
 });
 
@@ -89,75 +109,73 @@ async function act(job: () => Promise<OnShelf | void>, done: string) {
   }
 }
 
+// What the pills say has happened, of the shelf they're for.
+const where = () => (target.value ? shelfName(target.value) : "your shelf");
 // One edition is the one owned; of several, the one shown.
 const edition = () => (several.value ? props.shown : (props.editions[0]?.id ?? null));
-function toggle() {
-  if (pressed.value) act(() => takeOffShelf(props.sourceId), "Taken off your shelf");
-  else act(() => putOnShelf(props.sourceId, edition()), "On your shelf");
+const put = (s: ShelfState) => putOnShelf(props.sourceId, edition(), s, here.value ?? undefined);
+const off = () => takeOffShelf(here.value!, props.sourceId);
+
+function toggle(s: ShelfState, words: string) {
+  if (s === "have" ? pressed.value : now.value === s) act(off, `Taken off ${where()}`);
+  else act(() => put(s), `On ${where()}${words}`);
 }
-function toggleWant() {
-  if (state.value?.wanted) act(() => takeOffShelf(props.sourceId), "No longer a book you want");
-  else
-    act(
-      () => putOnShelf(props.sourceId, null, undefined, "want"),
-      "On your shelf, as a book you want",
-    );
+const remove = (s: BookOnShelf) =>
+  act(() => takeOffShelf(s.shelf_id, props.sourceId), `Taken off ${shelfName(s)}`);
+
+const AS: Record<ShelfState, string> = { have: "", ordered: ", ordered", want: ", wanted" };
+// "Ann wants it: it's on Ann's Kitchen." or "On Loft, ordered: 2019."
+function line(s: BookOnShelf) {
+  const edition = several.value && s.state !== "want" ? label(s.edition_id) : null;
+  return `On ${shelfName(s)}${AS[s.state!]}${edition ? `: ${edition}` : ""}.`;
 }
-const add = (o: OtherShelf) =>
-  act(() => putOnShelf(props.sourceId, edition(), o.owner_id), `On ${name(o)}`);
-const remove = (o: OtherShelf) =>
-  act(() => takeOffShelf(props.sourceId, o.owner_id), `Taken off ${name(o)}`);
 </script>
 
 <template>
   <div v-if="state" class="shelf-button">
+    <p v-if="editable.length > 1" class="shelf-which">
+      <label :for="`shelf-for-${sourceId}`">Shelf</label>
+      <select :id="`shelf-for-${sourceId}`" v-model="here">
+        <option v-for="s in editable" :key="s.shelf_id" :value="s.shelf_id">
+          {{ shelfName(s) }}
+        </option>
+      </select>
+    </p>
     <div class="shelf-pills">
-      <PillToggle :pressed="pressed" icon="check" @toggle="toggle">
+      <PillToggle :pressed="pressed" icon="check" @toggle="toggle('have', '')">
         {{ several ? "I have this edition" : "I have this book" }}
       </PillToggle>
-      <!-- Not for a book you have: you don't want what's on the shelf. -->
+      <!-- Not for a book you have: it's arrived. -->
       <PillToggle
-        v-if="!state.on_shelf"
-        :pressed="state.wanted"
+        v-if="now !== 'have'"
+        :pressed="now === 'ordered'"
+        icon="check"
+        @toggle="toggle('ordered', ', ordered')"
+      >
+        I've ordered it
+      </PillToggle>
+      <!-- Nor this, for one you have or have ordered. -->
+      <PillToggle
+        v-if="now !== 'have' && now !== 'ordered'"
+        :pressed="now === 'want'"
         icon="bookmark"
-        @toggle="toggleWant"
+        @toggle="toggle('want', ', as a book you want')"
       >
         I want this book
       </PillToggle>
     </div>
-    <p v-if="state.on_shelf" class="muted shelf-state">
-      On <a href="/shelf">your shelf</a
-      ><template v-if="several && label(state.edition_id)">: {{ label(state.edition_id) }}</template
-      >.
-    </p>
-    <p v-else-if="state.wanted" class="muted shelf-state">
-      On <a href="/shelf">your shelf</a>, as a book you want.
-    </p>
-    <ul v-if="theirs.length || addable.length" class="shelf-others muted">
-      <li v-for="o in theirs" :key="o.owner_id">
-        <template v-if="o.wanted">
-          {{ who(o) }} wants it: it's on <a href="/shelf">{{ name(o) }}</a
-          >.
-        </template>
-        <template v-else>
-          On <a href="/shelf">{{ name(o) }}</a
-          ><template v-if="several && label(o.edition_id)">: {{ label(o.edition_id) }}</template
-          >.
-        </template>
+    <ul v-if="on.length" class="shelf-others muted">
+      <li v-for="s in on" :key="s.shelf_id">
+        <a href="/shelf">{{ line(s) }}</a>
         <button
-          v-if="o.editable"
+          v-if="s.editable && s.shelf_id !== here"
           type="button"
           class="secondary small"
           :disabled="busy"
-          :aria-label="`Take it off ${name(o)}`"
-          @click="remove(o)"
+          :aria-label="`Take it off ${shelfName(s)}`"
+          @click="remove(s)"
         >
           Take it off
-        </button>
-      </li>
-      <li v-for="o in addable" :key="`add-${o.owner_id}`">
-        <button type="button" class="secondary small" :disabled="busy" @click="add(o)">
-          Put it on {{ name(o) }}
         </button>
       </li>
     </ul>
@@ -169,6 +187,26 @@ const remove = (o: OtherShelf) =>
 <style scoped>
 .shelf-button {
   margin: 0.5rem 0 0.75rem;
+  /* Not grown to fit the Shelf box: see below. */
+  min-width: 0;
+  max-width: 100%;
+}
+.shelf-button .shelf-which {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+/* A select is as wide as its longest option, and a shelf's name may be
+   long: nothing around it may grow to fit it, and it narrows instead. */
+.shelf-which label {
+  flex: none;
+  font-weight: 600;
+}
+.shelf-which select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 .shelf-pills {
   display: flex;
@@ -178,21 +216,19 @@ const remove = (o: OtherShelf) =>
 .shelf-button p {
   margin: 0.3rem 0 0;
 }
-.shelf-state,
 .shelf-others {
   font-size: var(--text-sm);
-}
-.shelf-others {
   list-style: none;
   padding: 0;
   margin: 0.3rem 0 0;
   display: grid;
   gap: 0.2rem;
 }
+.shelf-others a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
 .shelf-others button {
   margin-left: 0.35rem;
-}
-.shelf-others li > button:first-child {
-  margin-left: 0;
 }
 </style>
