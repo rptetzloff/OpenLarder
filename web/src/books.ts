@@ -253,6 +253,39 @@ export async function mergeBook(bookId: string, into: string): Promise<string> {
   return body.id;
 }
 
+// Splitting editions off into a book of their own (book_split.py): what
+// would move, and the recipes in both for the moderator to choose for.
+export interface SplitPlan {
+  going: number;
+  staying: number;
+  shared: { id: string; title: string; going: string[]; staying: string[] }[];
+  shelved: number;
+}
+
+export async function splitPlan(bookId: string, editions: string[]): Promise<SplitPlan> {
+  const query = new URLSearchParams(editions.map((e) => ["edition", e]));
+  const res = await fetch(`/api/sources/${bookId}/split?${query}`);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "That didn't work.");
+  return body;
+}
+
+export async function splitBook(
+  bookId: string,
+  editions: string[],
+  title: string,
+  moving: string[],
+): Promise<string> {
+  const res = await fetch(`/api/sources/${bookId}/split`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ editions, title, moving }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "That didn't split.");
+  return body.id;
+}
+
 // A few books with every word of q in the title, subtitle or a credited
 // name, for type-to-find pickers.
 export async function findBooks(q: string, limit = 8): Promise<BookSummary[]> {

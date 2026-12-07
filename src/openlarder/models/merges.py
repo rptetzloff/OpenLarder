@@ -64,3 +64,34 @@ class MergedRecord(Base):
     merged_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class BookSplit(Base):
+    """A record of each split of editions off a book into one of their own
+    (book_split.py, migration 0090). With the Open Library work the book
+    had, so a later ISBN of that work can ask which of the books it's of
+    (*Ray, 2026-12-06: "ask whoever adds it"*). Merging the new book back
+    undoes a split; this record stays, as a merge's does."""
+
+    __tablename__ = "book_splits"
+    __table_args__ = (
+        CheckConstraint("from_title <> ''", name="from_title_not_empty"),
+        Index("ix_book_splits_split_at", "split_at"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    # The book split, and the new one. Not keys, as a merge's aren't: either
+    # may be merged on into another later.
+    from_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    from_title: Mapped[str] = mapped_column(Text, nullable=False)
+    to_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    open_library_work_id: Mapped[str | None] = mapped_column(Text, index=True)
+    # The editions and recipes that went.
+    editions: Mapped[list] = mapped_column(JSONB, nullable=False)
+    recipes: Mapped[list] = mapped_column(JSONB, nullable=False)
+    split_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    split_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

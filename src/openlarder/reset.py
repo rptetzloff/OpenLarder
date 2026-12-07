@@ -98,6 +98,7 @@ CATALOG = (
     "import_runs",
     "import_run_lines",
     "book_merges",
+    "book_splits",
     "merged_records",
     "ingredient_link_suggestions",
     "producer_ingredients",

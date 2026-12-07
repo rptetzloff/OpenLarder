@@ -21,6 +21,7 @@ from sqlalchemy import delete, exists, func, select
 
 from openlarder import (
     book_merge,
+    book_split,
     buying,
     history,
     isbn,
@@ -1466,3 +1467,74 @@ async def merge_book(
     await session.commit()
     log.info("%s merged book %s into %s", admin.id, source_id, body.into)
     return Added(id=kept.id)
+
+
+# Splitting editions off a book into one of their own (book_split.py)
+
+
+class SharedRecipe(BaseModel):
+    id: uuid.UUID
+    title: str
+    going: list[str]
+    staying: list[str]
+
+
+class SplitPlan(BaseModel):
+    going: int
+    staying: int
+    shared: list[SharedRecipe]
+    shelved: int
+
+
+class SplitOff(BaseModel):
+    editions: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    title: str = Field(max_length=500)
+    # Of the recipes in both, those that go with the editions.
+    moving: list[uuid.UUID] = Field(default=[], max_length=5000)
+
+
+async def _book_to_split(session, user: User, source_id: uuid.UUID) -> Source:
+    book = await session.get(Source, source_id)
+    if book is None or not await visibility.can_see(session, user, book):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such book.")
+    return book
+
+
+@router.get("/{source_id}/split", response_model=SplitPlan)
+async def split_plan(
+    source_id: uuid.UUID,
+    admin: ModeratorUser,
+    session: Session,
+    edition: Annotated[list[uuid.UUID], Query(max_length=200)],
+) -> SplitPlan:
+    """What splitting these editions off would move, and the recipes in
+    both, for the moderator to choose for."""
+    book = await _book_to_split(session, admin, source_id)
+    try:
+        found = await book_split.plan(session, book, edition)
+    except book_split.CantSplit as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return SplitPlan(
+        going=found.going,
+        staying=found.staying,
+        shared=[SharedRecipe(**s.__dict__) for s in found.shared],
+        shelved=found.shelved,
+    )
+
+
+@router.post("/{source_id}/split", response_model=Added, dependencies=AGREED)
+async def split_book(
+    source_id: uuid.UUID, body: SplitOff, admin: ModeratorUser, session: Session
+) -> Added:
+    """Split editions off into a book of their own; answers with the new one."""
+    book = await _book_to_split(session, admin, source_id)
+    await history.via(session, f"split:{book.id}")
+    try:
+        new = await book_split.split(session, book, body.editions, body.title, body.moving, admin)
+    except book_split.CantSplit as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    await session.commit()
+    log.info(
+        "%s split %d editions off book %s into %s", admin.id, len(body.editions), book.id, new.id
+    )
+    return Added(id=new.id)
