@@ -17,6 +17,7 @@ export interface Suggestion {
     | "allergen"
     | "title_case"
     | "title_apostrophe"
+    | "subtitle_case"
     | "equipment";
   decision: string | null;
   keep: "a" | "b" | null;
@@ -43,13 +44,14 @@ export interface Suggestion {
   } | null;
   // title_case, title_apostrophe: the book, the title it had when this was
   // suggested and the one proposed (title_rules.py). unchanged: it still
-  // has that title.
+  // has that title. subtitle_case: the same, of its subtitle.
   title: {
     source_id: string;
     was: string;
     proposed: string;
     exists: boolean;
     unchanged: boolean;
+    book: string | null;
   } | null;
   // equipment: the recipe (as recipe), and the piece of equipment it
   // probably needs (equipment_rules.py). exists: still in the list, and
@@ -93,6 +95,7 @@ export const KIND_LABELS: Record<string, string> = {
   allergen: "Allergen",
   title_case: "Title capitals",
   title_apostrophe: "Title apostrophe",
+  subtitle_case: "Subtitle capitals",
   equipment: "Equipment for a recipe",
   line_fix: "Line fix",
 };

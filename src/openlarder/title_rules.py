@@ -20,6 +20,16 @@ A word with a capital anywhere in it is left as written ("BBQ", "iPad",
 spec's examples, so a book printed "Cooking with Fire" isn't offered
 "Cooking With Fire".
 
+**A subtitle's capitals** (kind ``subtitle_case``): the same, for the
+subtitle. *Ray, 2026-12-07, asked whether subtitles go to title case:
+"Probably better articles and such interior should remain lower."* Open
+Library sends many in a catalogue's lower case ("a meat-smoking
+manifesto"), so a subtitle is looked at when its first word is all lower
+case as well (*Claude's choice*). A title's first word alone isn't enough:
+"plenty" may be how a book is styled. A subtitle's suggestion carries the
+subtitle where a title's carries the title (``title_now`` and ``title`` in
+its proposal), and accepting it changes the subtitle.
+
 **A lost apostrophe** (kind ``title_apostrophe``): a word ending in "s"
 whose rest is a name of one of the book's authors, straight before a
 capitalised word: "Walkers" on a book by Danielle Walker. The spec called
@@ -50,7 +60,14 @@ MODEL = "rules"
 VERSION = "title-rules-v1"
 CASE = "title_case"
 APOSTROPHE = "title_apostrophe"
-KINDS = (CASE, APOSTROPHE)
+SUBTITLE = "subtitle_case"
+KINDS = (CASE, APOSTROPHE, SUBTITLE)
+
+
+def field(kind: str) -> str:
+    """The source's column a kind of suggestion changes."""
+    return "subtitle" if kind == SUBTITLE else "title"
+
 
 # Left small in a title unless they begin it: articles, conjunctions and
 # the short prepositions.
@@ -83,11 +100,13 @@ def _lower(word: str) -> bool:
     return word.replace("'", "").replace("’", "").islower()
 
 
-def in_title_case(title: str) -> str | None:
+def in_title_case(title: str, subtitle: bool = False) -> str | None:
     """The title in title case, if it looks to be in sentence case; None if
-    it doesn't, or if that would change nothing."""
+    it doesn't, or if that would change nothing. subtitle: a lower-case
+    first word is enough to say so."""
     words = _words(title)
-    if not any(_lower(m.group()) and len(m.group()) >= 4 for m, _ in words[1:]):
+    first = subtitle and bool(words) and _lower(words[0][0].group())
+    if not first and not any(_lower(m.group()) and len(m.group()) >= 4 for m, _ in words[1:]):
         return None
     out, at = [], 0
     for match, begins in words:
@@ -126,6 +145,8 @@ def with_apostrophe(title: str, authors: Iterable[str]) -> str | None:
 def _reason(kind: str) -> str:
     if kind == CASE:
         return "The title looks to be in sentence case."
+    if kind == SUBTITLE:
+        return "The subtitle looks to be in sentence case."
     return "A word of the title is an author's name with an “s” and no apostrophe."
 
 
@@ -134,12 +155,14 @@ async def sweep(session: AsyncSession, only: Sequence[uuid.UUID] | None = None) 
     change (only: just these sources); how many were new. A change already
     accepted or dismissed for a book isn't suggested again. The caller
     commits."""
-    books = select(Source.id, Source.title).where(
+    books = select(Source.id, Source.title, Source.subtitle).where(
         Source.kind == "book", visibility.sources_seen_by(None)
     )
     if only is not None:
         books = books.where(Source.id.in_(only))
-    titles = dict((await session.execute(books)).all())
+    found = (await session.execute(books)).all()
+    titles = {source_id: title for source_id, title, _ in found}
+    subtitles = {source_id: sub for source_id, _, sub in found if sub}
     if not titles:
         return 0
     credited: dict[uuid.UUID, list[str]] = {}
@@ -160,9 +183,11 @@ async def sweep(session: AsyncSession, only: Sequence[uuid.UUID] | None = None) 
     }
     new = 0
     for source_id, title in titles.items():
-        for kind, proposed in (
-            (CASE, in_title_case(title)),
-            (APOSTROPHE, with_apostrophe(title, credited.get(source_id, ()))),
+        subtitle = subtitles.get(source_id)
+        for kind, now, proposed in (
+            (CASE, title, in_title_case(title)),
+            (APOSTROPHE, title, with_apostrophe(title, credited.get(source_id, ()))),
+            (SUBTITLE, subtitle, in_title_case(subtitle, subtitle=True) if subtitle else None),
         ):
             if proposed is None or (kind, str(source_id), proposed) in decided:
                 continue
@@ -171,7 +196,7 @@ async def sweep(session: AsyncSession, only: Sequence[uuid.UUID] | None = None) 
                 .values(
                     kind=kind,
                     target={"source_id": str(source_id)},
-                    proposal={"source_id": str(source_id), "title_now": title, "title": proposed},
+                    proposal={"source_id": str(source_id), "title_now": now, "title": proposed},
                     reason=_reason(kind),
                     model=MODEL,
                     prompt_version=VERSION,

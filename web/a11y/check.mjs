@@ -980,6 +980,18 @@ const SUGGESTED_EQUIPMENT = `(() => {
 // of the family first; each can be accepted with the rest of its family,
 // by a button saying how many and which; and an administrator has the
 // button that reads the ingredients again.
+// A subtitle's suggestion names its book, since a subtitle alone doesn't
+// say which it is (title_rules.py).
+const SUGGESTED_SUBTITLE = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const card = [...document.querySelectorAll(".suggestion-cards > li")].find((li) => words(li.querySelector("h2")) === "Capitals in this subtitle?");
+  if (!card) return "No suggestion asks about a subtitle's capitals: " + [...document.querySelectorAll(".suggestion-cards h2")].map(words).join(" | ");
+  const rows = [...card.querySelectorAll(".title-change > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));
+  if (rows.join(" | ") !== "Book Slow Cooker Suppers | Now easy dinners from one pot | Suggested Easy Dinners from One Pot") return "The subtitle's suggestion reads “" + rows.join(" | ") + "”";
+  const links = [...card.querySelectorAll(".title-change a")].map((a) => words(a) + " " + a.getAttribute("href").replace(/[0-9a-f-]{36}/, "ID"));
+  if (links.join(" | ") !== "Slow Cooker Suppers /sources/ID") return "The subtitle's suggestion links “" + links.join(" | ") + "”";
+})()`;
+
 const SUGGESTED_FAMILY = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const counting = [...document.querySelectorAll(".suggestion-cards > li")].filter((li) => words(li.querySelector("h2")) === "Does one count as the other?");
@@ -2089,6 +2101,14 @@ async function seed() {
     });
   }
   await api("/api/suggestions/families", "admin", {});
+  // Its subtitle in a catalogue's lower case, as Open Library sends many:
+  // the rules suggest its capitals, beside the book's title.
+  await api(`/api/sources/${cookerBook.id}`, "admin", {
+    title: "Slow Cooker Suppers",
+    subtitle: "easy dinners from one pot",
+    credits: [{ name: "Ann Author" }],
+  }, "PUT");
+  await api("/api/suggestions/titles", "admin", {});
   await api("/api/sources/manual", "admin", {
     title: "Ann Authors Best Bakes",
     authors: ["Ann Author"],
@@ -2587,7 +2607,7 @@ function pages(s) {
     [`/recipes/${s.imported}`, "admin", { phone: true, expect: EQUIPMENT_FLAGS }],
     ["/admin/import", "admin", { phone: true, then: `document.querySelector("main details.how").open = true`, expect: onPhone(IMPORT_COLUMNS) }],
     ["/admin/imports", "admin"],
-    ["/admin/suggestions", "admin", { phone: true, expect: `(${SUGGESTED_EQUIPMENT}) || (${SUGGESTED_FAMILY})` }],
+    ["/admin/suggestions", "admin", { phone: true, expect: `(${SUGGESTED_EQUIPMENT}) || (${SUGGESTED_FAMILY}) || (${SUGGESTED_SUBTITLE})` }],
     ["/admin/api", "admin"],
     ["/admin/clicks", "admin", { expect: CRUMBS }],
     ["/admin/merges", "admin"],

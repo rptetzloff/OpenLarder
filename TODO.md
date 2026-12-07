@@ -299,7 +299,8 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       - [ ] What the rules can't see: a title run together
         ("Everydaycook"); a title in another language, where sentence
         case is right and the suggestion is dismissed; a possessive of a
-        name that isn't an author's. Subtitles aren't read.
+        name that isn't an author's. ~~Subtitles aren't read.~~ Their
+        capitals are, since #257; nothing else of them is.
       - [x] 5. Tap targets on phones (#176). An ingredient's name on a
         recipe is 44px to tap, the link filling its row's height, with
         Shop its own target beside it. Under 40rem the links of "Find it
@@ -2714,7 +2715,15 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       Shoestring Quick And Easy 100 Recipes For The Food You Lovefast"),
       which no rule can mend. *Ray, 2026-11-13: suggestions for a
       moderator, never a change made unasked*, so these would be more of
-      the same queue. Asked of Ray: whether subtitles go to title case.
+      the same queue.
+      - [x] Subtitles in a catalogue's lower case (#257, migration 0093):
+            a "Subtitle capitals" suggestion, beside the book's title.
+            *Ray, 2026-12-07, asked whether subtitles go to title case:
+            "Probably better articles and such interior should remain
+            lower."* A lower-case first word is enough for a subtitle
+            (*Claude's choice*), as it isn't for a title.
+      - [ ] Titles with the subtitle in them as well, and subtitles with a
+            catalogue's " : ".
 - [ ] **Sort titles without a leading "A", "An" or "The".** *Ray,
       2026-12-06.* Next, after #255.
 - [x] **Takedown requests by a form, not email (#255, migration 0092).**
