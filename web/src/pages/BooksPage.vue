@@ -20,7 +20,7 @@ import {
 } from "../books";
 import type { Me } from "../me";
 
-defineProps<{ user: Me | null | undefined }>();
+const props = defineProps<{ user: Me | null | undefined }>();
 document.title = "Sources · OpenLarder";
 
 // The covers asked for at once, not when scrolled to: the grid's first row at
@@ -56,6 +56,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cuisine = ref<string | null>(
   UUID.test(params.get("cuisine") ?? "") ? params.get("cuisine") : null,
 );
+// Only your books (*Ray, 2026-12-06*: the ones you have, on your shelves
+// and those shared with you), so the decades and cuisines are yours. Asked
+// for once it's known someone is signed in; until then, everyone's.
+const mine = ref(params.get("mine") === "1");
+const mineAsked = computed(() => mine.value && !!props.user);
 // How many of each kind match the words.
 const kindCounts = ref<Record<string, number>>({});
 // And how many from each decade, and of each cuisine.
@@ -66,7 +71,7 @@ const anyKind = computed(() => Object.values(kindCounts.value).reduce((a, b) => 
 let asked = 0;
 
 async function load(more = false) {
-  const mine = ++asked;
+  const ticket = ++asked;
   loading.value = true;
   failed.value = false;
   try {
@@ -79,17 +84,18 @@ async function load(more = false) {
       0,
       decade.value,
       cuisine.value,
+      mineAsked.value,
     );
-    if (mine !== asked) return;
+    if (ticket !== asked) return;
     books.value = more ? [...(books.value ?? []), ...page.sources] : page.sources;
     total.value = page.total;
     kindCounts.value = page.kinds;
     decadeCounts.value = page.decades;
     cuisineCounts.value = page.cuisines;
   } catch {
-    if (mine === asked) failed.value = true;
+    if (ticket === asked) failed.value = true;
   } finally {
-    if (mine === asked) loading.value = false;
+    if (ticket === asked) loading.value = false;
   }
 }
 
@@ -101,11 +107,13 @@ function remember() {
   url.searchParams.delete("sort");
   url.searchParams.delete("decade");
   url.searchParams.delete("cuisine");
+  url.searchParams.delete("mine");
   if (filter.value.trim()) url.searchParams.set("q", filter.value.trim());
   for (const kind of kinds.value) url.searchParams.append("kind", kind);
   if (sort.value !== "title") url.searchParams.set("sort", sort.value);
   if (decade.value !== null) url.searchParams.set("decade", String(decade.value));
   if (cuisine.value !== null) url.searchParams.set("cuisine", cuisine.value);
+  if (mine.value) url.searchParams.set("mine", "1");
   history.replaceState(null, "", url);
 }
 
@@ -117,7 +125,7 @@ watch(filter, () => {
     load();
   }, 200);
 });
-watch([kinds, sort, decade, cuisine], () => {
+watch([kinds, sort, decade, cuisine, mineAsked], () => {
   remember();
   load();
 });
@@ -447,6 +455,13 @@ async function add() {
       <!-- Each label stays beside its choice: on a phone the row wraps,
            and "Published" ended one line with its choice on the next. -->
       <div class="table-controls">
+        <span v-if="user" class="pair">
+          <label for="source-mine">Show</label>
+          <select id="source-mine" v-model="mine">
+            <option :value="false">Every source</option>
+            <option :value="true">Your books</option>
+          </select>
+        </span>
         <span class="pair">
           <label for="source-sort">Sort</label>
           <select id="source-sort" v-model="sort">
@@ -500,10 +515,15 @@ async function add() {
         total === 0 && !filter.trim() && !kinds.length && decade === null && cuisine === null
       "
     >
-      No sources yet.
+      <template v-if="mineAsked">
+        You haven't a book on a shelf yet. <a href="/shelf">Your shelves</a> is where you add them.
+      </template>
+      <template v-else>No sources yet.</template>
     </p>
     <p v-else class="status results-count" role="status">
-      {{ total.toLocaleString() }} {{ total === 1 ? "source" : "sources" }}<template
+      <template v-if="mineAsked">{{ total.toLocaleString() }} of your books</template
+      ><template v-else>{{ total.toLocaleString() }} {{ total === 1 ? "source" : "sources" }}</template
+      ><template
         v-if="filter.trim()"
       >
         {{ total === 1 ? "matches" : "match" }} “{{ filter.trim() }}”</template

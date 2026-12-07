@@ -282,6 +282,8 @@ export async function listSources(
   decade: number | null = null,
   // Only those tagged with this cuisine (its tag's id).
   cuisine: string | null = null,
+  // Only the books you have, on your shelves and those shared with you.
+  mine = false,
 ): Promise<{
   sources: BookSummary[];
   total: number;
@@ -295,6 +297,7 @@ export async function listSources(
   if (minRecipes) query.set("min_recipes", String(minRecipes));
   if (decade !== null) query.set("decade", String(decade));
   if (cuisine !== null) query.set("cuisine", cuisine);
+  if (mine) query.set("mine", "true");
   if (offset) query.set("offset", String(offset));
   if (limit) query.set("limit", String(limit));
   if (sort) query.set("sort", sort);

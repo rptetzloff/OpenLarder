@@ -4,6 +4,7 @@ import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
 import SourceCover from "../components/SourceCover.vue";
 import type { Me } from "../me";
+import { type CuisineCount, listSources } from "../books";
 import {
   type Shelf,
   type ShelfBook,
@@ -54,6 +55,34 @@ const distinct = (state: ShelfState) =>
 const count = computed(() => distinct("have"));
 const orderedCount = computed(() => distinct("ordered"));
 const wantCount = computed(() => distinct("want"));
+
+// Your books by decade and by cuisine (*Ray, 2026-12-06*: "both", here and
+// as "Your books" on Sources, which each links to): the books you have, on
+// your shelves and those shared with you. Asked again whenever the shelves
+// are, since a book put on or taken off changes them.
+const decades = ref<[number, number][]>([]);
+const cuisines = ref<CuisineCount[]>([]);
+watch(
+  () => [shelves.value, count.value] as const,
+  async ([, n]) => {
+    if (!n) {
+      decades.value = [];
+      cuisines.value = [];
+      return;
+    }
+    try {
+      const yours = await listSources("", 0, 1, undefined, [], 0, null, null, true);
+      decades.value = Object.entries(yours.decades)
+        .map(([d, k]): [number, number] => [Number(d), k])
+        .sort((a, b) => b[0] - a[0]);
+      cuisines.value = yours.cuisines;
+    } catch {
+      // Only a summary: the shelves are still there without it.
+      decades.value = [];
+      cuisines.value = [];
+    }
+  },
+);
 
 const heading = (s: Shelf) => (s.mine ? s.name : `${s.owner_name ?? "Someone"}'s ${s.name}`);
 
@@ -201,6 +230,22 @@ watch(
           <a v-if="count" href="/search?own=1" class="secondary">Search my shelves</a>
           <a v-if="count" href="/shelf/map" class="secondary">See them on a map</a>
         </p>
+        <div v-if="decades.length || cuisines.length" class="shelf-themes">
+          <p v-if="decades.length">
+            <span class="shelf-themes-label">Published</span>
+            <template v-for="([d, n], i) in decades" :key="d"
+              >{{ i ? " · " : " " }}<a :href="`/sources?mine=1&decade=${d}`">{{ d }}s</a
+              >{{ " " + `(${n.toLocaleString()})` }}</template
+            >
+          </p>
+          <p v-if="cuisines.length">
+            <span class="shelf-themes-label">Cuisine</span>
+            <template v-for="(c, i) in cuisines" :key="c.id"
+              >{{ i ? " · " : " " }}<a :href="`/sources?mine=1&cuisine=${c.id}`">{{ c.name }}</a
+              >{{ " " + `(${c.sources.toLocaleString()})` }}</template
+            >
+          </p>
+        </div>
         <ShelfIsbnAdd
           :publishes-directly="user.may_edit || (user.may_claim && user.trusted)"
           @done="act(async () => {})"
@@ -395,6 +440,13 @@ watch(
 </template>
 
 <style scoped>
+.shelf-themes p {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+.shelf-themes-label {
+  font-weight: 600;
+}
 .shelf-summary {
   display: flex;
   flex-wrap: wrap;

@@ -1427,6 +1427,37 @@ const CUISINES_PAGE = `(() => {
   if (words(row("Italian").querySelector("select").selectedOptions[0]) !== "Choose a country") return "Italian's choice of country shows “" + words(row("Italian").querySelector("select").selectedOptions[0]) + "”";
   return "";
 })()`;
+// Your books on Sources (*Ray, 2026-12-06*: your own decades and cuisines;
+// the books you have, on your shelves and those shared with you). The cook
+// has two, both of the 2020s, the A11y Kitchen tagged Italian; the long one
+// he wants isn't his. The choice reads "Your books", the count says so,
+// and the decades and cuisines are counted of his.
+const YOUR_BOOKS = ({ count, titles, decade, cuisine }) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const chosen = document.getElementById("source-mine");
+  if (!chosen) return "Signed in, Sources has no choice of your books";
+  if (words(document.querySelector('label[for="source-mine"]')) !== "Show") return "The choice of your books isn't labelled “Show”";
+  if (words(chosen.selectedOptions[0]) !== "Your books") return "The choice reads “" + words(chosen.selectedOptions[0]) + "”";
+  const said = words(document.querySelector(".results-count"));
+  if (!said.startsWith(${JSON.stringify(count)})) return "The count reads “" + said + "”";
+  const listed = [...document.querySelectorAll(".cover-card strong")].map(words).sort();
+  if (listed.join("|") !== ${JSON.stringify(titles.join("|"))}) return "Listed as yours: " + listed.map((t) => t.slice(0, 20)).join(", ");
+  const decades = [...document.getElementById("source-decade").options].slice(1).map(words);
+  if (decades.join() !== ${JSON.stringify(decade)}) return "The decades read " + decades.join(", ");
+  const cuisines = [...(document.getElementById("source-cuisine")?.options ?? [])].slice(1).map(words);
+  if (cuisines.join() !== ${JSON.stringify(cuisine)}) return "The cuisines read " + cuisines.join(", ");
+  return "";
+})()`;
+// Your shelves sums them up: the decades and cuisines of the books he has,
+// each leading to them on Sources.
+const SHELF_THEMES = (italian) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const lines = [...document.querySelectorAll(".shelf-themes p")].map(words);
+  if (lines.join(" / ") !== "Published 2020s (2) / Cuisine Italian (1)") return "Your shelves sums up “" + lines.join(" / ") + "”";
+  const to = [...document.querySelectorAll(".shelf-themes a")].map((a) => new URL(a.href).pathname + new URL(a.href).search);
+  if (to.join() !== "/sources?mine=1&decade=2020,/sources?mine=1&cuisine=" + ${JSON.stringify(italian)}) return "The summary leads to " + to.join(", ");
+  return "";
+})()`;
 // Your cookbooks on a map (*Ray, 2026-12-06*): the cook has the A11y
 // Kitchen, tagged Italian, and a book with no cuisine. Italy is shaded as
 // one book's, and nothing else is; the 28 disputed places are drawn as
@@ -2213,6 +2244,13 @@ function pages(s) {
     ["/sources?kind=book&kind=website&sort=recipes", null],
     ["/sources?decade=2020&sort=oldest", null, { phone: true, expect: FROM_DECADE(2020) }],
     [`/sources?cuisine=${s.italian}`, null, { phone: true, expect: OF_CUISINE(s.italian, "Italian") }],
+    ["/sources?mine=1", "cook", { phone: true, expect: YOUR_BOOKS({ count: "2 of your books.", titles: [LONG, "The A11y Kitchen"].sort(), decade: "2020s (2)", cuisine: "Italian (1)" }) }],
+    [`/sources?mine=1&cuisine=${s.italian}`, "cook", { expect: YOUR_BOOKS({ count: "1 of your books, Italian.", titles: ["The A11y Kitchen"], decade: "2020s (1)", cuisine: "Italian (1)" }) }],
+    // The admin has none of his own, and views the cook's shelf through the
+    // family: its books are his here, as in search.
+    ["/sources?mine=1", "admin", { expect: YOUR_BOOKS({ count: "2 of your books.", titles: [LONG, "The A11y Kitchen"].sort(), decade: "2020s (2)", cuisine: "Italian (1)" }) }],
+    ["/sources?mine=1", null, { expect: `!document.getElementById("source-mine") && /^\\d+ sources/.test(document.querySelector(".results-count")?.textContent.trim() ?? "") ? "" : "Signed out, Sources doesn't show every source"` }],
+    ["/shelf", "cook", { phone: true, expect: SHELF_THEMES(s.italian) }],
     [`/sources/${s.book.id}`, null, { expect: `(${TOP_RATED_SHOWN}) || (${CRUMBS}) || (${BUY_BY_FORMAT}) || (${BUY_OUTLINED})` }],
     [`/sources/${s.book.id}`, "admin", { expect: ADMIN_BAR("This book") }],
     [`/sources/${s.site.id}`, null],

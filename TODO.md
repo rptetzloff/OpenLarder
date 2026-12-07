@@ -1961,8 +1961,14 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           of the 14 cuisine tags reaches 0 recipes, own or from their
           book, so on the live site the menu doesn't show until sources
           are tagged.
-      - [ ] Your own: the decades and cuisines on your shelf and in what
-        you've saved or cooked.
+      - [x] **Your own (#249).** *Ray, 2026-12-06: on Sources and on
+        Your shelves; the books you have, on your shelves and those
+        shared with you, as search's are; not wanted or ordered ones, and
+        not where saved or cooked recipes are from (the list had said
+        those).* Sources has Show: every source or "Your books"
+        (`?mine=1`), and its decades and cuisines are counted of what's
+        shown; Your shelves sums up yours, each linking there. The map
+        is still of your own shelves only (*Claude's choice*, #242).
       - [ ] **Your cookbooks on a map.** *Ray, 2026-12-06: "I also want to
         be able to put someone's cookbooks on a map.... so they can see
         all their cookbooks that have cuisine from a country". Asked:*

@@ -218,6 +218,66 @@ async def test_search_keeps_to_the_shelves_named(people, adb) -> None:
     assert (await ann.get("/api/search", params=many)).status_code == 422
 
 
+async def test_sources_keep_to_your_books(people, client, adb) -> None:
+    """*Ray, 2026-12-06: your own decades and cuisines, on Sources and Your
+    shelves; the books you have, on your shelves and those shared with
+    you.* Every count is then of yours; wanted ones and a shelf not shared
+    with you are left out."""
+    from test_larder import _group_of
+
+    mo, ann, bob = await people("mo", role="moderator"), await people("ann"), await people("bob")
+    known = {(t["kind"], t["name"]): t["id"] for t in (await client.get("/api/tags")).json()}
+    italian, thai = known[("cuisine", "Italian")], known[("cuisine", "Thai")]
+    books = {}
+    for title, year, tags in (
+        ("Marcella", 1973, [italian]),
+        ("Pok Pok", 2013, [thai]),
+        ("Salt", 2017, [italian, thai]),
+        ("Zaitoun", 2018, [italian]),
+        ("Jolene", 2019, [thai]),
+    ):
+        books[title], _ = await _book(mo, adb, title)
+        await adb.execute(
+            text("UPDATE editions SET published_year = :y WHERE source_id = :s"),
+            {"y": year, "s": books[title]},
+        )
+        put = await mo.put(f"/api/sources/{books[title]}/tags", json={"tags": tags})
+        assert put.status_code == 200, put.text
+    await _on(ann, books["Marcella"])
+    await _on(ann, books["Pok Pok"], await _shelf_named(ann, "Cabin"))
+    await _on(ann, books["Zaitoun"], state="want")
+    # Bob's shelf shared with Ann; and one of his that isn't.
+    await _on(bob, books["Salt"])
+    await bob.put(
+        f"/api/shelf/shelves/{await _first(bob)}/groups",
+        json={"groups": [await _group_of(bob, (ann, "view"))]},
+    )
+    await _on(bob, books["Jolene"], await _shelf_named(bob, "Hidden"))
+
+    async def mine(**params):
+        r = (await ann.get("/api/sources", params={"mine": True, **params})).json()
+        cuisines = [(c["name"], c["sources"]) for c in r["cuisines"]]
+        return sorted(s["title"] for s in r["sources"]), r["total"], r["decades"], cuisines
+
+    assert await mine() == (
+        ["Marcella", "Pok Pok", "Salt"],
+        3,
+        {"1970": 1, "2010": 2},
+        [("Italian", 2), ("Thai", 2)],
+    )
+    assert await mine(decade=2010) == (
+        ["Pok Pok", "Salt"],
+        2,
+        {"1970": 1, "2010": 2},
+        [("Thai", 2), ("Italian", 1)],
+    )
+    assert (await mine(cuisine=italian))[:3] == (["Marcella", "Salt"], 2, {"1970": 1, "2010": 1})
+    # Everyone's, without it.
+    every = (await ann.get("/api/sources")).json()
+    assert every["total"] == 5 and every["decades"] == {"1970": 1, "2010": 4}
+    assert (await client.get("/api/sources", params={"mine": True})).status_code == 401
+
+
 async def test_books_move_between_shelves(people, adb) -> None:
     """Splitting "My shelf" into the places the books are."""
     from test_larder import _group_of
