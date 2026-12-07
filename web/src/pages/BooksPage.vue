@@ -17,6 +17,7 @@ import {
   type CuisineCount,
   KIND_NAMES,
   kindPlural,
+  type MineChoice,
   listSources,
 } from "../books";
 import type { Me } from "../me";
@@ -61,8 +62,17 @@ const cuisine = ref<string | null>(
 // Only your books (*Ray, 2026-12-06*: the ones you have, on your shelves
 // and those shared with you), so the decades and cuisines are yours. Asked
 // for once it's known someone is signed in; until then, everyone's.
-const mine = ref(params.get("mine") === "1");
-const mineAsked = computed(() => mine.value && !!props.user);
+// Or the books not yours (*Ray, 2026-12-06: "we need to be able to show
+// books that are *not* on a user's shelf too"; asked, both*): those you
+// don't have, wanted and ordered ones among them, or those on none of your
+// shelves. In the address as mine=1, mine=lacking or mine=unshelved.
+const MINE_IN_ADDRESS: Record<string, MineChoice> = {
+  "1": "have",
+  lacking: "lacking",
+  unshelved: "unshelved",
+};
+const mine = ref<MineChoice>(MINE_IN_ADDRESS[params.get("mine") ?? ""] ?? "");
+const mineAsked = computed<MineChoice>(() => (props.user ? mine.value : ""));
 // Which of them (*Ray, 2026-12-06*: a family's shelf, shared, left off by
 // choice), as search keeps to shelves: all when none are checked.
 const shelfIds = ref<string[]>(params.getAll("sh"));
@@ -128,7 +138,7 @@ function remember() {
   if (sort.value !== "title") url.searchParams.set("sort", sort.value);
   if (decade.value !== null) url.searchParams.set("decade", String(decade.value));
   if (cuisine.value !== null) url.searchParams.set("cuisine", cuisine.value);
-  if (mine.value) url.searchParams.set("mine", "1");
+  if (mine.value) url.searchParams.set("mine", mine.value === "have" ? "1" : mine.value);
   if (mine.value) for (const id of shelfIds.value) url.searchParams.append("sh", id);
   history.replaceState(null, "", url);
 }
@@ -474,8 +484,10 @@ async function add() {
         <span v-if="user" class="pair">
           <label for="source-mine">Show</label>
           <select id="source-mine" v-model="mine">
-            <option :value="false">Every source</option>
-            <option :value="true">Your books</option>
+            <option value="">Every source</option>
+            <option value="have">Your books</option>
+            <option value="lacking">Books you don't have</option>
+            <option value="unshelved">Books on none of your shelves</option>
           </select>
         </span>
         <span class="pair">
@@ -512,7 +524,7 @@ async function add() {
       v-if="mineAsked && seenShelves.length > 1"
       v-model="shelfIds"
       :shelves="seenShelves"
-      @none="mine = false"
+      @none="mine = ''"
     />
     <div v-if="kindChoices.length > 1 || kinds.length" class="kind-filter" role="group" aria-label="Kinds">
       <button type="button" class="secondary small" :aria-pressed="!kinds.length" @click="kinds = []">
@@ -537,7 +549,11 @@ async function add() {
         total === 0 && !filter.trim() && !kinds.length && decade === null && cuisine === null
       "
     >
-      <template v-if="mineAsked && shelfIds.length">
+      <template v-if="mineAsked === 'lacking'">You have every book there is.</template>
+      <template v-else-if="mineAsked === 'unshelved'">
+        Every book is on {{ shelfIds.length ? "one of the shelves checked" : "one of your shelves" }}.
+      </template>
+      <template v-else-if="mineAsked && shelfIds.length">
         None of the books on the shelves checked is one you have.
       </template>
       <template v-else-if="mineAsked">
@@ -546,7 +562,14 @@ async function add() {
       <template v-else>No sources yet.</template>
     </p>
     <p v-else class="status results-count" role="status">
-      <template v-if="mineAsked">{{ total.toLocaleString() }} of your books</template
+      <template v-if="mineAsked === 'have'">{{ total.toLocaleString() }} of your books</template
+      ><template v-else-if="mineAsked === 'lacking'"
+        >{{ total.toLocaleString() }} {{ total === 1 ? "book" : "books" }} you don't have{{
+          shelfIds.length ? " on the shelves checked" : ""
+        }}</template
+      ><template v-else-if="mineAsked === 'unshelved'"
+        >{{ total.toLocaleString() }} {{ total === 1 ? "book" : "books" }} on none of
+        {{ shelfIds.length ? "the shelves checked" : "your shelves" }}</template
       ><template v-else>{{ total.toLocaleString() }} {{ total === 1 ? "source" : "sources" }}</template
       ><template
         v-if="filter.trim()"

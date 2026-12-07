@@ -266,6 +266,9 @@ export interface CuisineCount {
   sources: number;
 }
 
+// Which books, of yours or not: every source when "".
+export type MineChoice = "" | "have" | "lacking" | "unshelved";
+
 export async function listSources(
   q: string,
   offset = 0,
@@ -282,8 +285,10 @@ export async function listSources(
   decade: number | null = null,
   // Only those tagged with this cuisine (its tag's id).
   cuisine: string | null = null,
-  // Only the books you have, on your shelves and those shared with you.
-  mine = false,
+  // Only the books you have, on your shelves and those shared with you;
+  // or those you don't have ("lacking", wanted and ordered ones too); or
+  // those on none of your shelves ("unshelved").
+  mine: MineChoice = "",
   // With mine, only those on these shelves; all of yours when empty.
   shelves: string[] = [],
 ): Promise<{
@@ -299,7 +304,9 @@ export async function listSources(
   if (minRecipes) query.set("min_recipes", String(minRecipes));
   if (decade !== null) query.set("decade", String(decade));
   if (cuisine !== null) query.set("cuisine", cuisine);
-  if (mine) query.set("mine", "true");
+  if (mine === "have") query.set("mine", "true");
+  if (mine === "lacking") query.set("not_mine", "have");
+  if (mine === "unshelved") query.set("not_mine", "shelf");
   if (mine) for (const id of shelves) query.append("shelf_list", id);
   if (offset) query.set("offset", String(offset));
   if (limit) query.set("limit", String(limit));

@@ -217,6 +217,32 @@ async def test_search_keeps_to_the_shelves_named(people, adb) -> None:
     many = {"q": "shakshuka", "shelf": True, "shelf_list": [cabin] * 51}
     assert (await ann.get("/api/search", params=many)).status_code == 422
 
+    # Recipes from books not hers (*Ray, 2026-12-06: "show books that are
+    # *not* on a user's shelf too"; both*): those she doesn't have, Zaitoun
+    # she wants among them; those on none of her shelves, none here. A
+    # website's recipe isn't from a book, so it isn't found by either.
+    site = await mo.post("/api/sources/websites", json={"address": "https://example.com/"})
+    web = await mo.post(
+        f"/api/sources/{site.json()['id']}/recipes",
+        json={"title": "Website Shakshuka", "web_address": "https://example.com/shakshuka"},
+    )
+    assert web.status_code == 201, web.text
+
+    async def not_hers(which, *shelves):
+        params = {"q": "shakshuka", "not_mine": which, "shelf_list": list(shelves)}
+        r = await ann.get("/api/search", params=params)
+        assert r.status_code == 200, r.text
+        return sorted(x["title"].split()[0] for x in r.json()["recipes"])
+
+    assert await not_hers("have") == ["Zaitoun"]
+    assert await not_hers("shelf") == []
+    # Of the shelves checked: not on her cabin, maybe on her home shelf.
+    assert await not_hers("shelf", cabin) == ["Falastin", "Plenty"]
+    assert await not_hers("have", home) == ["Falastin", "Jolene", "Zaitoun"]
+    both = {"q": "shakshuka", "shelf": True, "not_mine": "have"}
+    assert (await ann.get("/api/search", params=both)).status_code == 422
+    assert (await ann.get("/api/search", params={"q": "x", "not_mine": "all"})).status_code == 422
+
 
 async def test_sources_keep_to_your_books(people, client, adb) -> None:
     """*Ray, 2026-12-06: your own decades and cuisines, on Sources and Your
@@ -281,10 +307,29 @@ async def test_sources_keep_to_your_books(people, client, adb) -> None:
     assert (await mine(shelf_list=[hidden]))[:2] == ([], 0)
     many = {"mine": True, "shelf_list": [home] * 51}
     assert (await ann.get("/api/sources", params=many)).status_code == 422
-    # Everyone's, without it, whatever shelves are named.
-    assert (await ann.get("/api/sources", params={"shelf_list": [cabin]})).json()["total"] == 5
+    # Books not hers (*Ray, 2026-12-06*): those she doesn't have, the one
+    # she wants and Bob's hidden one; those on none of her shelves, only
+    # his; of her own shelves, Bob's shared one too (Zaitoun, wanted on
+    # her home shelf, is on one of them). A magazine is no book.
+    saveur = await mo.post("/api/sources/periodicals", json={"kind": "magazine", "title": "Saveur"})
+    assert saveur.status_code == 200, saveur.text
+
+    async def not_hers(which, *shelves):
+        params = {"not_mine": which, "shelf_list": list(shelves)}
+        r = (await ann.get("/api/sources", params=params)).json()
+        return sorted(s["title"] for s in r["sources"]), r["decades"]
+
+    assert await not_hers("have") == (["Jolene", "Zaitoun"], {"2010": 2})
+    assert await not_hers("shelf") == (["Jolene"], {"2010": 1})
+    assert (await not_hers("shelf", home, cabin))[0] == ["Jolene", "Salt"]
+    assert (await not_hers("have", home, cabin))[0] == ["Jolene", "Salt", "Zaitoun"]
+    both = {"mine": True, "not_mine": "have"}
+    assert (await ann.get("/api/sources", params=both)).status_code == 422
+    assert (await client.get("/api/sources", params={"not_mine": "have"})).status_code == 401
+    # Everyone's, without it, whatever shelves are named: the magazine too.
+    assert (await ann.get("/api/sources", params={"shelf_list": [cabin]})).json()["total"] == 6
     every = (await ann.get("/api/sources")).json()
-    assert every["total"] == 5 and every["decades"] == {"1970": 1, "2010": 4}
+    assert every["total"] == 6 and every["decades"] == {"1970": 1, "2010": 4}
     assert (await client.get("/api/sources", params={"mine": True})).status_code == 401
 
 

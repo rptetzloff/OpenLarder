@@ -71,7 +71,7 @@ watch(
       return;
     }
     try {
-      const yours = await listSources("", 0, 1, undefined, [], 0, null, null, true);
+      const yours = await listSources("", 0, 1, undefined, [], 0, null, null, "have");
       decades.value = Object.entries(yours.decades)
         .map(([d, k]): [number, number] => [Number(d), k])
         .sort((a, b) => b[0] - a[0]);

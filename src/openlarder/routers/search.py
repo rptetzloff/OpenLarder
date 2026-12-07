@@ -102,7 +102,7 @@ from openlarder.routers.ingredients import (
 from openlarder.routers.larder import seen_list_ids
 from openlarder.routers.ratings import best_first, rated
 from openlarder.routers.saved import saved_recipe_ids
-from openlarder.routers.shelf import MAX_SHELVES, shelf_source_ids
+from openlarder.routers.shelf import MAX_SHELVES, NotMine, not_on_shelves, shelf_source_ids
 from openlarder.tagging import MAX_TAGS
 
 router = APIRouter(prefix="/api/search", tags=["search"])
@@ -236,6 +236,11 @@ async def search(
     # one shelf or more").
     shelf: bool = False,
     shelf_list: Annotated[list[uuid.UUID] | None, Query()] = None,
+    # Only recipes from books not yours (routers/shelf.py, not_on_shelves):
+    # "have", those you don't have; "shelf", those on none of your shelves;
+    # of the shelves in shelf_list, if it names some. Books only: nothing
+    # else goes on a shelf.
+    not_mine: NotMine | None = None,
     # Only the recipes you've saved (routers/saved.py).
     saved: bool = False,
     # "rating": the rated recipes first, best first, then the rest as they'd
@@ -254,10 +259,14 @@ async def search(
     offset: int = Query(0, ge=0),
 ) -> Found:
     stocked: list[uuid.UUID] = []
-    if shelf and viewer is None:
+    if (shelf or not_mine) and viewer is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to search your shelf.")
+    if shelf and not_mine:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Your books, or those not yours: not both."
+        )
     _too_many(len(shelf_list or []), MAX_SHELVES, "shelves")
-    shelves = (shelf_list or []) if shelf else []
+    shelves = (shelf_list or []) if shelf or not_mine else []
     if saved and viewer is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to search your saved recipes.")
     if larder:
@@ -398,6 +407,14 @@ async def search(
         conditions.append(Recipe.source_id.in_(books))
     if shelf:
         conditions.append(Recipe.source_id.in_(shelf_source_ids(viewer, shelves)))
+    if not_mine:
+        conditions.append(
+            Recipe.source_id.in_(
+                select(Source.id).where(
+                    Source.kind == "book", not_on_shelves(Source.id, viewer, not_mine, shelves)
+                )
+            )
+        )
     if saved:
         conditions.append(Recipe.id.in_(saved_recipe_ids(viewer)))
     for t in tags_known:
