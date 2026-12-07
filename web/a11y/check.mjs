@@ -1519,6 +1519,61 @@ const ISBNS_TYPED = `(() => {
   if (button !== "Add 2 books") return "With two ISBNs typed (one twice) the button reads “" + button + "”";
   return "";
 })()`;
+// A file of books exported from another site, chosen on Your shelves (Ray,
+// 2026-12-06: Goodreads, LibraryThing or StoryGraph; one choice for the
+// file; a row with no ISBN listed, not guessed). Made up here in each
+// site's shape, as other tools describe them (none documents its own), and
+// handed to the file box as a person's choosing would. Not added: views run
+// at once, and adding would change the cook's shelf for the rest.
+const CHOOSE_FILE = (name, lines, pasted = "") => `(async () => {
+  document.querySelector("details.shelf-isbn-add").open = true;
+  const box = document.getElementById("shelf-isbns");
+  box.value = ${JSON.stringify(pasted)};
+  box.dispatchEvent(new Event("input"));
+  const input = document.getElementById("shelf-isbn-file");
+  const chosen = new DataTransfer();
+  chosen.items.add(new File([${JSON.stringify(lines)}.join("\\r\\n")], ${JSON.stringify(name)}, { type: "text/csv" }));
+  input.files = chosen.files;
+  input.dispatchEvent(new Event("change"));
+  for (let i = 0; i < 50 && !document.querySelector(".shelf-isbn-file-said")?.textContent.trim(); i++) await new Promise((r) => setTimeout(r, 100));
+  const without = document.querySelector(".shelf-isbn-without");
+  if (without) without.open = true;
+})()`;
+const FILE_READ = ({ said, without = [], button = null, error = false }) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const panel = document.querySelector("details.shelf-isbn-add");
+  if (words(panel?.querySelector("summary")) !== "Add books by ISBN, or from a file") return "Your shelves have no “Add books by ISBN, or from a file”";
+  if (words(panel.querySelector('label[for="shelf-isbn-file"]')) !== "Or a file of your books") return "The file box isn't labelled";
+  if (!words(document.getElementById(document.getElementById("shelf-isbn-file").getAttribute("aria-describedby"))).includes("only they are sent")) return "The file box doesn't say only ISBNs are sent";
+  const line = panel.querySelector(".shelf-isbn-file-said");
+  if (line?.getAttribute("role") !== "status") return "What the file held isn't said as a status";
+  if (words(line) !== ${JSON.stringify(said)}) return "Choosing the file says “" + words(line) + "”";
+  if (line.classList.contains("error") !== ${error}) return "The file's line is " + (${error} ? "not " : "") + "shown as an error";
+  const listed = [...panel.querySelectorAll(".shelf-isbn-without li")].map(words);
+  if (listed.join(" | ") !== ${JSON.stringify(without.join(" | "))}) return "The books with no ISBN listed: " + listed.join(" | ");
+  const button = words(panel.querySelector('button[type="submit"]'));
+  if (${JSON.stringify(button)} !== null && button !== ${JSON.stringify(button)}) return "After the file the button reads “" + button + "”";
+  return "";
+})()`;
+const GOODREADS = [
+  "Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Exclusive Shelf,Bookshelves",
+  '1,"Salt, Fat, Acid, Heat",Samin Nosrat,"Nosrat, Samin",,"=""1476753830""","=""9781476753836""",5,read,',
+  '2,"A Title ""Quoted"" and',
+  'Broken over a Line",Someone,"One, Some",,"=""""","=""""",0,to-read,to-read',
+  '3,Plenty,Yotam Ottolenghi,"Ottolenghi, Yotam",,"=""0-8118-5166-6""","=""""",4,read,',
+  '4,Love Is a Pink Cake,Claire Ptak,"Ptak, Claire",,"=""0393541118""","=""9780393541113""",0,to-read,',
+];
+const STORYGRAPH = [
+  "﻿Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added",
+  "Jolene,Dolly Cook,,9780393541113,hardcover,to-read,2026/12/06",
+  `${LONG},${LONG},,8f1c2a7e-uid-not-an-isbn,digital,read,2026/12/06`,
+];
+const LIBRARYTHING = [
+  "Book Id\tTitle\tPrimary Author\tISBNs\tISBN\tCollections",
+  "9\tFalastin\tSami Tamimi\t1785038737, 9781785038730\t[1785038737]\tYour library",
+  "10\tGran's Notebook\tGran\t\t\tYour library",
+  "11\tTen With an X\tX Author\t080442957x\t\tWishlist",
+];
 // Ticking books for your shelf (Ray, 2026-12-06: "tick books in lists"):
 // the button says it's pressed, Add pressed with nothing ticked says why
 // (nothing is sent), and then one book ticked, which takes that away. Not added: views run at
@@ -2303,6 +2358,10 @@ function pages(s) {
     // "How this works" opened by hand on each, on a phone.
     ["/shelf", "cook", { phone: true, then: OPEN_HOW }],
     ["/shelf", "cook", { phone: true, then: TYPE_ISBNS, expect: onPhone(ISBNS_TYPED) }],
+    ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("goodreads_library_export.csv", GOODREADS, "9780393541113"), expect: onPhone(FILE_READ({ said: "4 books in goodreads_library_export.csv: the 3 with an ISBN are added to the box above; 1 without one, listed below to add by hand.", without: ['A Title "Quoted" and Broken over a Line, by Someone'], button: "Add 3 books" })) }],
+    ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("storygraph_export.csv", STORYGRAPH), expect: onPhone(FILE_READ({ said: "2 books in storygraph_export.csv: the one with an ISBN is added to the box above; 1 without one, listed below to add by hand.", without: [`${LONG}, by ${LONG}`], button: "Add 1 book" })) }],
+    ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("librarything_export.tsv", LIBRARYTHING), expect: onPhone(FILE_READ({ said: "3 books in librarything_export.tsv: the 2 with an ISBN are added to the box above; 1 without one, listed below to add by hand.", without: ["Gran's Notebook, by Gran"], button: "Add 2 books" })) }],
+    ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("my_books.csv", ["Title,Author", "Plenty,Yotam Ottolenghi"]), expect: onPhone(FILE_READ({ said: "This file has no ISBN column. Export your books as a CSV file, and choose that.", error: true })) }],
     ["/larder", "cook", { phone: true, then: OPEN_HOW }],
     ["/equipment/mine", "cook", { phone: true, then: OPEN_HOW }],
     ["/equipment/mine", "cook", { phone: true, then: `[...document.querySelectorAll(".equipment-lists-page .larder-items > li")].find((li) => li.querySelector("strong").textContent.trim() === "Nana's cauldron").querySelector(".larder-item-name button").click()`, expect: onPhone(CHOOSE_EQUIPMENT) }],

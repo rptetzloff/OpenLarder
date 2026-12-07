@@ -571,6 +571,29 @@ button.secondary:hover,
 a.secondary:hover {
   background: var(--surface);
 }
+/* A file box's button, as the browser draws it, is light grey on either
+   theme; drawn as a secondary button instead (Claude's choice, #248). */
+input[type="file"] {
+  max-width: 100%;
+  font: inherit;
+  color: var(--fg);
+}
+input[type="file"]::file-selector-button {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  margin-right: 0.75rem;
+  padding: 0.5625rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.5;
+  cursor: pointer;
+}
+input[type="file"]::file-selector-button:hover {
+  background: var(--surface);
+}
 button.primary:disabled {
   opacity: 0.6;
   cursor: default;

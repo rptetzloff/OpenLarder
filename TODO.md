@@ -2072,12 +2072,24 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         batch can be gathered from several searches; at most 500 at once
         (*Claude's choices*).
         - [ ] What's checked is lost on leaving the page or reloading it.
-      - [ ] A file imported: Goodreads, LibraryThing or StoryGraph. After
-        shelves in places and ordered, below, so a batch can go to a shelf
-        of your choosing or be marked ordered from the start; the two ways
-        above get the same choices then. *Ray, 2026-12-06: "hard to mass
-        add to ordered list or separate lists if that feature doesn't
-        exist yet".*
+      - [x] **A file imported (#248): Goodreads, LibraryThing or
+        StoryGraph.** After shelves in places and ordered, so a batch can
+        go to a shelf of your choosing or be marked ordered from the start.
+        *Ray, 2026-12-06: "hard to mass add to ordered list or separate
+        lists if that feature doesn't exist yet". Asked: one choice of
+        have, ordered or want for the whole file, not each book's status
+        in it; a row with no ISBN is listed and skipped, not matched by
+        title.* "Or a file of your books", in "Add books by ISBN, or from
+        a file", reads the file in the browser and adds its ISBNs to the
+        box, to send as pasted ones are: only the ISBNs leave the browser.
+        None of the three sites documents its columns, so any column
+        headed ISBN is read (*Claude's choice*), one ISBN a row, the
+        13-digit one first. The a11y check gives it a file in each site's
+        shape as other tools describe them.
+        - [ ] Not tried on a real export from any of the three: Ray to
+          try one, and anything it gets wrong is the next fix.
+        - [ ] A spreadsheet that saved a long ISBN as a number
+          (9.78039E+12) has lost it: that row is listed as having none.
 - [ ] **Shelves in places, and books ordered.** *Ray, 2026-12-06: "separate
       shelf locations for books (I have a shelf in kitchen and living room
       and loft, for example, and ordered but not delivered)". Asked:*
