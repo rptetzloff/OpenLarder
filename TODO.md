@@ -1968,7 +1968,8 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         those).* Sources has Show: every source or "Your books"
         (`?mine=1`), and its decades and cuisines are counted of what's
         shown; Your shelves sums up yours, each linking there. The map
-        is still of your own shelves only (*Claude's choice*, #242).
+        was of your own shelves only (*Claude's choice*, #242); #250
+        matches it to these.
       - [ ] **Your cookbooks on a map.** *Ray, 2026-12-06: "I also want to
         be able to put someone's cookbooks on a map.... so they can see
         all their cookbooks that have cuisine from a country". Asked:*
@@ -2014,7 +2015,13 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           which has every country with its books. Books you have, on your
           own shelf (*Claude's choice*: not those shared with you). The
           outlines are 124 KB (46 KB gzipped), fetched only by this page.
-          - [ ] Keep to one shelf, once there are shelves in places.
+          - [x] Keep to some shelves (#250), as search does; and the
+            shelves shared with you are on it. *Ray, 2026-12-06: "yes it
+            should show shared... shared is intended for family
+            situations (me and my wife)... there could be an additional
+            option that doesn't show them".* #242's "your own shelf
+            (*Claude's choice*: not those shared with you)" is reversed.
+            Sources' "Your books" has the same choice of shelves.
         - [x] **New cuisines, typed and reviewed (#243).** *Ray,
           2026-12-06: "we also need the ability to enter country/cuisine
           tags manually... I have a book that is moroccan for example".

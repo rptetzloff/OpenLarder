@@ -316,6 +316,9 @@ async def list_books(
     # (*Ray, 2026-12-06*: as search's "my shelves", not wanted or ordered
     # ones, nor where saved recipes are from); every count is then of those.
     mine: bool = False,
+    # With mine, only those on these shelves, of those you see; all when
+    # none (*Ray, 2026-12-06*: a shelf shared by family, left off by choice).
+    shelf_list: Annotated[list[uuid.UUID] | None, Query()] = None,
 ) -> SourceList:
     """Sources by title, a page at a time; with q, those with every word of
     it in the title, subtitle, a credited name or a website's address,
@@ -346,9 +349,13 @@ async def list_books(
         if viewer is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to see your books.")
         # Here, not at the top: shelf.py imports from this module.
-        from openlarder.routers.shelf import shelf_source_ids
+        from openlarder.routers.shelf import MAX_SHELVES, shelf_source_ids
 
-        query = query.where(Source.id.in_(shelf_source_ids(viewer)))
+        if len(shelf_list or []) > MAX_SHELVES:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, f"At most {MAX_SHELVES} shelves at once."
+            )
+        query = query.where(Source.id.in_(shelf_source_ids(viewer, shelf_list or [])))
     # Each choice's counts are of what the others leave: choosing a decade
     # says how many of each kind and cuisine are from it, and so on.
     year = first_year()

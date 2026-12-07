@@ -1458,6 +1458,19 @@ const SHELF_THEMES = (italian) => `(() => {
   if (to.join() !== "/sources?mine=1&decade=2020,/sources?mine=1&cuisine=" + ${JSON.stringify(italian)}) return "The summary leads to " + to.join(", ");
   return "";
 })()`;
+// The shelves to keep to, on the map and Sources' Your books (*Ray,
+// 2026-12-06*: a family's shelf, shared, left off by choice): "Shelves",
+// with a box for each of the cook's two, checked as the address says; and
+// with only the loft checked, where he has nothing, the page says so.
+const SHELVES_KEPT = (checked) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const set = document.querySelector(".shelf-picker");
+  if (!set || words(set.querySelector("legend")) !== "Shelves") return "There are no “Shelves” to keep to";
+  const boxes = [...set.querySelectorAll("label")].map((l) => [words(l), l.querySelector("input[type=checkbox]")?.checked]);
+  if (JSON.stringify(boxes.map((b) => b[1])) !== ${JSON.stringify(JSON.stringify(checked))} || !boxes[0][0].startsWith("My shelf")) return "The shelves offered: " + boxes.map((b) => b[0].slice(0, 20) + (b[1] ? " (checked)" : "")).join(", ");
+  if (${JSON.stringify(checked)}.every(Boolean)) return "";
+  return document.querySelector("main")?.textContent.includes("None of the books on the shelves checked is one you have.") ? "" : "With only the loft checked, the page doesn't say none of his books is there";
+})()`;
 // Your cookbooks on a map (*Ray, 2026-12-06*): the cook has the A11y
 // Kitchen, tagged Italian, and a book with no cuisine. Italy is shaded as
 // one book's, and nothing else is; the 28 disputed places are drawn as
@@ -2244,6 +2257,8 @@ function pages(s) {
     ["/sources?kind=book&kind=website&sort=recipes", null],
     ["/sources?decade=2020&sort=oldest", null, { phone: true, expect: FROM_DECADE(2020) }],
     [`/sources?cuisine=${s.italian}`, null, { phone: true, expect: OF_CUISINE(s.italian, "Italian") }],
+    [`/sources?mine=1&sh=${s.loft}`, "cook", { phone: true, expect: SHELVES_KEPT([false, true]) }],
+    ["/sources?mine=1", "cook", { expect: SHELVES_KEPT([true, true]) }],
     ["/sources?mine=1", "cook", { phone: true, expect: YOUR_BOOKS({ count: "2 of your books.", titles: [LONG, "The A11y Kitchen"].sort(), decade: "2020s (2)", cuisine: "Italian (1)" }) }],
     [`/sources?mine=1&cuisine=${s.italian}`, "cook", { expect: YOUR_BOOKS({ count: "1 of your books, Italian.", titles: ["The A11y Kitchen"], decade: "2020s (1)", cuisine: "Italian (1)" }) }],
     // The admin has none of his own, and views the cook's shelf through the
@@ -2338,9 +2353,13 @@ function pages(s) {
     ["/admin/shops", "admin"],
     ["/admin/shops", "cook"],
     ["/admin/cuisines", "admin", { phone: true, expect: CUISINES_PAGE }],
-    ["/shelf/map", "cook", { phone: true, expect: SHELF_MAP }],
+    ["/shelf/map", "cook", { phone: true, expect: `(${SHELF_MAP}) || (${SHELVES_KEPT([true, true])})` }],
+    [`/shelf/map?sh=${s.loft}`, "cook", { phone: true, expect: SHELVES_KEPT([false, true]) }],
     ["/shelf/map", "cook", { phone: true, then: TAP_ITALY, expect: onPhone(ITALY_TAPPED) }],
-    ["/shelf/map", "admin", { expect: `document.querySelector("main .status")?.textContent.includes("Nothing on your shelf yet") ? "" : "An empty shelf's map doesn't say there's nothing on it"` }],
+    // The admin has no books of his own, and views the cook's shelf through
+    // the family: its books are on his map (*Ray, 2026-12-06: "yes it should
+    // show shared"*). He sees one shelf, so he's offered no choice of them.
+    ["/shelf/map", "admin", { expect: `(${SHELF_MAP}) || (document.querySelector(".shelf-picker") ? "One shelf, and the map offers a choice of shelves" : "")` }],
     ["/shelf/map", null, { expect: `document.querySelector("main .status")?.textContent.includes("to see your cookbooks on a map") ? "" : "Signed out, the map doesn't offer to sign in"` }],
     ["/admin/cuisines", "cook", { expect: `document.querySelector("main .status")?.textContent.trim() === "This is for moderators." ? "" : "Someone not a moderator isn't told the page is for moderators"` }],
     ["/admin/links", "admin"],

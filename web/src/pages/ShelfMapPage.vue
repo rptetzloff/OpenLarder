@@ -9,11 +9,19 @@
 // Disputed places are hatched and nobody's (*Ray: "the most neutral
 // approach"*; scripts/world_map.py), drawn over the country that holds
 // them, so tapping one chooses nothing.
+//
+// The books on your shelves and those shared with you (*Ray, 2026-12-06:
+// "yes it should show shared... shared is intended for family situations
+// (me and my wife)... there could be an additional option that doesn't
+// show them"*): the option is search's choice of shelves (?sh=…), asked of
+// someone who sees more than one.
 import { computed, nextTick, ref, watch } from "vue";
 import type { BookSummary } from "../books";
 import Crumbs from "../components/Crumbs.vue";
+import ShelfPicker from "../components/ShelfPicker.vue";
 import SignInLink from "../components/SignInLink.vue";
 import type { Me } from "../me";
+import { type Shelf, myShelves } from "../shelf";
 import {
   type MapCountry,
   type Outlines,
@@ -31,19 +39,39 @@ const found = ref<ShelfMap | null>(null);
 const drawn = ref<Outlines | null>(null);
 const error = ref("");
 const chosen = ref("");
+const shelfIds = ref<string[]>(new URLSearchParams(location.search).getAll("sh"));
+const seenShelves = ref<Shelf[]>([]);
 
 watch(
   () => props.user,
   async (user) => {
     if (!user || found.value) return;
+    myShelves(false).then((s) => (seenShelves.value = s.shelves), () => {});
     try {
-      [found.value, drawn.value] = await Promise.all([shelfMap(), outlines()]);
+      [found.value, drawn.value] = await Promise.all([shelfMap(shelfIds.value), outlines()]);
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e);
     }
   },
   { immediate: true },
 );
+
+// Answers can arrive out of order as boxes are checked; only the latest counts.
+let asked = 0;
+async function reshelve() {
+  const url = new URL(location.href);
+  url.searchParams.delete("sh");
+  for (const id of shelfIds.value) url.searchParams.append("sh", id);
+  history.replaceState(null, "", url);
+  chosen.value = "";
+  const ticket = ++asked;
+  try {
+    const now = await shelfMap(shelfIds.value);
+    if (ticket === asked) found.value = now;
+  } catch (e) {
+    if (ticket === asked) error.value = e instanceof Error ? e.message : String(e);
+  }
+}
 
 const byCode = computed(
   () => new Map((found.value?.countries ?? []).map((c) => [c.code, c] as const)),
@@ -70,20 +98,30 @@ function tapped(e: MouseEvent) {
 
 <template>
   <article class="wide shelf-map-page">
-    <Crumbs :trail="[{ href: '/shelf', label: 'Your shelf' }]" />
+    <Crumbs :trail="[{ href: '/shelf', label: 'Your shelves' }]" />
     <div class="list-head">
       <h1>Your cookbooks on a map</h1>
       <p class="muted">
-        Each book you have goes on the countries of its cuisines: an Italian book on Italy, a
+        Each book you have, on your shelves and those shared with you, goes on the countries of its cuisines: an Italian book on Italy, a
         Mediterranean one on eleven countries. Tap a country to see its books.
       </p>
     </div>
     <p v-if="user === null" class="status"><SignInLink /> to see your cookbooks on a map.</p>
     <template v-else-if="user">
+      <ShelfPicker
+        v-if="seenShelves.length > 1"
+        v-model="shelfIds"
+        :shelves="seenShelves"
+        @change="reshelve"
+        @none="reshelve"
+      />
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-else-if="!found || !drawn" class="status">Loading…</p>
       <template v-else>
-        <p v-if="!found.have" class="status">
+        <p v-if="!found.have && shelfIds.length" class="status">
+          None of the books on the shelves checked is one you have.
+        </p>
+        <p v-else-if="!found.have" class="status">
           Nothing on <a href="/shelf">your shelf</a> yet. A book's page has “I have this book”.
         </p>
         <p v-else-if="!found.countries.length" class="status">

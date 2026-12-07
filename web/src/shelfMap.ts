@@ -36,7 +36,12 @@ async function got<T>(res: Response): Promise<T> {
   return res.json();
 }
 
-export const shelfMap = async () => got<ShelfMap>(await fetch("/api/shelf/map"));
+// Of the shelves named, of those you see; all of them when none are.
+export async function shelfMap(shelves: string[] = []) {
+  const query = new URLSearchParams();
+  for (const id of shelves) query.append("shelf_list", id);
+  return got<ShelfMap>(await fetch(`/api/shelf/map?${query}`));
+}
 export const outlines = async () => got<Outlines>(await fetch(outlinesUrl));
 
 // How a country is shaded, by how many of the books are from it.
