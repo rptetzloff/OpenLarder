@@ -263,6 +263,13 @@ class Edition(Timestamps, Base):
         CheckConstraint("isbn13 ~ '^97[89][0-9]{10}$'", name="isbn13_format"),
         CheckConstraint("published_year BETWEEN 1400 AND 2200", name="published_year_range"),
         CheckConstraint("open_library_cover_id > 0", name="open_library_cover_id_positive"),
+        CheckConstraint(
+            "hardcover_cover_url LIKE 'https://assets.hardcover.app/%'",
+            name="hardcover_cover_url_theirs",
+        ),
+        CheckConstraint(
+            "cover_choice IN ('open_library', 'hardcover', 'none')", name="cover_choice_known"
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -277,6 +284,14 @@ class Edition(Timestamps, Base):
     # covers are stored; until then they are shown from Open Library.
     cover_key: Mapped[str | None] = mapped_column(Text)
     open_library_cover_id: Mapped[int | None] = mapped_column(Integer)
+    # Hardcover's image of this edition (hardcover.py), and when it was last
+    # asked, so a moderator's "look again" and new books ask only what's due.
+    # Not in the dumps (dumps.py lists what is).
+    hardcover_cover_url: Mapped[str | None] = mapped_column(Text)
+    hardcover_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A moderator's choice of cover (edition_covers.py): none means the
+    # usual, Hardcover's where it has one, else Open Library's.
+    cover_choice: Mapped[str | None] = mapped_column(Text)
 
 
 class PurchaseLink(Timestamps, Base):

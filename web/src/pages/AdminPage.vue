@@ -120,6 +120,37 @@ watch(
   },
   { immediate: true },
 );
+// Covers from Hardcover (hardcover.py): how many editions it's been asked
+// about, and asking about the rest, 500 a press.
+type CoverCounts = { configured: boolean; editions: number; asked: number; with_cover: number };
+const covers = ref<CoverCounts | null>(null);
+const askingCovers = ref(false);
+const coversError = ref("");
+async function coverStatus() {
+  const res = await fetch("/api/covers");
+  if (res.ok) covers.value = await res.json();
+}
+async function askCovers() {
+  askingCovers.value = true;
+  coversError.value = "";
+  try {
+    const res = await fetch("/api/covers/hardcover", { method: "POST" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "That didn't work.");
+    covers.value = body;
+  } catch (e) {
+    coversError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    askingCovers.value = false;
+  }
+}
+watch(
+  () => props.user?.may_run,
+  (yes) => {
+    if (yes) coverStatus();
+  },
+  { immediate: true },
+);
 // FoodData Central's generic foods, to link ingredients to (fdc.py).
 const foods = ref<{ foods: number; loaded_at: string | null } | null>(null);
 const loadingFoods = ref(false);
@@ -343,6 +374,28 @@ async function archiveAll() {
             {{ loadingFoods ? "Loading…" : foods?.foods ? "Load again" : "Load FoodData Central" }}
           </button>
           <p v-if="foodsError" class="error" role="alert">{{ foodsError }}</p>
+        </section>
+        <section v-if="user.may_run" class="tool-panel" aria-labelledby="hardcover-title">
+          <h3 id="hardcover-title">Covers from Hardcover</h3>
+          <p class="muted">
+            Books show Hardcover's cover of an edition where it has one, else Open Library's. A book
+            added is looked up as it's added; this looks up the editions not asked about yet, then
+            those asked longest ago, 500 at a time.
+          </p>
+          <p v-if="covers" class="status">
+            <template v-if="!covers.configured"
+              >Hardcover isn't set up: OPENLARDER_HARDCOVER_TOKEN, in Coolify.</template
+            >
+            <template v-else
+              >{{ covers.asked.toLocaleString() }} of {{ covers.editions.toLocaleString() }} editions
+              with an ISBN asked about; Hardcover has a cover for
+              {{ covers.with_cover.toLocaleString() }}.</template
+            >
+          </p>
+          <button type="button" class="primary" :disabled="askingCovers" @click="askCovers">
+            {{ askingCovers ? "Asking…" : "Ask Hardcover" }}
+          </button>
+          <p v-if="coversError" class="error" role="alert">{{ coversError }}</p>
         </section>
         <section v-if="user.may_run" class="tool-panel" aria-labelledby="dump-title">
           <h3 id="dump-title">Data dump</h3>

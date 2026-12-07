@@ -62,7 +62,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
-from openlarder import book_split, daily, isbn, openlibrary, visibility
+from openlarder import book_split, daily, edition_covers, isbn, openlibrary, visibility
 from openlarder.auth import CurrentUser, SameOrigin
 from openlarder.books import AlreadyIndexed, WhichBook, add_book
 from openlarder.countries import COUNTRIES
@@ -81,6 +81,7 @@ from openlarder.models import (
     User,
 )
 from openlarder.routers.book_requests import ask_for_isbn
+from openlarder.routers.covers import Hardcover
 from openlarder.routers.sources import (
     BookSummary,
     Transport,
@@ -607,7 +608,7 @@ class ShelvedByIsbn(BaseModel):
 
 @router.post("/isbn", response_model=ShelvedByIsbn, dependencies=[SameOrigin])
 async def by_isbn(
-    body: ByIsbn, user: CurrentUser, session: Session, transport: Transport
+    body: ByIsbn, user: CurrentUser, session: Session, transport: Transport, hc: Hardcover
 ) -> ShelvedByIsbn:
     """One ISBN of a batch pasted on Your shelves (*Ray, 2026-12-06: "bulk
     add books to shelf or want list"*); the page sends them one at a time, so
@@ -656,6 +657,8 @@ async def by_isbn(
             await session.commit()  # the day's count, taken above
             return ShelvedByIsbn(isbn13=isbn13, outcome="which", title=found.title, choices=shown)
         else:
+            # Its cover from Hardcover, whichever book it joined.
+            await edition_covers.ask_for_isbn(session, isbn13, hc.token, hc.transport)
             if existed:
                 # A new edition of a book here: it joins it, and the book's
                 # adder and review stay as they were (before this, the book was

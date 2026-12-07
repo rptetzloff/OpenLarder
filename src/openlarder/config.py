@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     # recipes or 5 books".*
     trust_recipes: int = Field(default=250, ge=1)
     trust_books: int = Field(default=5, ge=1)
+    # A Hardcover API token (hardcover.py), for its covers. Unset, it isn't
+    # asked, and covers are Open Library's.
+    hardcover_token: str | None = None
     # Page-view counts with Umami (analytics.py): its tracker script's
     # address (https://stats.example.com/script.js) and the site's id there.
     # Both or none; none, and nothing is counted.

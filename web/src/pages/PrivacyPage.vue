@@ -85,9 +85,11 @@ document.title = "Privacy policy · OpenLarder";
       aren't counted.
     </p>
     <p>
-      Book covers come from <a href="https://openlibrary.org">Open Library</a>, run by the
-      Internet Archive. OpenLarder fetches each one and serves it itself, so your browser
-      doesn't contact Open Library to show a cover.
+      Book covers come from <a href="https://hardcover.app">Hardcover</a> and
+      <a href="https://openlibrary.org">Open Library</a>, which is run by the Internet Archive.
+      OpenLarder fetches each one and serves it itself, so your browser doesn't contact either of
+      them to show a cover. OpenLarder looks a book up on each by its ISBN, and sends nothing
+      about you.
     </p>
     <p>
       A book's page can have links to buy it from bookshops such as Bookshop.org, Barnes &amp;

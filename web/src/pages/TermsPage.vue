@@ -27,7 +27,7 @@ onMounted(async () => {
 <template>
   <article>
     <h1>Terms of service</h1>
-    <p class="updated">Last updated November 17, 2026</p>
+    <p class="updated">Last updated December 6, 2026</p>
 
     <p>
       OpenLarder is a free, open index of the recipes in cookbooks: which book, which page, and
@@ -120,11 +120,29 @@ onMounted(async () => {
       nothing says so.
     </p>
 
-    <h2>Copyright</h2>
+    <h2 id="copyright">Copyright, and asking for something to be taken down</h2>
     <p>
-      If you believe something on OpenLarder copies your work, email
-      <a href="mailto:privacy@openlarder.com">privacy@openlarder.com</a> with the page and what it
-      copies, and it will be looked at promptly.
+      Book covers on OpenLarder come from <a href="https://hardcover.app">Hardcover</a> and
+      <a href="https://openlibrary.org">Open Library</a>, where people upload them, and are shown
+      to identify each book. The cover's copyright stays with its publisher or artist.
+    </p>
+    <p>
+      If you believe something on OpenLarder, a cover or anything else, copies your work without
+      permission, email <a href="mailto:privacy@openlarder.com">privacy@openlarder.com</a> with:
+    </p>
+    <ul>
+      <li>the work you own, or are acting for its owner about;</li>
+      <li>the address of each page on OpenLarder where it appears;</li>
+      <li>how to reach you;</li>
+      <li>
+        that you believe in good faith the use isn't authorized, and that what you've said is
+        accurate.
+      </li>
+    </ul>
+    <p>
+      It will be looked at promptly. A cover asked about comes down while it is looked into,
+      and the book shows a plain drawn cover in its place. If something you added was taken
+      down and you believe that was a mistake, reply to the email that said so, saying why.
     </p>
 
     <h2>No warranty</h2>
