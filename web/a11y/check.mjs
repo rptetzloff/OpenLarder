@@ -1973,13 +1973,24 @@ const BOOKS_MOVING = `(() => {
   }
   return "";
 })()`;
-const COVERS_SHOWN = `(() => {
+// The pictures load as they're scrolled near (loading="lazy"), so it goes to
+// them first, as a person would, and waits for each to arrive or fail. Since
+// #256 filed "The ..." titles under their next word, the two cards are
+// 3,293px down a phone's list, and nothing had asked for either picture.
+const COVERS_SHOWN = `(async () => {
   const cover = (title) =>
     [...document.querySelectorAll(".cover-card")]
       .find((a) => a.querySelector("strong")?.textContent === title)
       ?.querySelector(".cover");
   const came = cover("Picture on the Cover");
   const lost = cover("Picture That Never Came");
+  came?.scrollIntoView({ block: "center" });
+  for (let i = 0; i < 100 && !(came?.querySelector("img.arrived") && !lost?.querySelector("img")); i++)
+    await new Promise((r) => setTimeout(r, 50));
+  // The picture fades in; one that never ends (a spinner) isn't waited for.
+  const fading = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
+  await Promise.all(fading.map((a) => a.finished.catch(() => null)));
+  window.scrollTo(0, 0);
   const picture = came?.querySelector("img.arrived");
   if (!picture || getComputedStyle(picture).opacity !== "1")
     return "the cover that arrived isn't shown";
