@@ -244,7 +244,9 @@ async def test_sources_keep_to_your_books(people, client, adb) -> None:
         put = await mo.put(f"/api/sources/{books[title]}/tags", json={"tags": tags})
         assert put.status_code == 200, put.text
     await _on(ann, books["Marcella"])
-    await _on(ann, books["Pok Pok"], await _shelf_named(ann, "Cabin"))
+    home = await _first(ann)
+    cabin = await _shelf_named(ann, "Cabin")
+    await _on(ann, books["Pok Pok"], cabin)
     await _on(ann, books["Zaitoun"], state="want")
     # Bob's shelf shared with Ann; and one of his that isn't.
     await _on(bob, books["Salt"])
@@ -252,7 +254,8 @@ async def test_sources_keep_to_your_books(people, client, adb) -> None:
         f"/api/shelf/shelves/{await _first(bob)}/groups",
         json={"groups": [await _group_of(bob, (ann, "view"))]},
     )
-    await _on(bob, books["Jolene"], await _shelf_named(bob, "Hidden"))
+    hidden = await _shelf_named(bob, "Hidden")
+    await _on(bob, books["Jolene"], hidden)
 
     async def mine(**params):
         r = (await ann.get("/api/sources", params={"mine": True, **params})).json()
@@ -272,7 +275,14 @@ async def test_sources_keep_to_your_books(people, client, adb) -> None:
         [("Thai", 2), ("Italian", 1)],
     )
     assert (await mine(cuisine=italian))[:3] == (["Marcella", "Salt"], 2, {"1970": 1, "2010": 1})
-    # Everyone's, without it.
+    # Kept to some shelves: hers, not the one Bob shares (*Ray: the option
+    # that leaves a family's shelf off*); his hidden one names nothing.
+    assert (await mine(shelf_list=[home, cabin]))[:2] == (["Marcella", "Pok Pok"], 2)
+    assert (await mine(shelf_list=[hidden]))[:2] == ([], 0)
+    many = {"mine": True, "shelf_list": [home] * 51}
+    assert (await ann.get("/api/sources", params=many)).status_code == 422
+    # Everyone's, without it, whatever shelves are named.
+    assert (await ann.get("/api/sources", params={"shelf_list": [cabin]})).json()["total"] == 5
     every = (await ann.get("/api/sources")).json()
     assert every["total"] == 5 and every["decades"] == {"1970": 1, "2010": 4}
     assert (await client.get("/api/sources", params={"mine": True})).status_code == 401

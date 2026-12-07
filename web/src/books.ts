@@ -284,6 +284,8 @@ export async function listSources(
   cuisine: string | null = null,
   // Only the books you have, on your shelves and those shared with you.
   mine = false,
+  // With mine, only those on these shelves; all of yours when empty.
+  shelves: string[] = [],
 ): Promise<{
   sources: BookSummary[];
   total: number;
@@ -298,6 +300,7 @@ export async function listSources(
   if (decade !== null) query.set("decade", String(decade));
   if (cuisine !== null) query.set("cuisine", cuisine);
   if (mine) query.set("mine", "true");
+  if (mine) for (const id of shelves) query.append("shelf_list", id);
   if (offset) query.set("offset", String(offset));
   if (limit) query.set("limit", String(limit));
   if (sort) query.set("sort", sort);

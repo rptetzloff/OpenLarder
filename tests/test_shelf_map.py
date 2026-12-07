@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from openlarder.countries import COUNTRIES
-from test_shelf import _book, _first, _on, _user_id
+from test_shelf import _book, _first, _on, _shelf_named, _user_id
 
 MAP = Path(__file__).resolve().parents[1] / "web" / "src" / "worldmap.json"
 
@@ -56,17 +56,31 @@ async def test_your_books_by_their_cuisines_countries(people, client, adb) -> No
     # The untagged one is counted off the map, and its card isn't sent.
     assert found["off_map"] == 1 and plain not in title
 
-    # Nobody else's: Bob has nothing, and a shelf shared with him isn't his map.
+    # A shelf shared with Bob is on his map (*Ray, 2026-12-06: "yes it
+    # should show shared"*; #242 had his own only), unless he keeps it to
+    # his own shelves: the option that leaves a family's shelf off.
     from test_larder import _group_of
 
     group = await _group_of(ann, (bob, "view"))
-    await ann.put(f"/api/shelf/shelves/{await _first(ann)}/groups", json={"groups": [group]})
-    assert (await bob.get("/api/shelf/map")).json() == {
-        "countries": [],
-        "books": [],
-        "have": 0,
-        "off_map": 0,
-    }
+    home = await _first(ann)
+    await ann.put(f"/api/shelf/shelves/{home}/groups", json={"groups": [group]})
+    shared = (await bob.get("/api/shelf/map")).json()
+    assert (shared["have"], shared["off_map"], len(shared["countries"])) == (4, 1, 12)
+    kitchen = await _shelf_named(bob, "Kitchen")
+    hers = await _book(mo, adb, "His")
+    await _on(bob, hers[0], kitchen)
+    await mo.put(f"/api/sources/{hers[0]}/tags", json={"tags": [japanese]})
+    own = (await bob.get("/api/shelf/map", params={"shelf_list": [kitchen]})).json()
+    assert [c["code"] for c in own["countries"]] == ["JP"] and own["have"] == 1
+    both = (await bob.get("/api/shelf/map")).json()
+    assert both["have"] == 5
+    # Her loft isn't shared: naming it names nothing.
+    hidden = (await bob.get("/api/shelf/map", params={"shelf_list": [loft]})).json()
+    assert hidden["have"] == 0
+    # Ann's loft has only the ordered book: nothing she has.
+    assert (await ann.get("/api/shelf/map", params={"shelf_list": [loft]})).json()["have"] == 0
+    many = {"shelf_list": [kitchen] * 51}
+    assert (await bob.get("/api/shelf/map", params=many)).status_code == 422
     assert (await client.get("/api/shelf/map")).status_code == 401
 
 

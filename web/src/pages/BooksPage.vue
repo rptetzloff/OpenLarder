@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import AgreementPanel from "../components/AgreementPanel.vue";
 import ShelfChooseBar from "../components/ShelfChooseBar.vue";
+import ShelfPicker from "../components/ShelfPicker.vue";
 import {
   addByIsbn,
   addManually,
@@ -19,6 +20,7 @@ import {
   listSources,
 } from "../books";
 import type { Me } from "../me";
+import { type Shelf, myShelves } from "../shelf";
 
 const props = defineProps<{ user: Me | null | undefined }>();
 document.title = "Sources · OpenLarder";
@@ -61,6 +63,17 @@ const cuisine = ref<string | null>(
 // for once it's known someone is signed in; until then, everyone's.
 const mine = ref(params.get("mine") === "1");
 const mineAsked = computed(() => mine.value && !!props.user);
+// Which of them (*Ray, 2026-12-06*: a family's shelf, shared, left off by
+// choice), as search keeps to shelves: all when none are checked.
+const shelfIds = ref<string[]>(params.getAll("sh"));
+const seenShelves = ref<Shelf[]>([]);
+watch(
+  () => props.user?.id,
+  (id) => {
+    if (id) myShelves(false).then((found) => (seenShelves.value = found.shelves), () => {});
+  },
+  { immediate: true },
+);
 // How many of each kind match the words.
 const kindCounts = ref<Record<string, number>>({});
 // And how many from each decade, and of each cuisine.
@@ -85,6 +98,7 @@ async function load(more = false) {
       decade.value,
       cuisine.value,
       mineAsked.value,
+      shelfIds.value,
     );
     if (ticket !== asked) return;
     books.value = more ? [...(books.value ?? []), ...page.sources] : page.sources;
@@ -108,12 +122,14 @@ function remember() {
   url.searchParams.delete("decade");
   url.searchParams.delete("cuisine");
   url.searchParams.delete("mine");
+  url.searchParams.delete("sh");
   if (filter.value.trim()) url.searchParams.set("q", filter.value.trim());
   for (const kind of kinds.value) url.searchParams.append("kind", kind);
   if (sort.value !== "title") url.searchParams.set("sort", sort.value);
   if (decade.value !== null) url.searchParams.set("decade", String(decade.value));
   if (cuisine.value !== null) url.searchParams.set("cuisine", cuisine.value);
   if (mine.value) url.searchParams.set("mine", "1");
+  if (mine.value) for (const id of shelfIds.value) url.searchParams.append("sh", id);
   history.replaceState(null, "", url);
 }
 
@@ -125,7 +141,7 @@ watch(filter, () => {
     load();
   }, 200);
 });
-watch([kinds, sort, decade, cuisine, mineAsked], () => {
+watch([kinds, sort, decade, cuisine, mineAsked, shelfIds], () => {
   remember();
   load();
 });
@@ -492,6 +508,12 @@ async function add() {
         </span>
       </div>
     </div>
+    <ShelfPicker
+      v-if="mineAsked && seenShelves.length > 1"
+      v-model="shelfIds"
+      :shelves="seenShelves"
+      @none="mine = false"
+    />
     <div v-if="kindChoices.length > 1 || kinds.length" class="kind-filter" role="group" aria-label="Kinds">
       <button type="button" class="secondary small" :aria-pressed="!kinds.length" @click="kinds = []">
         All <span class="count">{{ anyKind.toLocaleString() }}</span>
@@ -515,7 +537,10 @@ async function add() {
         total === 0 && !filter.trim() && !kinds.length && decade === null && cuisine === null
       "
     >
-      <template v-if="mineAsked">
+      <template v-if="mineAsked && shelfIds.length">
+        None of the books on the shelves checked is one you have.
+      </template>
+      <template v-else-if="mineAsked">
         You haven't a book on a shelf yet. <a href="/shelf">Your shelves</a> is where you add them.
       </template>
       <template v-else>No sources yet.</template>

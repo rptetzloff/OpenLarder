@@ -44,18 +44,21 @@ map... so they can see all their cookbooks that have cuisine from a
 country"*): each of the books you have, on each country of each cuisine
 it's tagged with (tags.countries, migration 0087). A book's own tags, as
 the sources list's cuisine is: its recipes' don't put it on the map.
-Books you have, not ones you want or have ordered (*Ray*). Your own
-shelves, not those shared with you (*Claude's choice*: it's your cookbooks
-the map is of).
+Books you have, not ones you want or have ordered (*Ray*), on your shelves
+and those shared with you, as search's are, or on the ones named. *Reversed,
+Ray, 2026-12-06: "yes it should show shared... shared is intended for family
+situations (me and my wife)... there could be an additional option that
+doesn't show them".* #242 had your own shelves only (*Claude's choice*); the
+option is the choice of shelves search has.
 """
 
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
@@ -448,19 +451,22 @@ class ShelfMap(BaseModel):
 
 # Before /{source_id}, which would otherwise take "map" for a book.
 @router.get("/map", response_model=ShelfMap)
-async def on_a_map(user: CurrentUser, session: Session) -> ShelfMap:
+async def on_a_map(
+    user: CurrentUser,
+    session: Session,
+    # Only the books on these shelves, of those you see; all when none.
+    shelf_list: Annotated[list[uuid.UUID] | None, Query()] = None,
+) -> ShelfMap:
     """The books you have, by the countries of their cuisines."""
+    shelves = shelf_list or []
+    if len(shelves) > MAX_SHELVES:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"At most {MAX_SHELVES} shelves at once."
+        )
     sources = list(
         await session.scalars(
             select(Source)
-            .where(
-                Source.id.in_(
-                    select(ShelfBook.source_id)
-                    .join(Shelf, Shelf.id == ShelfBook.shelf_id)
-                    .where(Shelf.owner_id == user.id, ShelfBook.state == "have")
-                ),
-                visibility.sources_seen_by(user),
-            )
+            .where(Source.id.in_(shelf_source_ids(user, shelves)))
             .order_by(func.lower(Source.title), Source.id)
         )
     )
