@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import aliased
 
-from openlarder import author_facts, author_merge, openlibrary, visibility, wikidata
+from openlarder import author_facts, author_merge, openlibrary, title_order, visibility, wikidata
 from openlarder.auth import ModeratorUser, SameOrigin, Viewer
 from openlarder.author_names import shown_name, surname_key
 from openlarder.db import Session
@@ -186,7 +186,7 @@ async def list_authors(
             Source.id.in_(visibility.seen_source_ids(viewer)),
         )
         .group_by(SourceCredit.author_id, Source.id, Source.title)
-        .order_by(SourceCredit.author_id, count.desc(), func.lower(Source.title))
+        .order_by(SourceCredit.author_id, count.desc(), title_order.key(Source.title))
     ):
         known.setdefault(author_id, (n, KnownFor(id=source_id, title=title)))
     return AuthorList(
@@ -247,7 +247,9 @@ async def get_author(author_id: uuid.UUID, session: Session, viewer: Viewer) -> 
         printed.setdefault(source_id, credited_as)
     works = (
         await session.scalars(
-            select(Source).where(Source.id.in_(roles)).order_by(func.lower(Source.title), Source.id)
+            select(Source)
+            .where(Source.id.in_(roles))
+            .order_by(title_order.key(Source.title), Source.id)
         )
     ).all()
     books = [
