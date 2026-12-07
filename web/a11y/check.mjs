@@ -1757,6 +1757,68 @@ const SPLIT_PLANNED = `(() => {
   if (!button || button.disabled) return "There's no “Split them off” to press";
   return "";
 })()`;
+// An ISBN of a work split here asks which book it's of (*Ray, 2026-12-06:
+// ask whoever adds it*). Open Library isn't asked in the check: the page's
+// fetch answers the add as the server does when it asks, with two books,
+// one named with the long word. Pressed before one is chosen, it says so.
+const ASK_WHICH = `(async () => {
+  const real = window.fetch;
+  window.fetch = (url, init) => String(url) === "/api/sources" && init?.method === "POST"
+    ? Promise.resolve(new Response(JSON.stringify({ detail: {
+        message: "Open Library has this ISBN under a book that has been split in two here. Which is it an edition of?",
+        choices: [
+          { id: "00000000-0000-0000-0000-000000000001", title: "Plenty", subtitle: "Vibrant Vegetable Recipes", editions: ["Chronicle Books · 2011 · 9781452101248"] },
+          { id: "00000000-0000-0000-0000-000000000002", title: "${LONG}", subtitle: null, editions: ["${LONG} · 2014 · 9781607746218"] },
+        ] } }), { status: 409, headers: { "Content-Type": "application/json" } }))
+    : real(url, init);
+  document.querySelector(".add-toggle")?.click();
+  await new Promise((r) => setTimeout(r, 100));
+  const panel = [...document.querySelectorAll("details.add-panel")].find((d) => d.querySelector("#isbn"));
+  panel.open = true;
+  const box = document.getElementById("isbn");
+  box.value = "9780393541113";
+  box.dispatchEvent(new Event("input"));
+  panel.querySelector("form").requestSubmit();
+  for (let i = 0; i < 50 && !document.querySelector(".which-book"); i++) await new Promise((r) => setTimeout(r, 100));
+  [...document.querySelectorAll(".which-book button")].find((b) => b.textContent.includes("Add it"))?.click();
+  await new Promise((r) => setTimeout(r, 100));
+})()`;
+// The same, as a line of a batch pasted on a shelf.
+const SHELF_ASKS_WHICH = `(async () => {
+  const real = window.fetch;
+  window.fetch = (url, init) => String(url) === "/api/shelf/isbn"
+    ? Promise.resolve(new Response(JSON.stringify({
+        isbn13: "9780393541113", outcome: "which", source_id: null, title: "${LONG}",
+        shelf_id: null, shelf_name: null, state: null,
+        choices: [
+          { id: "00000000-0000-0000-0000-000000000001", title: "Plenty", subtitle: "Vibrant Vegetable Recipes", editions: ["Chronicle Books · 2011 · 9781452101248"] },
+          { id: "00000000-0000-0000-0000-000000000002", title: "${LONG}", subtitle: null, editions: ["${LONG} · 2014 · 9781607746218"] },
+        ] }), { status: 200, headers: { "Content-Type": "application/json" } }))
+    : real(url, init);
+  document.querySelector("details.shelf-isbn-add").open = true;
+  const box = document.getElementById("shelf-isbns");
+  box.value = "9780393541113";
+  box.dispatchEvent(new Event("input"));
+  await new Promise((r) => setTimeout(r, 100));
+  document.querySelector("details.shelf-isbn-add form").requestSubmit();
+  for (let i = 0; i < 50 && !document.querySelector(".which-book"); i++) await new Promise((r) => setTimeout(r, 100));
+  [...document.querySelectorAll(".which-book button")].find((b) => b.textContent.includes("Add it"))?.click();
+  await new Promise((r) => setTimeout(r, 100));
+})()`;
+const WHICH_ASKED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const asked = document.querySelector(".which-book");
+  if (!asked) return "Adding an ISBN of a split work asks nothing";
+  if (!words(asked.querySelector("legend")).endsWith("Which is it an edition of?")) return "It asks: " + words(asked.querySelector("legend"));
+  const labels = [...asked.querySelectorAll("label")];
+  if (labels.length !== 2 || labels.some((l) => l.querySelector("input")?.type !== "radio")) return "The books aren't two choices";
+  // The form's own box rule once stretched one radio and shrank the other to nothing.
+  if (labels.some((l) => { const r = l.querySelector("input").getBoundingClientRect(); return r.width < 12 || r.width > 24; })) return "A choice's radio button is " + labels.map((l) => Math.round(l.querySelector("input").getBoundingClientRect().width)).join(" and ") + "px wide";
+  if (!words(labels[0]).startsWith("Plenty: Vibrant Vegetable Recipes Chronicle Books · 2011")) return "The first reads: " + words(labels[0]);
+  if (!words(labels[1]).includes("${LONG} · 2014 · 9781607746218")) return "The second doesn't show its edition";
+  if (words(asked.querySelector('[role="alert"]')) !== "Choose the book it's an edition of.") return "Pressed with none chosen, it doesn't say why";
+  return "";
+})()`;
 // Recipes from books not the cook's (*Ray, 2026-12-06: "show books that
 // are *not* on a user's shelf too"; both*). He wants the book of 32 bakes,
 // so they're from a book he doesn't have, but it's on a shelf; nobody has
@@ -2514,6 +2576,7 @@ function pages(s) {
     // "How this works" opened by hand on each, on a phone.
     ["/shelf", "cook", { phone: true, then: OPEN_HOW }],
     ["/shelf", "cook", { phone: true, then: TYPE_ISBNS, expect: onPhone(ISBNS_TYPED) }],
+    ["/shelf", "cook", { phone: true, then: SHELF_ASKS_WHICH, expect: onPhone(WHICH_ASKED) }],
     ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("goodreads_library_export.csv", GOODREADS, "9780393541113"), expect: onPhone(FILE_READ({ said: "4 books in goodreads_library_export.csv: the 3 with an ISBN are added to the box above; 1 without one, listed below to add by hand.", without: ['A Title "Quoted" and Broken over a Line, by Someone'], button: "Add 3 books" })) }],
     ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("storygraph_export.csv", STORYGRAPH), expect: onPhone(FILE_READ({ said: "2 books in storygraph_export.csv: the one with an ISBN is added to the box above; 1 without one, listed below to add by hand.", without: [`${LONG}, by ${LONG}`], button: "Add 1 book" })) }],
     ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("librarything_export.tsv", LIBRARYTHING), expect: onPhone(FILE_READ({ said: "3 books in librarything_export.tsv: the 2 with an ISBN are added to the box above; 1 without one, listed below to add by hand.", without: ["Gran's Notebook, by Gran"], button: "Add 2 books" })) }],
@@ -2597,6 +2660,7 @@ function pages(s) {
     ],
     ["/admin/changes", "admin", { phone: true, then: `document.querySelector(".change-more").click()` }],
     ["/sources", "admin", { phone: true, then: `document.querySelector(".add-toggle").click()` }],
+    ["/sources", "admin", { phone: true, then: ASK_WHICH, expect: onPhone(WHICH_ASKED) }],
     [`/sources/${s.book.id}`, "admin", { phone: true, then: `document.querySelector(".fold-toggle").click()` }],
     // Shops: one being changed, with a link tried; and one being added.
     [

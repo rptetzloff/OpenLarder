@@ -5,8 +5,10 @@ import AdminBar from "../components/AdminBar.vue";
 import AgreementPanel from "../components/AgreementPanel.vue";
 import ShelfChooseBar from "../components/ShelfChooseBar.vue";
 import ShelfPicker from "../components/ShelfPicker.vue";
+import WhichBook from "../components/WhichBook.vue";
 import {
   addByIsbn,
+  type BookChoice,
   addManually,
   addFamily,
   addPeriodical,
@@ -284,13 +286,22 @@ const choosing = ref(false);
 const ticked = ref<string[]>([]);
 const anyBooks = computed(() => books.value?.some((b) => b.kind === "book") ?? false);
 
-async function add() {
+// Where the ISBN's Open Library work has been split here: which book it's
+// of, asked (WhichBook.vue).
+const which = ref<{ asked: string; choices: BookChoice[] } | null>(null);
+
+async function add(into: string | null = null) {
   adding.value = true;
   error.value = "";
   try {
-    const { id } = await addByIsbn(isbn.value);
+    const added = await addByIsbn(isbn.value, into);
+    if ("choices" in added) {
+      which.value = added;
+      adding.value = false;
+      return;
+    }
     // A full load, so the new book's page fetches what was just stored.
-    location.href = `/sources/${id}`;
+    location.href = `/sources/${added.id}`;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
     adding.value = false;
@@ -338,12 +349,13 @@ async function add() {
       </p>
       <details v-if="user.may_claim && user.agreed" class="add-panel">
         <summary>Add a book by ISBN</summary>
-        <form class="isbn-form" @submit.prevent="add">
+        <form class="isbn-form" @submit.prevent="add()">
           <label for="isbn">ISBN</label>
           <div class="row">
             <input
               id="isbn"
               v-model="isbn"
+              @input="which = null"
               inputmode="numeric"
               autocomplete="off"
               placeholder="978-0-393-54111-3"
@@ -356,6 +368,14 @@ async function add() {
             </button>
           </div>
           <p v-if="error" id="isbn-error" class="error" role="alert">{{ error }}</p>
+          <WhichBook
+            v-if="which"
+            name="isbn-which"
+            :question="which.asked"
+            :choices="which.choices"
+            :busy="adding"
+            @choose="add"
+          />
         </form>
       </details>
       <details v-if="user.may_claim && user.agreed" class="add-panel">

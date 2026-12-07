@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openlarder import references
+from openlarder import references, visibility
 from openlarder.models import (
     BookSplit,
     Edition,
@@ -46,6 +46,85 @@ from openlarder.models import (
 
 class CantSplit(ValueError):
     """Why, to show beside the button."""
+
+
+async def family(session: AsyncSession, book_id: uuid.UUID) -> list[uuid.UUID]:
+    """The book, and every book split off it, and off those, still here: what
+    an ISBN of its Open Library work may be an edition of. *Ray,
+    2026-12-06: a later ISBN of a split work asks whoever adds it.* A book
+    split off and then merged into some third book isn't followed there:
+    the merge decided where its editions belong."""
+    found = [book_id]
+    frontier = [book_id]
+    while frontier:
+        frontier = [
+            to_id
+            for to_id in await session.scalars(
+                select(BookSplit.to_id)
+                .join(Source, Source.id == BookSplit.to_id)
+                .where(BookSplit.from_id.in_(frontier))
+                .order_by(BookSplit.split_at)
+            )
+            if to_id not in found
+        ]
+        found += frontier
+    return found
+
+
+@dataclass
+class Choice:
+    """One of the books an ISBN may belong to, as the person adding it is
+    shown it: its title, and its editions to tell it by."""
+
+    id: uuid.UUID
+    title: str
+    subtitle: str | None
+    # "Ten Speed Press · 2011 · 9781607740216", newest first.
+    editions: list[str]
+
+
+WHICH = (
+    "Open Library has this ISBN under a book that has been split in two here."
+    " Which is it an edition of?"
+)
+
+
+async def chosen(session: AsyncSession, viewer: User, into: uuid.UUID | None) -> uuid.UUID | None:
+    """The book someone chose, if it's one they can see; else none, so a
+    choice of one waiting for someone else's review asks again."""
+    if into is None:
+        return None
+    book = await session.get(Source, into)
+    return into if book is not None and await visibility.can_see(session, viewer, book) else None
+
+
+async def choices(session: AsyncSession, viewer: User, ids: list[uuid.UUID]) -> list[Choice]:
+    """Those of these books the person adding an ISBN can see, to choose
+    from: one waiting for someone else's review isn't shown."""
+    out = []
+    for book_id in ids:
+        book = await session.get_one(Source, book_id)
+        if not await visibility.can_see(session, viewer, book):
+            continue
+        editions = await session.scalars(
+            select(Edition)
+            .where(Edition.source_id == book_id)
+            .order_by(Edition.published_year.desc().nulls_last(), Edition.isbn13)
+        )
+        out.append(
+            Choice(
+                id=book.id,
+                title=book.title,
+                subtitle=book.subtitle,
+                editions=[
+                    " · ".join(
+                        str(x) for x in (e.title, e.publisher, e.published_year, e.isbn13) if x
+                    )
+                    for e in editions
+                ],
+            )
+        )
+    return out
 
 
 @dataclass

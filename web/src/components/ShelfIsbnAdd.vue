@@ -8,6 +8,8 @@
 // site exported (bookFile.ts), into the same box.
 import { computed, ref } from "vue";
 import ShelfTarget from "./ShelfTarget.vue";
+import WhichBook from "./WhichBook.vue";
+import type { BookChoice } from "../books";
 import { NotABookList, readBookFile } from "../bookFile";
 import { type ShelfState, type ShelvedByIsbn, isbnsIn, shelveByIsbn } from "../shelf";
 
@@ -19,7 +21,11 @@ const state = ref<ShelfState>("have");
 const shelf = ref<string | null>(null);
 const running = ref(false);
 const stopping = ref(false);
-const results = ref<{ isbn: string; title: string | null; said: string; failed: boolean }[]>([]);
+type Line = { isbn: string; title: string | null; said: string; failed: boolean; choices?: BookChoice[] };
+const results = ref<Line[]>([]);
+// The batch's shelf and state, for an ISBN answered after it (WhichBook).
+const sentTo = ref<{ state: ShelfState; shelf: string | null }>({ state: "have", shelf: null });
+const answering = ref("");
 const isbns = computed(() => isbnsIn(text.value));
 const doneCount = computed(() => results.value.length);
 const total = ref(0);
@@ -88,7 +94,30 @@ function said(r: ShelvedByIsbn): string {
       return "Someone has added it already, and it's waiting for review.";
     case "not_found":
       return "Open Library doesn't know this ISBN.";
+    case "which":
+      return "Open Library has it under a book that has been split in two here.";
   }
+}
+
+const line = (isbn: string, r: ShelvedByIsbn): Line => ({
+  isbn,
+  title: r.title,
+  said: said(r),
+  failed: false,
+  choices: r.outcome === "which" ? r.choices : undefined,
+});
+
+// Which of the books it's of, chosen: sent again, to the batch's shelf.
+async function answer(i: number, into: string) {
+  const was = results.value[i];
+  answering.value = was.isbn;
+  try {
+    results.value[i] = line(was.isbn, await shelveByIsbn(was.isbn, sentTo.value.state, sentTo.value.shelf, into));
+  } catch (e) {
+    results.value[i] = { ...was, said: e instanceof Error ? e.message : String(e), failed: true };
+  }
+  answering.value = "";
+  emit("done");
 }
 
 async function run() {
@@ -98,11 +127,11 @@ async function run() {
   stopping.value = false;
   results.value = [];
   total.value = batch.length;
+  sentTo.value = { state: state.value, shelf: shelf.value };
   for (const isbn of batch) {
     if (stopping.value) break;
     try {
-      const r = await shelveByIsbn(isbn, state.value, shelf.value);
-      results.value.push({ isbn, title: r.title, said: said(r), failed: false });
+      results.value.push(line(isbn, await shelveByIsbn(isbn, state.value, shelf.value)));
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       results.value.push({ isbn, title: null, said: message, failed: true });
@@ -174,9 +203,17 @@ async function run() {
       <template v-else>Done: {{ doneCount.toLocaleString() }} of {{ total.toLocaleString() }}.</template>
     </p>
     <ol v-if="results.length" class="shelf-isbn-results">
-      <li v-for="r in results" :key="r.isbn" :class="{ error: r.failed }">
+      <li v-for="(r, i) in results" :key="r.isbn" :class="{ error: r.failed }">
         <strong>{{ r.title ?? r.isbn }}</strong>
         <span v-if="r.title" class="muted"> ({{ r.isbn }})</span>: {{ r.said }}
+        <WhichBook
+          v-if="r.choices"
+          :name="`which-${r.isbn}`"
+          question="Which is it an edition of?"
+          :choices="r.choices"
+          :busy="answering === r.isbn"
+          @choose="answer(i, $event)"
+        />
       </li>
     </ol>
   </details>

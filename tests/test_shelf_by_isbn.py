@@ -61,6 +61,7 @@ async def test_a_book_not_here_is_added_and_asked_for(people, adb, openlib) -> N
         "shelf_id": None,
         "shelf_name": None,
         "state": None,
+        "choices": [],
     }
     assert len(openlib.requests) == asked
     assert await _shelf(bo) == {}
@@ -158,12 +159,13 @@ async def test_a_batch_goes_to_the_shelf_chosen(people, adb, openlib) -> None:
     kept = (await ann.post(PATH, json={"isbn": PINK_CAKE, "state": "want"})).json()
     assert (kept["outcome"], kept["shelf_name"], kept["state"]) == ("already", "Loft", "ordered")
     # Another edition, new to OpenLarder, of the same work: the same book,
-    # so it's where the book is.
+    # so it's where the book is, already. (It said "new" until #253, and
+    # sent Mo's published book back for review as Ann's.)
     new = (
         await ann.post(
             PATH, json={"isbn": "9781399611329", "shelf_id": kitchen, "state": "ordered"}
         )
     ).json()
-    assert (new["outcome"], new["shelf_name"], new["state"]) == ("new", "Loft", "ordered")
+    assert (new["outcome"], new["shelf_name"], new["state"]) == ("already", "Loft", "ordered")
     # Not onto a shelf she can't change.
     assert (await bo.post(PATH, json={"isbn": PINK_CAKE, "shelf_id": loft})).status_code == 404

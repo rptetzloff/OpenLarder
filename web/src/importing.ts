@@ -75,6 +75,11 @@ export async function addBook(book: ParsedBook): Promise<{ id: string; how: stri
       const { status, body } = await post("/api/sources", { isbn: book.isbn13 });
       if (status === 201) return { id: body.id, how: "added from Open Library" };
       if (status === 409 && body.detail?.source_id) return { id: body.detail.source_id, how: "already here" };
+      // Its work was split in two here: which it's of is a person's choice.
+      if (status === 409 && body.detail?.choices)
+        throw new Error(
+          "Open Library has this ISBN under a book that has been split in two here. Add it on Sources first, choosing which, then import again.",
+        );
       if (status === 404) break; // not on Open Library: fall back to the list's details
       if (status !== 502) throw new Error(reason(body, `Adding it failed (${status}).`));
       await sleep(2000 * attempt); // Open Library didn't answer; give it a moment
