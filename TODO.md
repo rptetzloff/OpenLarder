@@ -2132,6 +2132,17 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           keeps which (`?sh=`), and the chip names them. Unchecking the
           last stops keeping to shelves (*Claude's choice*: rather than
           searching none). Asked only of someone who sees two or more.
+        - [x] **Books not yours (#251).** *Ray, 2026-12-06: "we need to be
+          able to show books that are *not* on a user's shelf too". Asked:
+          on Sources and in Search; and which, "both":* those you don't
+          have (wanted and ordered ones among them), and those on none of
+          your shelves. Search's "Only books on my shelves" box became
+          "Books": Any, On my shelves, Ones I don't have, On none of my
+          shelves (*Claude's choice*: one menu, since the four exclude
+          each other); Sources' Show has the same two more. The shelf
+          boxes say which shelves count for either: not on yours, maybe
+          on a family's. Books only, as only books go on a shelf
+          (*Claude's choice*): not websites, magazines or shows.
       - [x] Found on the way (#247; Ray, 2026-12-06): checking books on the
         Sources list, a source that isn't a book had no box, so its cover
         sat a row higher than the books' beside it. It keeps the box's row,

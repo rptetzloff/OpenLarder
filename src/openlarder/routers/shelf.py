@@ -56,7 +56,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
@@ -130,18 +130,20 @@ def seen_shelf_ids(user: User):
     return select(Shelf.id).where(or_(Shelf.owner_id == user.id, Shelf.id.in_(shared)))
 
 
-def shelf_source_ids(user: User, shelves: Sequence[uuid.UUID] = ()):
+def shelf_source_ids(
+    user: User, shelves: Sequence[uuid.UUID] = (), states: Sequence[str] = ("have",)
+):
     """The books someone has, on their shelves and those shared with them,
     that they can see; only on the shelves named, if some are, of those
     (a shelf they can't see names nothing). Not the ones wanted or ordered:
     search with your shelf is for what's in the kitchen (*Ray, 2026-11-14,
-    2026-12-06*)."""
+    2026-12-06*). With states, those on them in any of the states given."""
     query = (
         select(ShelfBook.source_id)
         .join(Source, Source.id == ShelfBook.source_id)
         .where(
             ShelfBook.shelf_id.in_(seen_shelf_ids(user)),
-            ShelfBook.state == "have",
+            ShelfBook.state.in_(states),
             visibility.sources_seen_by(user),
         )
         .distinct()
@@ -149,6 +151,20 @@ def shelf_source_ids(user: User, shelves: Sequence[uuid.UUID] = ()):
     if shelves:
         query = query.where(ShelfBook.shelf_id.in_(shelves))
     return query
+
+
+# Books not yours (*Ray, 2026-12-06: "we need to be able to show books that
+# are *not* on a user's shelf too"; asked, both*): "have", those you don't
+# have, wanted and ordered ones among them, since they aren't in the
+# kitchen yet; "shelf", those on none of your shelves, in any state. Of the
+# shelves named, if some are: not on yours, maybe on a family's.
+NotMine = Literal["have", "shelf"]
+
+
+def not_on_shelves(column, user: User, which: NotMine, shelves: Sequence[uuid.UUID] = ()):
+    """A condition on a source's id: not among the books `which` says."""
+    states = ("have",) if which == "have" else get_args(State)
+    return column.not_in(shelf_source_ids(user, shelves, states))
 
 
 @dataclass

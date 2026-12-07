@@ -319,6 +319,10 @@ async def list_books(
     # With mine, only those on these shelves, of those you see; all when
     # none (*Ray, 2026-12-06*: a shelf shared by family, left off by choice).
     shelf_list: Annotated[list[uuid.UUID] | None, Query()] = None,
+    # Only books not yours (routers/shelf.py, not_on_shelves): "have", those
+    # you don't have; "shelf", those on none of your shelves; of the shelves
+    # named, if some are. Books only: nothing else goes on a shelf.
+    not_mine: Literal["have", "shelf"] | None = None,
 ) -> SourceList:
     """Sources by title, a page at a time; with q, those with every word of
     it in the title, subtitle, a credited name or a website's address,
@@ -345,17 +349,27 @@ async def list_books(
     )
     if min_recipes:
         query = query.where(recipe_count >= min_recipes)
-    if mine:
+    if mine or not_mine:
         if viewer is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to see your books.")
+        if mine and not_mine:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Your books, or those not yours: not both."
+            )
         # Here, not at the top: shelf.py imports from this module.
-        from openlarder.routers.shelf import MAX_SHELVES, shelf_source_ids
+        from openlarder.routers.shelf import MAX_SHELVES, not_on_shelves, shelf_source_ids
 
         if len(shelf_list or []) > MAX_SHELVES:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, f"At most {MAX_SHELVES} shelves at once."
             )
-        query = query.where(Source.id.in_(shelf_source_ids(viewer, shelf_list or [])))
+        if mine:
+            query = query.where(Source.id.in_(shelf_source_ids(viewer, shelf_list or [])))
+        else:
+            query = query.where(
+                Source.kind == "book",
+                not_on_shelves(Source.id, viewer, not_mine, shelf_list or []),
+            )
     # Each choice's counts are of what the others leave: choosing a decade
     # says how many of each kind and cuisine are from it, and so on.
     year = first_year()

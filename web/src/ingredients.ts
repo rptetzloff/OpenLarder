@@ -252,6 +252,7 @@ export async function searchRecipes(
     larderItems = [],
     larderWithout = [],
     onShelf = false,
+    notMine = null,
     shelves = [],
     saved = false,
     byRating = false,
@@ -277,6 +278,9 @@ export async function searchRecipes(
     larderWithout?: string[];
     // Only the books on your shelves: those named, if some are.
     onShelf?: boolean;
+    // Or only books not yours: "have", those you don't have; "shelf", those
+    // on none of your shelves; of those named, if some are.
+    notMine?: "have" | "shelf" | null;
     shelves?: string[];
     // Only the recipes you've saved.
     saved?: boolean;
@@ -317,10 +321,9 @@ export async function searchRecipes(
     for (const id of larderItems) query.append("larder_item", id);
     for (const id of larderWithout) query.append("larder_without", id);
   }
-  if (onShelf) {
-    query.set("shelf", "true");
-    for (const id of shelves) query.append("shelf_list", id);
-  }
+  if (onShelf) query.set("shelf", "true");
+  if (notMine) query.set("not_mine", notMine);
+  if (onShelf || notMine) for (const id of shelves) query.append("shelf_list", id);
   if (saved) query.set("saved", "true");
   if (byRating) query.set("sort", "rating");
   if (missingMax !== null) query.set("missing_max", String(missingMax));

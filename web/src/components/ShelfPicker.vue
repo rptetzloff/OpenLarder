@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Which of your shelves a search keeps to, under "Only books on my
-// shelves" (*Ray, 2026-12-06: "Search can keep to one shelf or more"*):
-// yours and those shared with you. None chosen is every shelf, so a new
+// Which of your shelves count, under search's "Books", Sources' "Show"
+// and on the map (*Ray, 2026-12-06: "Search can keep to one shelf or
+// more"*): yours and those shared with you; for books not yours, the
+// shelves they aren't on. None chosen is every shelf, so a new
 // shelf is in the search without being ticked; the page keeps the choice in
 // the address (?sh=…). Asked only of someone who sees more than one.
 import { type Shelf, shelfName } from "../shelf";

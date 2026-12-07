@@ -9,7 +9,7 @@ import ShelfPicker from "../components/ShelfPicker.vue";
 import { myShelves, type Shelf, shelfName } from "../shelf";
 import { KINDS, listTags, type Tag } from "../tags";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
-import { findBooks } from "../books";
+import { type MineChoice, findBooks } from "../books";
 import { listEquipment } from "../equipment";
 import { type Example, findExamples } from "../examples";
 import {
@@ -121,8 +121,24 @@ function toggleOwn(on: boolean) {
 const shelf = ref<Named[]>([]);
 // Only the books you own (routers/shelf.py): on the shelves chosen
 // (?sh=…), or with none chosen on all of them. The shelves you see, once
-// fetched, for someone signed in.
-const onShelf = ref(params.get("own") === "1");
+// fetched, for someone signed in. Or only books not yours (*Ray,
+// 2026-12-06: "we need to be able to show books that are *not* on a user's
+// shelf too"; asked, both*): those you don't have, wanted and ordered ones
+// among them, or those on none of your shelves; own=1, own=lacking or
+// own=unshelved in the address.
+const OWN_IN_ADDRESS: Record<string, MineChoice> = {
+  "1": "have",
+  lacking: "lacking",
+  unshelved: "unshelved",
+};
+const ownChoice = ref<MineChoice>(OWN_IN_ADDRESS[params.get("own") ?? ""] ?? "");
+const onShelf = computed(() => ownChoice.value === "have");
+const NOT_MINE = { lacking: "have", unshelved: "shelf" } as const;
+const notMine = computed(() =>
+  ownChoice.value === "lacking" || ownChoice.value === "unshelved"
+    ? NOT_MINE[ownChoice.value]
+    : null,
+);
 const shelfIds = ref<string[]>(params.getAll("sh"));
 const seenShelves = ref<Shelf[]>([]);
 const shelvesChosen = computed(() =>
@@ -211,7 +227,7 @@ const moreCount = computed(
       noKit.value.length,
       useOwn.value,
       shelf.value.length,
-      onShelf.value,
+      ownChoice.value,
       onlySaved.value,
       larderNarrowed.value,
     ].filter(Boolean).length,
@@ -255,10 +271,15 @@ const narrowing = computed(() => {
     const whole = KIND_GROUPS.filter((g) => groupTicked(g.kinds)).map((g) => g.label);
     add("kinds", whole.join(", ") || "Some kinds of source", () => (kinds.value = [...ALL_KINDS]));
   }
-  if (onShelf.value) {
+  if (ownChoice.value) {
     const all = seenShelves.value.length > 1 ? "my shelves" : "my shelf";
     const on = shelvesChosen.value.length ? shelvesChosen.value.map(shelfName).join(", ") : all;
-    add("shelf", `On ${on}`, () => (onShelf.value = false));
+    const label = {
+      have: `On ${on}`,
+      lacking: shelvesChosen.value.length ? `Not had on ${on}` : "Books I don't have",
+      unshelved: `On none of ${on}`,
+    }[ownChoice.value];
+    add("shelf", label, () => (ownChoice.value = ""));
   }
   if (onlySaved.value) add("saved", "Saved", () => (onlySaved.value = false));
   for (const i of unwanted.value) add(`x-${i.id}`, `Without ${i.name}`, () => dropUnwanted(i.id, false));
@@ -282,7 +303,7 @@ function clearAll() {
   missingMax.value = null;
   tags.value = [];
   kinds.value = [...ALL_KINDS];
-  onShelf.value = false;
+  ownChoice.value = "";
   shelfIds.value = [];
   onlySaved.value = false;
   unwanted.value = [];
@@ -335,8 +356,9 @@ function toAddress() {
   for (const id of larderLists.value) url.searchParams.append("ll", id);
   for (const id of larderOnly.value) url.searchParams.append("li", id);
   for (const id of larderOut.value) url.searchParams.append("lx", id);
-  if (onShelf.value) url.searchParams.set("own", "1");
-  if (onShelf.value) for (const id of shelfIds.value) url.searchParams.append("sh", id);
+  if (ownChoice.value)
+    url.searchParams.set("own", ownChoice.value === "have" ? "1" : ownChoice.value);
+  if (ownChoice.value) for (const id of shelfIds.value) url.searchParams.append("sh", id);
   if (onlySaved.value) url.searchParams.set("sv", "1");
   history.replaceState(null, "", url);
 }
@@ -367,6 +389,7 @@ async function run(toPage = 1) {
         larderItems: larderOnly.value,
         larderWithout: larderOut.value,
         onShelf: onShelf.value,
+        notMine: notMine.value,
         shelves: shelfIds.value,
         saved: onlySaved.value,
         byRating: sort.value === "rating",
@@ -395,7 +418,7 @@ watch(title, () => {
   titleTimer = setTimeout(() => run(), 300);
 });
 watch(kinds, () => run(), { deep: true });
-watch(onShelf, () => run());
+watch(ownChoice, () => run());
 watch(onlySaved, () => run());
 watch(sort, () => run());
 watch(missingMax, () => run());
@@ -643,6 +666,7 @@ onMounted(async () => {
       larderItems: larderOnly.value,
       larderWithout: larderOut.value,
       onShelf: onShelf.value,
+      notMine: notMine.value,
       shelves: shelfIds.value,
       saved: onlySaved.value,
       byRating: sort.value === "rating",
@@ -922,21 +946,25 @@ const anyBooks = computed(
         </OptionList>
 
         <template v-if="user">
-          <label class="check more-gap">
-            <input v-model="onShelf" type="checkbox" />
-            Only books on
-            <a href="/shelf">{{ seenShelves.length > 1 ? "my shelves" : "my shelf" }}</a
-            ><template v-if="onShelf && result?.shelf_books != null">
+          <p class="search-own more-gap">
+            <label for="search-own">Books</label>
+            <select id="search-own" v-model="ownChoice">
+              <option value="">Any</option>
+              <option value="have">On {{ seenShelves.length > 1 ? "my shelves" : "my shelf" }}</option>
+              <option value="lacking">Ones I don't have</option>
+              <option value="unshelved">On none of {{ seenShelves.length > 1 ? "my shelves" : "my shelf" }}</option>
+            </select>
+            <template v-if="onShelf && result?.shelf_books != null">
               ({{ result.shelf_books.toLocaleString() }}
               {{ result.shelf_books === 1 ? "book" : "books" }})</template
             >
-          </label>
+          </p>
           <ShelfPicker
-            v-if="onShelf && seenShelves.length > 1"
+            v-if="ownChoice && seenShelves.length > 1"
             v-model="shelfIds"
             :shelves="seenShelves"
             @change="run()"
-            @none="onShelf = false"
+            @none="ownChoice = ''"
           />
           <label class="check">
             <input v-model="onlySaved" type="checkbox" />
@@ -1342,6 +1370,29 @@ const anyBooks = computed(
 }
 .more-panel .more-gap {
   margin-top: 0.75rem;
+}
+/* "Books" beside its choice, as the Sources page's "Show" is. */
+.search-own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0;
+}
+.search-own label {
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.search-own select {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
 }
 .more-panel :deep(.larder-picker) {
   margin: 0.75rem 0 0.5rem;

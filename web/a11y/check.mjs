@@ -1701,12 +1701,14 @@ const SHELVES_ON_BOOK = `(() => {
   return "";
 })()`;
 // Search kept to some of the cook's shelves (Ray, 2026-12-06: "Search can
-// keep to one shelf or more"): under "Only books on my shelves", a box for
-// each, checked as the link says, and the chip says which.
-const SHELVES_PICKED = ({ checked, chip }) => `(() => {
+// keep to one shelf or more"): "Books" chosen as the link says ("On my
+// shelves" unless told), under it a box for each shelf, checked as the link
+// says, and the chip says which.
+const SHELVES_PICKED = ({ checked, chip, choice = "On my shelves" }) => `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
-  const own = [...document.querySelectorAll("#search-more label.check")].find((l) => words(l).startsWith("Only books on"));
-  if (!own || !words(own).startsWith("Only books on my shelves")) return "The shelf box reads “" + words(own) + "”, not “Only books on my shelves”";
+  const own = document.getElementById("search-own");
+  if (!own || words(document.querySelector('label[for="search-own"]')) !== "Books") return "Search has no choice of books labelled “Books”";
+  if (words(own.selectedOptions[0]) !== ${JSON.stringify(choice)}) return "Books reads “" + words(own.selectedOptions[0]) + "”, not “${choice}”";
   const set = document.querySelector(".shelf-picker");
   if (!set || words(set.querySelector("legend")) !== "Shelves") return "No “Shelves” to choose from under it";
   const boxes = [...set.querySelectorAll("label")].map((l) => [words(l), l.querySelector("input[type=checkbox]")?.checked]);
@@ -1714,6 +1716,40 @@ const SHELVES_PICKED = ({ checked, chip }) => `(() => {
   if (JSON.stringify(boxes.map((b) => b[1])) !== JSON.stringify(want) || !boxes[0][0].startsWith("My shelf")) return "The shelves offered: " + boxes.map((b) => b[0].slice(0, 20) + (b[1] ? " (checked)" : "")).join(", ");
   const chips = [...document.querySelectorAll(".narrowing .filter-chip")].map(words);
   if (!chips.some((c) => c.startsWith(${JSON.stringify(chip)}))) return "The filters in use read: " + chips.join(", ");
+  return "";
+})()`;
+// Recipes from books not the cook's (*Ray, 2026-12-06: "show books that
+// are *not* on a user's shelf too"; both*). He wants the book of 32 bakes,
+// so they're from a book he doesn't have, but it's on a shelf; nobody has
+// the grilling book on one. Books reads as the link says, the chip says it,
+// and the recipes found are those, and only those.
+const NOT_HIS = ({ choice, chip, found }) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const own = document.getElementById("search-own");
+  if (!own || words(own.selectedOptions[0]) !== ${JSON.stringify(choice)}) return "Books reads “" + words(own?.selectedOptions[0]) + "”, not “${choice}”";
+  const chips = [...document.querySelectorAll(".narrowing .filter-chip")].map(words);
+  if (!chips.some((c) => c.startsWith(${JSON.stringify(chip)}))) return "The filters in use read: " + chips.join(", ");
+  const hits = [...document.querySelectorAll(".hits .hit h3")].map(words);
+  const want = ${JSON.stringify(found)};
+  if (!want.length) return hits.length ? "Found from a book on his shelf: " + hits.slice(0, 3).join(", ") : "";
+  if (!hits.length || hits.some((h) => !h.startsWith(want))) return "Found: " + (hits.slice(0, 3).join(", ") || "nothing");
+  return "";
+})()`;
+// And on Sources: the books he doesn't have, Thirty-Two Bakes he wants
+// among them, or those on none of his shelves, without it; neither has his
+// two, or anything that isn't a book; the count says which.
+const NOT_HIS_BOOKS = ({ choice, count, wanted }) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const chosen = document.getElementById("source-mine");
+  if (words(chosen?.selectedOptions[0]) !== ${JSON.stringify(choice)}) return "Show reads “" + words(chosen?.selectedOptions[0]) + "”";
+  const said = words(document.querySelector(".results-count"));
+  if (!/^[0-9,]+ /.test(said) || !said.replace(/^[0-9,]+ /, "").startsWith(${JSON.stringify(count)})) return "The count reads “" + said + "”";
+  const titles = [...document.querySelectorAll(".cover-card strong")].map(words);
+  if (!titles.includes("The grilling book")) return "The grilling book, on nobody's shelf, isn't listed";
+  if (titles.includes("Thirty-Two Bakes") !== ${wanted}) return "The book he wants is " + (${wanted} ? "not " : "") + "listed";
+  if (titles.includes("The A11y Kitchen")) return "A book he has is listed";
+  const kinds = [...document.querySelectorAll(".cover-card .kind")].map(words).filter((k) => !k.toLowerCase().startsWith("book"));
+  if (kinds.length) return "Listed that aren't books: " + kinds.join(", ");
   return "";
 })()`;
 // The shelf page's Ordered list, under the long-named shelf: its book, with
@@ -2248,6 +2284,12 @@ function pages(s) {
     ["/search?q=biscuits", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
     ["/search?q=biscuits&own=1", "cook", { phone: true, expect: SHELVES_PICKED({ checked: [true, true], chip: "On my shelves" }) }],
     [`/search?q=biscuits&own=1&sh=${s.loft}`, "cook", { phone: true, expect: SHELVES_PICKED({ checked: [false, true], chip: `On ${LONG}` }) }],
+    ["/search?q=bake&own=lacking", "cook", { phone: true, expect: NOT_HIS({ choice: "Ones I don't have", chip: "Books I don't have", found: "Bake Number" }) }],
+    ["/search?q=bake&own=unshelved", "cook", { expect: NOT_HIS({ choice: "On none of my shelves", chip: "On none of my shelves", found: "" }) }],
+    ["/search?q=grilled&own=unshelved", "cook", { expect: NOT_HIS({ choice: "On none of my shelves", chip: "On none of my shelves", found: "Grilled Corn" }) }],
+    [`/search?q=bake&own=lacking&sh=${s.loft}`, "cook", { expect: SHELVES_PICKED({ checked: [false, true], chip: `Not had on ${LONG}`, choice: "Ones I don't have" }) }],
+    ["/sources?mine=lacking", "cook", { phone: true, expect: NOT_HIS_BOOKS({ choice: "Books you don't have", count: "books you don't have", wanted: true }) }],
+    ["/sources?mine=unshelved", "cook", { expect: NOT_HIS_BOOKS({ choice: "Books on none of your shelves", count: "books on none of your shelves", wanted: false }) }],
     [`/search?tag=${s.vegetarian}`, null, { expect: `(${FILTERS_IN_MORE}) || (${FILTER_ARRIVED})` }],
     [`/search?q=biscuits&x=${s.cheddar}`, null, { expect: OLD_LINK }],
     ["/sources", null, { expect: COVERS_SHOWN }],
