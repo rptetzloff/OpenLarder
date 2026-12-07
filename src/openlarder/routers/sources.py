@@ -312,6 +312,10 @@ async def list_books(
     # Only sources with at least this many published recipes: the front
     # page asks for one, so a first click doesn't land on an empty source.
     min_recipes: int = Query(0, ge=0),
+    # Only the books you have, on your shelves and those shared with you
+    # (*Ray, 2026-12-06*: as search's "my shelves", not wanted or ordered
+    # ones, nor where saved recipes are from); every count is then of those.
+    mine: bool = False,
 ) -> SourceList:
     """Sources by title, a page at a time; with q, those with every word of
     it in the title, subtitle, a credited name or a website's address,
@@ -338,6 +342,13 @@ async def list_books(
     )
     if min_recipes:
         query = query.where(recipe_count >= min_recipes)
+    if mine:
+        if viewer is None:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to see your books.")
+        # Here, not at the top: shelf.py imports from this module.
+        from openlarder.routers.shelf import shelf_source_ids
+
+        query = query.where(Source.id.in_(shelf_source_ids(viewer)))
     # Each choice's counts are of what the others leave: choosing a decade
     # says how many of each kind and cuisine are from it, and so on.
     year = first_year()
