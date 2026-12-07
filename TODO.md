@@ -2715,8 +2715,20 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       which no rule can mend. *Ray, 2026-11-13: suggestions for a
       moderator, never a change made unasked*, so these would be more of
       the same queue. Asked of Ray: whether subtitles go to title case.
-- [ ] **Covers: Open Library's are poor, and 28 of the 121 books have
-      none** (*Ray, 2026-12-06: "the covers on openlibrary are
+- [x] **Covers from Hardcover first (#254, migration 0091).** *Ray,
+      2026-12-06, shown Hardcover's beside Open Library's for the 86 books
+      it knows: "way better covers generally".* Each edition's own image by
+      ISBN, never Hardcover's grouping; asked as a book is added, and from
+      Admin for the rest; a moderator picks Open Library's, Hardcover's or
+      neither per edition. The Terms' copyright section is now a takedown
+      policy, as Hardcover asks of a site with its covers (*Claude's
+      choice*: a section of the Terms rather than a page of its own).
+      Needs OPENLARDER_HARDCOVER_TOKEN in Coolify, then Admin › Ask
+      Hardcover. Not done: registering a DMCA agent with the US Copyright
+      Office, which Hardcover recommends for a commercial site; Ray's to
+      decide.
+- [x] **Covers: Open Library's are poor, and 28 of the 121 books have
+      none** (done in #254, above) (*Ray, 2026-12-06: "the covers on openlibrary are
       horrible"*). Of the 28, eight have no ISBN, so no service can find
       them; Inventaire has an image for three of the rest. Terms read
       2026-12-06 for serving a cover from our own address, as now:

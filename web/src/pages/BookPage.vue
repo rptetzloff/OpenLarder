@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AdminBand from "../components/AdminBand.vue";
 import Crumbs from "../components/Crumbs.vue";
+import BookCovers from "../components/BookCovers.vue";
 import BookMerge from "../components/BookMerge.vue";
 import BookSplit from "../components/BookSplit.vue";
 import ReviewNotice from "../components/ReviewNotice.vue";
@@ -225,6 +226,10 @@ async function saveSharing() {
   }
 }
 const sharedNames = computed(() => (book.value?.shared_with ?? []).map((g) => g.name).join(", "));
+// Whether a cover shown is Hardcover's, for the credit line.
+const coversFromHardcover = computed(
+  () => book.value?.editions.some((e) => e.cover_url && e.cover_url === e.hardcover_cover_url) ?? false,
+);
 const adminTools = computed(() => !!props.user?.may_edit && book.value?.kind !== "family");
 // A cuisine suggested, by anyone signed in who can't tag it, for a source
 // anyone can see (routers/cuisine_suggestions.py; Ray, 2026-12-06).
@@ -280,6 +285,7 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
         <a v-if="isBook" href="#open-library">
           {{ book.open_library_url ? "Check Open Library" : "Link to Open Library" }}
         </a>
+        <a v-if="isBook && book.editions.length" href="#covers">Covers</a>
         <a v-if="isBook" href="#merge">Merge</a>
         <a v-if="isBook && book.editions.length > 1" href="#split">Split</a>
         <a href="/admin/flags">Flagged recipes</a>
@@ -664,10 +670,21 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
         <OpenLibraryCheck v-else :book-id="book.id" @taken="load" />
       </section>
 
-      <!-- Open Library asks for a courtesy link back where its data is shown. -->
+      <!-- Open Library asks for a courtesy link back where its data is shown;
+           a cover from Hardcover says so too, though it doesn't ask. -->
       <p v-if="isBook" class="status credit-line">
-        Book details and covers from <a href="https://openlibrary.org">Open Library</a>.
+        Book details<template v-if="!coversFromHardcover"> and covers</template> from
+        <a href="https://openlibrary.org">Open Library</a
+        ><template v-if="coversFromHardcover"
+          >; covers from <a href="https://hardcover.app">Hardcover</a></template
+        >.
       </p>
+      <BookCovers
+        v-if="adminTools && isBook && book.editions.length"
+        :id="book.id"
+        :title="book.title"
+        :editions="book.editions"
+      />
       <BookMerge v-if="adminTools && isBook" :id="book.id" :title="book.title" />
       <BookSplit
         v-if="adminTools && isBook && book.editions.length > 1"

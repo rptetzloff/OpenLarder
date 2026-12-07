@@ -207,6 +207,18 @@ neither: with one alone, they're ignored.
 | `OPENLARDER_ARCHIVE_SECRET_KEY` | From the same page. Never committed |
 | `OPENLARDER_ARCHIVE_WEB_PAGES` | `true` unless set; `false` stops web recipes asking the Internet Archive for a copy, for throwaway checks |
 
+### Hardcover
+
+Book covers come from Hardcover where it has one, else Open Library
+(`hardcover.py`, `edition_covers.py`). Without a token nothing is asked and
+covers are Open Library's. A book is looked up as it's added; Admin › Covers
+from Hardcover looks up the rest, 500 editions a press. The free plan allows
+5,000 requests a day, and one request looks up 100 ISBNs.
+
+| Variable | Value |
+| --- | --- |
+| `OPENLARDER_HARDCOVER_TOKEN` | An API token from hardcover.app, Settings › Hardcover API. It expires when its account says; covers stop being looked up then, and the ones found stay. Never committed |
+
 Signing out goes on to Authgear's end-session endpoint, which returns people
 to `https://openlarder.com/`. That address is registered in Authgear as a
 post-logout redirect URI; an address that isn't is sent to Authgear's own page

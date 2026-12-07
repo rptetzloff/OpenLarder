@@ -27,6 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 
 from fake_archive import FakeArchive
 from fake_broker import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeBroker, _settings
+from fake_hardcover import TOKEN as HC_TOKEN
+from fake_hardcover import FakeHardcover
 from fake_openlibrary import FakeOpenLibrary
 from fake_wikidata import FakeWikidata
 from openlarder.agreement import VERSION as AGREEMENT
@@ -218,6 +220,18 @@ def _open_library_unpaced(monkeypatch):
     from openlarder import openlibrary
 
     monkeypatch.setattr(openlibrary, "MIN_INTERVAL", 0.0)
+
+
+@pytest.fixture
+def hc(configure) -> FakeHardcover:
+    """Hardcover, faked; set up with a token. Without this fixture no token
+    is set, and nothing is asked."""
+    from openlarder.routers.covers import hardcover_transport
+
+    fake = FakeHardcover()
+    app.dependency_overrides[hardcover_transport] = lambda: httpx2.MockTransport(fake.handle)
+    configure(_settings(hardcover_token=HC_TOKEN))
+    return fake
 
 
 @pytest.fixture

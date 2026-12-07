@@ -23,6 +23,7 @@ from openlarder import (
     book_merge,
     book_split,
     buying,
+    edition_covers,
     history,
     isbn,
     linking,
@@ -61,6 +62,7 @@ from openlarder.models import (
     TagKind,
     User,
 )
+from openlarder.routers.covers import Hardcover
 from openlarder.routers.ingredients import UsedBy, contains_pattern
 from openlarder.routers.ratings import top_rated
 from openlarder.tagging import TagOut, source_tags
@@ -109,6 +111,11 @@ class EditionOut(BaseModel):
     publisher: str | None
     published_year: int | None
     cover_url: str | None
+    # The covers it could show, for a moderator's choice (edition_covers.py):
+    # Open Library's and Hardcover's, and the choice, none for the usual.
+    open_library_cover_url: str | None = None
+    hardcover_cover_url: str | None = None
+    cover_choice: str | None = None
     open_library_url: str | None
     # Where to buy it, through /go/; none until an affiliate ID is set.
     buy: list[BuyLink] = []
@@ -469,7 +476,7 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
     ).all()
     editions = (
         await session.execute(
-            select(Edition.source_id, Edition.open_library_cover_id, Edition.published_year)
+            select(Edition.source_id, *edition_covers.COLUMNS, Edition.published_year)
             .where(Edition.source_id.in_(ids))
             .order_by(Edition.source_id, Edition.published_year.desc().nulls_last())
         )
@@ -486,17 +493,17 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
     names: dict[uuid.UUID, list[str]] = {}
     for source_id, printed, name in credits:
         names.setdefault(source_id, []).append(shown_name(printed, name))
-    covers: dict[uuid.UUID, int | None] = {}
+    covers: dict[uuid.UUID, str | None] = {}
     counts: dict[uuid.UUID, int] = {}
     # The earliest year, as first_year() has it.
     years: dict[uuid.UUID, int] = {}
-    for source_id, cover_id, published in editions:
+    for source_id, edition_id, ol_cover, hc_cover, choice, published in editions:
         counts[source_id] = counts.get(source_id, 0) + 1
         if published is not None:
             years[source_id] = min(published, years.get(source_id, published))
         # The newest edition with a cover stands for the book.
         if covers.get(source_id) is None:
-            covers[source_id] = cover_id
+            covers[source_id] = edition_covers.url(edition_id, ol_cover, hc_cover, choice)
     return [
         BookSummary(
             id=w.id,
@@ -505,7 +512,7 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
             title=w.title,
             subtitle=w.subtitle,
             authors=names.get(w.id, []),
-            cover_url=_cover(covers.get(w.id)),
+            cover_url=covers.get(w.id),
             editions=counts.get(w.id, 0),
             recipes=recipe_counts.get(w.id, 0),
             private=w.private,
@@ -674,7 +681,14 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
                 isbn13=e.isbn13,
                 publisher=e.publisher,
                 published_year=e.published_year,
-                cover_url=_cover(e.open_library_cover_id),
+                cover_url=edition_covers.of(e),
+                open_library_cover_url=_cover(e.open_library_cover_id),
+                hardcover_cover_url=(
+                    edition_covers.hardcover_path(e.id, e.hardcover_cover_url)
+                    if e.hardcover_cover_url
+                    else None
+                ),
+                cover_choice=e.cover_choice,
                 open_library_url=(
                     openlibrary.book_url(e.open_library_edition_id)
                     if e.open_library_edition_id
@@ -735,7 +749,11 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
     dependencies=[SameOrigin],
 )
 async def add_by_isbn(
-    body: AddByIsbn, admin: Contributing, session: Session, transport: Transport
+    body: AddByIsbn,
+    admin: Contributing,
+    session: Session,
+    transport: Transport,
+    hc: Hardcover,
 ) -> Added:
     """A book by its ISBN, from Open Library. A contributor's waits for
     review (migration 0041)."""
@@ -774,6 +792,7 @@ async def add_by_isbn(
         # were; before this, the book went back to review as the adder's.
         await _mark_new(session, admin, source_id)
         await _check_title(session, source_id)
+    await edition_covers.ask_for_isbn(session, isbn13, hc.token, hc.transport)
     await session.commit()
     log.info("%s added %s (%s)", admin.id, isbn13, found.title)
     return Added(id=source_id)
@@ -848,7 +867,7 @@ class AddedManually(BaseModel):
 
 @router.post("/manual", response_model=AddedManually, dependencies=[SameOrigin])
 async def add_without_isbn(
-    body: WithoutIsbn, admin: Contributing, session: Session
+    body: WithoutIsbn, admin: Contributing, session: Session, hc: Hardcover
 ) -> AddedManually:
     """A book Open Library can't supply: no ISBN, or one Open Library doesn't know."""
     title = " ".join(body.title.split())
@@ -871,6 +890,9 @@ async def add_without_isbn(
     else:
         await _mark_new(session, admin, source_id)
         await _check_title(session, source_id)
+        if isbn13:
+            # Open Library doesn't know it; Hardcover may have its cover.
+            await edition_covers.ask_for_isbn(session, isbn13, hc.token, hc.transport)
     await session.commit()
     if not existed:
         log.info("%s added %s without an ISBN", admin.id, title)

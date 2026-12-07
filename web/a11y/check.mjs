@@ -1722,6 +1722,35 @@ const SHELVES_PICKED = ({ checked, chip, choice = "On my shelves" }) => `(() => 
 // books"*), for moderators, on a book with two: the band leads to it, and
 // each edition is a box, newest first, named by its title (the book's
 // when it has none) and year.
+// Each edition's cover, for moderators (*Ray, 2026-12-06*): a fieldset an
+// edition, named by it, its covers captioned, and the choices labelled, the
+// usual chosen. Two Books in One has no covers in the check: none from
+// either, so only the usual and the drawn one are offered.
+const COVERS_OFFERED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const section = document.getElementById("covers");
+  if (!section) return "A moderator has no Covers section";
+  if (!document.querySelector('#admin-here a[href="#covers"]')) return "The band has no Covers link";
+  const sets = [...section.querySelectorAll("fieldset.cover-choice")];
+  if (sets.length !== 2) return sets.length + " editions' covers, not 2";
+  if (!words(sets[0].querySelector("legend")).includes("${LONG}")) return "The first edition is named “" + words(sets[0].querySelector("legend")) + "”";
+  const captions = [...sets[0].querySelectorAll("figcaption")].map(words);
+  if (captions.join(" / ") !== "Hardcover's / Open Library's") return "Its covers are captioned " + captions.join(" / ");
+  const choices = [...sets[0].querySelectorAll("label")].map((l) => [words(l), l.querySelector("input")?.type, l.querySelector("input")?.checked]);
+  const want = [["The usual", "radio", true], ["Neither: the drawn cover", "radio", false]];
+  if (JSON.stringify(choices) !== JSON.stringify(want)) return "Its choices: " + JSON.stringify(choices);
+  if (![...section.querySelectorAll("button")].some((b) => words(b) === "Ask Hardcover again")) return "There's no “Ask Hardcover again”";
+  return "";
+})()`;
+// Admin's panel, with no token in the check: it says what's missing.
+const COVERS_PANEL = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const panel = document.getElementById("hardcover-title")?.closest("section");
+  if (!panel) return "Admin has no Covers from Hardcover";
+  if (!words(panel).includes("Hardcover isn't set up: OPENLARDER_HARDCOVER_TOKEN")) return "Without a token it says: " + words(panel.querySelector(".status"));
+  if (![...panel.querySelectorAll("button")].some((b) => words(b) === "Ask Hardcover")) return "There's no “Ask Hardcover”";
+  return "";
+})()`;
 const SPLIT_OFFERED = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const section = document.getElementById("split");
@@ -2427,6 +2456,8 @@ function pages(s) {
     [`/sources/${s.book.id}`, null, { expect: `(${TOP_RATED_SHOWN}) || (${CRUMBS}) || (${BUY_BY_FORMAT}) || (${BUY_OUTLINED})` }],
     [`/sources/${s.book.id}`, "admin", { expect: `(${ADMIN_BAR("This book")}) || (document.getElementById("split") ? "A book of one edition offers a split" : "")` }],
     [`/sources/${s.twoInOne}`, "admin", { expect: SPLIT_OFFERED }],
+    [`/sources/${s.twoInOne}`, "admin", { expect: COVERS_OFFERED }],
+    ["/admin", "admin", { expect: COVERS_PANEL }],
     [`/sources/${s.twoInOne}`, "admin", { phone: true, then: CHECK_SECOND, expect: onPhone(SPLIT_PLANNED) }],
     [`/sources/${s.twoInOne}`, "cook", { expect: `document.getElementById("split") ? "The cook is offered a split" : ""` }],
     [`/sources/${s.site.id}`, null],

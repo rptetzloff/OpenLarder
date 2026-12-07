@@ -118,6 +118,9 @@ def _settings(**changes: Any) -> Settings:
         "oidc_client_secret": CLIENT_SECRET,
         "session_secret": "test-session-secret",
         "public_url": None,
+        # Never a developer's own, from .env: Hardcover is asked only where a
+        # test sets one, of the fake (fake_hardcover.py).
+        "hardcover_token": None,
     }
     return Settings(**{**values, **changes})
 

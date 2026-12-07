@@ -18,10 +18,10 @@ from openlarder import (
     archiving,
     buying,
     detector,
+    edition_covers,
     equipment_rules,
     ingredients,
     needs,
-    openlibrary,
     recipes,
     references,
     substitutions,
@@ -603,11 +603,7 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
                 isbn13=e.isbn13,
                 published_year=e.published_year,
                 page=page,
-                cover_url=(
-                    openlibrary.cover_url(e.open_library_cover_id)
-                    if e.open_library_cover_id
-                    else None
-                ),
+                cover_url=edition_covers.of(e),
                 buy=await buying.links(
                     session,
                     e.id,

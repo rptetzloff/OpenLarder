@@ -16,9 +16,9 @@ from sqlalchemy import ColumnElement, Row, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
 from openlarder import (
+    edition_covers,
     fdc,
     ingredients,
-    openlibrary,
     shops,
     substitutions,
     title_rank,
@@ -262,14 +262,16 @@ async def with_pages(
         .order_by(SourceCredit.source_id, SourceCredit.position)
     ):
         credited.setdefault(source_id, []).append(shown_name(printed, name))
-    covers: dict[uuid.UUID, int] = {}
-    for source_id, cover_id in await session.execute(
-        select(Edition.source_id, Edition.open_library_cover_id)
-        .where(Edition.source_id.in_(source_ids), Edition.open_library_cover_id.is_not(None))
+    covers: dict[uuid.UUID, str] = {}
+    for source_id, *cover in await session.execute(
+        select(Edition.source_id, *edition_covers.COLUMNS)
+        .where(Edition.source_id.in_(source_ids))
         .order_by(Edition.source_id, Edition.published_year.desc().nulls_last())
     ):
         # The newest edition with a cover stands for the book.
-        covers.setdefault(source_id, cover_id)
+        shown = edition_covers.url(*cover)
+        if shown and source_id not in covers:
+            covers[source_id] = shown
     # Here, not at the top: routers/ratings.py loads this module.
     from openlarder.routers.ratings import averages
 
@@ -282,7 +284,7 @@ async def with_pages(
             source_title=bt,
             pages=pages.get(r, []),
             source_kind=kinds[b],
-            cover_url=openlibrary.cover_url(covers[b]) if b in covers else None,
+            cover_url=covers.get(b),
             authors=credited.get(b, []),
             issue=issues.get(r),
             episode=episodes.get(r, (None, None))[0],
