@@ -81,3 +81,12 @@ async def via(session: AsyncSession, what: str | None) -> None:
     """What the writes from now on come through ("import:<run id>")."""
     _via.set(what)
     await _restamp(session)
+
+
+async def another_change(session: AsyncSession, what: str | None) -> None:
+    """A change of its own from now on, though in the same request, and
+    what it comes through: one of many suggestions accepted together, each
+    read in history as its own change, not all as the last one's. The
+    caller flushes before the next, so its writes are stamped with it."""
+    _change.set(uuid.uuid4())
+    await via(session, what)

@@ -992,6 +992,18 @@ const SUGGESTED_SUBTITLE = `(() => {
   if (links.join(" | ") !== "Slow Cooker Suppers /sources/ID") return "The subtitle's suggestion links “" + links.join(" | ") + "”";
 })()`;
 
+// The list kept to subtitle capitals: the page shown can be accepted at
+// once (Ray, 2026-12-07), and the button says how many.
+const PICK_SUBTITLES = `(() => { const s = document.querySelector("#suggestion-kind"); s.value = "subtitle_case"; s.dispatchEvent(new Event("change")); })()`;
+const ACCEPT_CAPITALS = `(() => {
+  const cards = [...document.querySelectorAll(".suggestion-cards > li h2")].map((h) => h.textContent.trim());
+  if (!cards.length || cards.some((c) => c !== "Capitals in this subtitle?")) return "Kept to subtitle capitals, the list shows: " + cards.join(" | ");
+  const button = [...document.querySelectorAll(".row-actions button")].find((b) => b.textContent.trim().startsWith("Accept"));
+  if (!button) return "No button accepts the subtitle capitals shown";
+  const want = cards.length === 1 ? "Accept the one shown" : "Accept all " + cards.length + " shown";
+  if (button.textContent.trim() !== want) return "The button reads “" + button.textContent.trim() + "”, for " + cards.length;
+})()`;
+
 const SUGGESTED_FAMILY = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const counting = [...document.querySelectorAll(".suggestion-cards > li")].filter((li) => words(li.querySelector("h2")) === "Does one count as the other?");
@@ -2651,6 +2663,7 @@ function pages(s) {
     ["/account", "admin", { expect: AGREEMENT_FOLDED }],
     ["/requests", null],
     ["/requests", "cook"],
+    ["/admin/suggestions", "admin", { phone: true, then: PICK_SUBTITLES, expect: onPhone(ACCEPT_CAPITALS) }],
     ["/admin/suggestions", "cook"],
     ["/data", null],
     ["/larder", "cook", { expect: HOW_FOLDED(false) }],

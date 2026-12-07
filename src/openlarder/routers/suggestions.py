@@ -674,6 +674,24 @@ async def _open_or_404(session, admin: User, suggestion_id: uuid.UUID) -> Sugges
     return row
 
 
+async def _change_title(session, row: Suggestion) -> None:
+    """Make the book's title (or subtitle) what a title suggestion says;
+    409 if the book has gone or it has changed since."""
+    target = _title_target(row)
+    source = await session.get(Source, target[0], with_for_update=True) if target else None
+    if target is None or source is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This can't be accepted: its book has gone. Dismiss it."
+        )
+    which = title_rules.field(row.kind)
+    if getattr(source, which) != target[1]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"This can't be accepted: the {which} has changed since it was suggested. Dismiss it.",
+        )
+    setattr(source, which, target[2])
+
+
 async def _decide(session, admin: User, row: Suggestion, outcome: str) -> SuggestionOut:
     row.status = outcome
     row.decided_by = admin.id
@@ -770,20 +788,7 @@ async def accept(
         await needs.add(session, recipe, thing)
         return await _decide(session, admin, row, "accepted")
     if row.kind in title_rules.KINDS:
-        target = _title_target(row)
-        source = await session.get(Source, target[0], with_for_update=True) if target else None
-        if target is None or source is None:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "This can't be accepted: its book has gone. Dismiss it."
-            )
-        which = title_rules.field(row.kind)
-        if getattr(source, which) != target[1]:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                f"This can't be accepted: the {which} has changed since it was suggested."
-                " Dismiss it.",
-            )
-        setattr(source, which, target[2])
+        await _change_title(session, row)
         return await _decide(session, admin, row, "accepted")
     ids = _ids(row)
     found = [await session.get(Ingredient, i) for i in ids] if ids else []
@@ -974,6 +979,43 @@ async def accept_allergens(body: Ids, admin: ModeratorUser, session: Session) ->
         try:
             async with session.begin_nested():
                 await _record_allergen(session, row)
+        except HTTPException:
+            continue
+        row.status, row.decided_by, row.decided_at = "accepted", admin.id, func.now()
+        done += 1
+    await session.commit()
+    return Done(done=done, skipped=len(set(body.ids)) - done)
+
+
+@router.post("/accept-capitals", response_model=Done, dependencies=[SameOrigin])
+async def accept_capitals(body: Ids, admin: ModeratorUser, session: Session) -> Done:
+    """Accept many capitals suggestions at once, titles' and subtitles':
+    the page a moderator has looked over. *Ray, 2026-12-07*, of about 150
+    on the live site. Not a lost apostrophe's, which is a guess about a
+    name to be looked at one by one."""
+    rows = list(
+        await session.scalars(
+            select(Suggestion)
+            .where(
+                Suggestion.id.in_(body.ids),
+                Suggestion.kind.in_(title_rules.CAPITALS),
+                Suggestion.status == "open",
+            )
+            .with_for_update()
+        )
+    )
+    rows = await _visible(session, admin, rows)
+    done = 0
+    for row in rows:
+        await history.another_change(session, f"suggestion:{row.id}")
+        try:
+            async with session.begin_nested():
+                await _change_title(session, row)
+                # Written now, under this suggestion's name: a book's title
+                # and subtitle are two changes, not one stamped with the last.
+                # (The next one's stamp would flush it too, by autoflush, but
+                # before it's restamped only by the order of those calls.)
+                await session.flush()
         except HTTPException:
             continue
         row.status, row.decided_by, row.decided_at = "accepted", admin.id, func.now()

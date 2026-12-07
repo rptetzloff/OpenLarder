@@ -162,6 +162,11 @@ export async function acceptAllergens(ids: string[]): Promise<{ done: number; sk
   return post("/api/suggestions/accept-allergens", { ids });
 }
 
+// Accept many capitals suggestions at once, titles' and subtitles'.
+export async function acceptCapitals(ids: string[]): Promise<{ done: number; skipped: number }> {
+  return post("/api/suggestions/accept-capitals", { ids });
+}
+
 // Accepts (with the name to keep, for a merge) or dismisses; resolves to the
 // suggestion as it now stands, or rejects with the server's reason.
 export async function decide(

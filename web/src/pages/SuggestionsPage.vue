@@ -7,6 +7,7 @@ import FilterChoice from "../components/FilterChoice.vue";
 import SuggestionItem from "../components/SuggestionItem.vue";
 import {
   acceptAllergens,
+  acceptCapitals,
   fetchSuggestions,
   KIND_LABELS,
   type Suggestion,
@@ -24,6 +25,7 @@ document.title = "Suggestions · OpenLarder";
 
 const state = ref<"open" | "decided">("open");
 const kind = ref("");
+const capitalsKind = computed(() => kind.value === "title_case" || kind.value === "subtitle_case");
 const page = ref<SuggestionPage | null>(null);
 const items = ref<Suggestion[]>([]);
 const failed = ref(false);
@@ -77,6 +79,35 @@ const likelyShown = computed(() =>
       s.kind === "allergen" && s.status === "open" && s.actionable && s.certainty === "likely",
   ),
 );
+
+// Capitals suggestions shown, for accepting the page at once once it's been
+// looked over. *Ray, 2026-12-07.*
+const capitalsShown = computed(() =>
+  items.value.filter(
+    (s) =>
+      (s.kind === "title_case" || s.kind === "subtitle_case") &&
+      s.status === "open" &&
+      s.actionable,
+  ),
+);
+
+async function acceptAllCapitals() {
+  const shown = capitalsShown.value;
+  if (!shown.length) return;
+  const what = shown.length === 1 ? "the capitals suggestion" : `all ${shown.length} capitals suggestions`;
+  if (!confirm(`Accept ${what} shown?`)) return;
+  busy.value = true;
+  note.value = actionError.value = "";
+  try {
+    const { done, skipped } = await acceptCapitals(shown.map((s) => s.id));
+    note.value = `Accepted ${done.toLocaleString()}${skipped ? `; ${skipped} couldn't be` : ""}.`;
+    await load();
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    busy.value = false;
+  }
+}
 
 async function runTitles() {
   busy.value = true;
@@ -227,7 +258,14 @@ watch(allowed, (yes) => {
           @again="kind = ''"
         />
       </div>
-      <div v-if="user.may_run || (kind === 'allergen' && likelyShown.length)" class="row-actions">
+      <div
+        v-if="
+          user.may_run ||
+          (kind === 'allergen' && likelyShown.length) ||
+          (capitalsKind && state === 'open' && capitalsShown.length)
+        "
+        class="row-actions"
+      >
         <button
           v-if="user.may_run"
           type="button"
@@ -277,6 +315,21 @@ watch(allowed, (yes) => {
               : `Accept the ${likelyShown.length} likely ones shown`
           }}
         </button>
+        <!-- Only with the list kept to capitals, so what's accepted is all
+             of what's on the page, and nothing else is. -->
+        <button
+          v-if="capitalsKind && state === 'open' && capitalsShown.length"
+          type="button"
+          class="primary small"
+          :disabled="busy"
+          @click="acceptAllCapitals"
+        >
+          {{
+            capitalsShown.length === 1
+              ? "Accept the one shown"
+              : `Accept all ${capitalsShown.length} shown`
+          }}
+        </button>
       </div>
       <details class="how">
         <summary>How this works</summary>
@@ -291,9 +344,12 @@ watch(allowed, (yes) => {
           mislead.
         </p>
         <p>
-          A book's title that looks to be in sentence case, or to have lost an apostrophe, is
-          suggested with the change. Accepting changes the title; dismiss one that's styled that
-          way on purpose, and it isn't suggested for that book again.
+          A book's title or subtitle that looks to be in sentence case, or a title that looks to
+          have lost an apostrophe, is suggested with the change: every word capitalized but the
+          articles, conjunctions and prepositions inside it. Accepting changes the title or
+          subtitle; dismiss one that's styled that way on purpose, and it isn't suggested for that
+          book again. With the list kept to title or subtitle capitals, the page shown can be
+          accepted at once, once you've looked it over.
         </p>
         <p>
           Equipment is suggested for a recipe with none recorded, from its title (“gelato”: an ice

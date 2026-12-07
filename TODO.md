@@ -276,8 +276,9 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         six.*
       - [x] 4. Book titles' capitals, as suggestions (#175; migration
         0071). Nothing is recapitalised when it's shown. A book's title
-        with a lower-case word of four letters or more after its first
-        goes to the Suggestions queue with the title-cased one ("The
+        with a lower-case word ~~of four letters or more~~ after its first
+        (by the kind of word since #257, not its length) goes to the
+        Suggestions queue with the title-cased one ("The
         grilling book", "The Grilling Book"); small words stay small
         unless they begin the title or the part after a colon or dash,
         and a word with a capital in it is left ("BBQ", "iPad"). A title
@@ -2721,7 +2722,26 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             *Ray, 2026-12-07, asked whether subtitles go to title case:
             "Probably better articles and such interior should remain
             lower."* A lower-case first word is enough for a subtitle
-            (*Claude's choice*), as it isn't for a title.
+            (*Claude's choice*), as it isn't for a title. Measured on the
+            live site's 249 books: 109 of 172 subtitles.
+      - [x] Titles by the kind of word, not its length (#257). *Ray,
+            2026-12-07, shown "Ready or not!" and "Well fed 2" passed
+            by: "it should really evaluate prepositions and articles vs
+            nouns and verbs and such."* Articles, conjunctions and
+            prepositions of any length stay small inside; every other
+            word is capitalized, and a small word last in a title or a
+            part, first in a hyphenated word, or after an article ("the
+            Inside") is too. "Up", "down", "out", "off" count as the end
+            of a verb (*Claude's choice*). Live: 43 titles, from 40.
+      - [x] Accept a page of capitals suggestions at once (#257). *Ray,
+            2026-12-07*, of about 150 on the live site, chose that over
+            recapitalizing unasked. Titles' and subtitles', not an
+            apostrophe's; each is its own change in the book's history.
+      - [ ] Ray: after the deploy, press "Suggest title fixes", then
+            accept the capitals a page at a time.
+      - [ ] What the word list can't see: a word that's a preposition in
+            one title and not in another ("Inside Out" after a noun, "Like
+            Mother Used to Make") is taken as the list has it.
       - [ ] Titles with the subtitle in them as well, and subtitles with a
             catalogue's " : ".
 - [x] **Sort titles without a leading "A", "An" or "The" (#256).** *Ray,
