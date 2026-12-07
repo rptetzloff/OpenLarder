@@ -77,6 +77,7 @@ from openlarder.routers import (
     substitutions,
     suggestions,
     tags,
+    takedowns,
     web_pages,
 )
 from openlarder.routers import (
@@ -237,6 +238,7 @@ app.include_router(proposals.router)
 app.include_router(foods.router)
 app.include_router(merges.router)
 app.include_router(reports.router)
+app.include_router(takedowns.router)
 app.include_router(review.router)
 app.include_router(ratings.router)
 app.include_router(saved.router)

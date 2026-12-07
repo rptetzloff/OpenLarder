@@ -7,6 +7,7 @@ import { type BookSummary, listSources } from "../books";
 import { buildDump, size } from "../dumps";
 import { fetchFlags } from "../flags";
 import { reportQueue } from "../reports";
+import { takedownQueue } from "../takedowns";
 import { reviewQueue } from "../review";
 import { fetchSuggestions } from "../suggestions";
 import { archiveMissing } from "../recipes";
@@ -20,6 +21,7 @@ const openFlags = ref<number | null>(null);
 const openSuggestions = ref<number | null>(null);
 const waiting = ref<number | null>(null);
 const reported = ref<number | null>(null);
+const takedowns = ref<number | null>(null);
 const imports = ref<number | null>(null);
 const linksWaiting = ref<number | null>(null);
 // How much of the published catalog has equipment recorded
@@ -38,6 +40,9 @@ async function loadCounts() {
       : Promise.reject(),
     reviewQueue().then((q) => (waiting.value = q.pending)),
     reportQueue("open").then((q) => (reported.value = q.counts.open ?? 0)),
+    props.user?.may_run
+      ? takedownQueue("open").then((q) => (takedowns.value = q.counts.open ?? 0))
+      : Promise.reject(),
     fetch("/api/fdc/suggestions")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((p) => (linksWaiting.value = p.counts.likely)),
@@ -64,6 +69,14 @@ const tools = computed(() => {
       count: reported.value,
       unit: "open",
       about: "Problems people have reported with recipes, sources, ingredients, equipment and authors.",
+    },
+    {
+      href: "/admin/takedowns",
+      name: "Takedown requests",
+      count: takedowns.value,
+      unit: "open",
+      about: "Asked from the takedown form: something that copies someone's work, or taken down by mistake.",
+      run: true,
     },
     {
       href: "/admin/review",

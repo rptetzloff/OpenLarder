@@ -178,6 +178,12 @@ document.title = "Privacy policy · OpenLarder";
         the same name made from your IP address as for requests, never the address itself. Only
         moderators see them;
       </li>
+      <li id="takedowns">
+        a request to take something down, or to put it back, if you send one: what you wrote,
+        your name and email, and your account if you were signed in. Only administrators see
+        it, to look into it and reply to you. It is kept with what was done about it, in case
+        that is questioned later, and stays if you delete your account;
+      </li>
       <li>
         your larder, if you keep one: your lists' names, and each thing's name, the ingredient
         it's matched to, and whether you have it, are low or are out of it. Only you see it, and

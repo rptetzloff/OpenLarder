@@ -13,6 +13,7 @@ import AdminChangesPage from "./pages/AdminChangesPage.vue";
 import AdminClicksPage from "./pages/AdminClicksPage.vue";
 import AdminPeoplePage from "./pages/AdminPeoplePage.vue";
 import AdminReportsPage from "./pages/AdminReportsPage.vue";
+import AdminTakedownsPage from "./pages/AdminTakedownsPage.vue";
 import AdminReviewPage from "./pages/AdminReviewPage.vue";
 import AdminImportPage from "./pages/AdminImportPage.vue";
 import AdminImportsPage from "./pages/AdminImportsPage.vue";
@@ -51,6 +52,7 @@ import DataPage from "./pages/DataPage.vue";
 import PrivacyPage from "./pages/PrivacyPage.vue";
 import ProducersPage from "./pages/ProducersPage.vue";
 import TermsPage from "./pages/TermsPage.vue";
+import TakedownPage from "./pages/TakedownPage.vue";
 import WelcomePage from "./pages/WelcomePage.vue";
 import SiteHeader from "./components/SiteHeader.vue";
 
@@ -61,6 +63,7 @@ import SiteHeader from "./components/SiteHeader.vue";
 const pages: Record<string, unknown> = {
   "/privacy": PrivacyPage,
   "/terms": TermsPage,
+  "/takedown": TakedownPage,
   "/data": DataPage,
   "/producers": ProducersPage,
 };
@@ -92,6 +95,7 @@ const onShops = path === "/admin/shops";
 const onCuisines = path === "/admin/cuisines";
 const onReview = path === "/admin/review";
 const onReports = path === "/admin/reports";
+const onTakedowns = path === "/admin/takedowns";
 const onRequests = path === "/requests";
 const onLarder = path === "/larder";
 // Ray's equipment spec, 2026-11-15: "/equipment/mine". It isn't a piece of
@@ -230,6 +234,7 @@ onMounted(async () => {
     <AdminCuisinesPage v-else-if="onCuisines" :user="user" />
     <AdminReviewPage v-else-if="onReview" :user="user" />
     <AdminReportsPage v-else-if="onReports" :user="user" />
+    <AdminTakedownsPage v-else-if="onTakedowns" :user="user" />
     <RequestsPage v-else-if="onRequests" :user="user" />
     <LarderPage v-else-if="onLarder" :user="user" />
     <MyEquipmentPage v-else-if="onMyEquipment" :user="user" />

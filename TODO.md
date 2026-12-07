@@ -2715,6 +2715,16 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       which no rule can mend. *Ray, 2026-11-13: suggestions for a
       moderator, never a change made unasked*, so these would be more of
       the same queue. Asked of Ray: whether subtitles go to title case.
+- [ ] **Sort titles without a leading "A", "An" or "The".** *Ray,
+      2026-12-06.* Next, after #255.
+- [x] **Takedown requests by a form, not email (#255, migration 0092).**
+      *Ray, 2026-12-06, asked whether takedowns should go to an email
+      address: "just have an admin page/form for it".* /takedown asks what
+      the Terms say a request needs, or that something added was taken
+      down by mistake; Admin › Takedown requests, for administrators only,
+      since each holds a name and an email. A request is kept with what
+      was done about it, and stays when the account is deleted (*Claude's
+      choice*, in case it's questioned later).
 - [x] **Covers from Hardcover first (#254, migration 0091).** *Ray,
       2026-12-06, shown Hardcover's beside Open Library's for the 86 books
       it knows: "way better covers generally".* Each edition's own image by
@@ -2723,6 +2733,7 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       neither per edition. The Terms' copyright section is now a takedown
       policy, as Hardcover asks of a site with its covers (*Claude's
       choice*: a section of the Terms rather than a page of its own).
+      Requests come by a form since #255, above.
       Needs OPENLARDER_HARDCOVER_TOKEN in Coolify, then Admin › Ask
       Hardcover. Not done: registering a DMCA agent with the US Copyright
       Office, which Hardcover recommends for a commercial site; Ray's to

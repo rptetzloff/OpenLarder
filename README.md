@@ -256,8 +256,8 @@ It lists what it would delete and asks for the site's host name
 nothing. The catalog reset deletes everything in the catalog, family
 collections included, with people's larder items, the catalog's edit
 history, flags, reports, suggested changes and import history; accounts,
-groups, larder lists and requests (unlinked, to link again as their books
-come back) stay. `--everything` deletes those too, with all edit history and
+groups, larder lists, requests (unlinked, to link again as their books
+come back) and takedown requests stay. `--everything` deletes those too, with all edit history and
 the list of published data dumps. Neither touches what the site starts
 with: the tag list, the equipment list (what each recipe needs goes with
 the recipe), the allergens and what diets avoid, FoodData Central's foods,
