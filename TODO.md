@@ -2715,8 +2715,12 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       which no rule can mend. *Ray, 2026-11-13: suggestions for a
       moderator, never a change made unasked*, so these would be more of
       the same queue. Asked of Ray: whether subtitles go to title case.
-- [ ] **Sort titles without a leading "A", "An" or "The".** *Ray,
-      2026-12-06.* Next, after #255.
+- [x] **Sort titles without a leading "A", "An" or "The" (#256).** *Ray,
+      2026-12-06.* Books and recipes, wherever a list goes by title:
+      Sources, a book's recipes, search, shelves, saved recipes, an
+      ingredient's and an author's pages, and the admin lists. English
+      articles only (*Claude's choice*: "La" or "Il" can begin a title as
+      a name). Authors already filed "The" away (author_names.py).
 - [x] **Takedown requests by a form, not email (#255, migration 0092).**
       *Ray, 2026-12-06, asked whether takedowns should go to an email
       address: "just have an admin page/form for it".* /takedown asks what

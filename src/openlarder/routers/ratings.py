@@ -39,7 +39,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
-from openlarder import visibility
+from openlarder import title_order, visibility
 from openlarder.auth import CurrentUser, SameOrigin, Viewer
 from openlarder.db import Session
 from openlarder.models import Recipe, RecipeRating, Source
@@ -134,7 +134,7 @@ async def top_rated(session, *conditions) -> list[UsedBy]:
     rows = (
         await session.execute(
             among.where(ratings.c.spoons >= TOP_SPOONS)
-            .order_by(*best_first(ratings), func.lower(Recipe.title), Recipe.id)
+            .order_by(*best_first(ratings), title_order.key(Recipe.title), Recipe.id)
             .limit(TOP_SHOWN)
         )
     ).all()

@@ -62,7 +62,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
-from openlarder import book_split, daily, edition_covers, isbn, openlibrary, visibility
+from openlarder import book_split, daily, edition_covers, isbn, openlibrary, title_order, visibility
 from openlarder.auth import CurrentUser, SameOrigin
 from openlarder.books import AlreadyIndexed, WhichBook, add_book
 from openlarder.countries import COUNTRIES
@@ -273,7 +273,7 @@ async def _books(session, viewer: User, shelf_ids: list[uuid.UUID]):
             .join(ShelfBook, ShelfBook.source_id == Source.id)
             .outerjoin(Edition, Edition.id == ShelfBook.edition_id)
             .where(ShelfBook.shelf_id.in_(shelf_ids), visibility.sources_seen_by(viewer))
-            .order_by(func.lower(Source.title), Source.id)
+            .order_by(title_order.key(Source.title), Source.id)
         )
     ).all()
     distinct = list({s.id: s for s, _, _ in rows}.values())
@@ -484,7 +484,7 @@ async def on_a_map(
         await session.scalars(
             select(Source)
             .where(Source.id.in_(shelf_source_ids(user, shelves)))
-            .order_by(func.lower(Source.title), Source.id)
+            .order_by(title_order.key(Source.title), Source.id)
         )
     )
     rows = (

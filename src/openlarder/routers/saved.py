@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
-from openlarder import visibility
+from openlarder import title_order, visibility
 from openlarder.auth import CurrentUser, SameOrigin
 from openlarder.db import Session
 from openlarder.models import (
@@ -144,7 +144,7 @@ async def _recipes(
             .join(SavedRecipe, SavedRecipe.recipe_id == Recipe.id)
             .join(Source, Source.id == Recipe.source_id)
             .where(SavedRecipe.user_id.in_(owners), visibility.recipes_seen_by(viewer))
-            .order_by(func.lower(Source.title), func.lower(Recipe.title), Recipe.id)
+            .order_by(title_order.key(Source.title), title_order.key(Recipe.title), Recipe.id)
         )
     ).all()
     distinct = list({r[0]: r[:4] for r in rows}.values())

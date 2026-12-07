@@ -23,6 +23,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 
+from openlarder import title_order
 from openlarder.auth import CurrentUser, SameOrigin, hash_token, new_token
 from openlarder.db import Session
 from openlarder.models import (
@@ -242,7 +243,7 @@ async def get_group(group_id: uuid.UUID, user: CurrentUser, session: Session) ->
         .join(SourceGroup, SourceGroup.source_id == Source.id)
         .outerjoin(User, User.id == Source.owner_id)
         .where(SourceGroup.group_id == group_id)
-        .order_by(func.lower(Source.title), Source.id)
+        .order_by(title_order.key(Source.title), Source.id)
     )
     return GroupOut(
         id=group.id,

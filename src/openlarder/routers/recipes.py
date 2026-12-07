@@ -25,6 +25,7 @@ from openlarder import (
     recipes,
     references,
     substitutions,
+    title_order,
     visibility,
 )
 from openlarder import lines as line_reading
@@ -533,15 +534,20 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
         .where(IngredientOption.recipe_id == recipe.id, visibility.recipes_seen_by(viewer))
     ):
         linked.setdefault(line_id, {})[rank] = RecipeLink(id=sub_id, title=sub_title)
-    used_in = (
-        await session.execute(
-            select(Recipe.id, Recipe.title)
-            .join(IngredientOption, IngredientOption.recipe_id == Recipe.id)
-            .where(IngredientOption.sub_recipe_id == recipe.id, visibility.recipes_seen_by(viewer))
-            .distinct()
-            .order_by(Recipe.title)
-        )
-    ).all()
+    # Sorted here: a DISTINCT can be ordered only by what it selects.
+    used_in = sorted(
+        (
+            await session.execute(
+                select(Recipe.id, Recipe.title)
+                .join(IngredientOption, IngredientOption.recipe_id == Recipe.id)
+                .where(
+                    IngredientOption.sub_recipe_id == recipe.id, visibility.recipes_seen_by(viewer)
+                )
+                .distinct()
+            )
+        ).all(),
+        key=lambda r: (title_order.of(r.title), str(r.id)),
+    )
     used_pages: dict[uuid.UUID, str] = {}
     for user_id, its_page in await session.execute(
         select(RecipeLocation.recipe_id, RecipeLocation.page)
