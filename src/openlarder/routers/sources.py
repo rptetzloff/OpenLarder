@@ -38,7 +38,7 @@ from openlarder import recipes as recipes_module
 from openlarder.agreement import Agreed, Contributing, require_agreement
 from openlarder.auth import CurrentUser, ModeratorUser, SameOrigin, Viewer
 from openlarder.author_names import shown_name
-from openlarder.books import AlreadyIndexed, add_book
+from openlarder.books import AlreadyIndexed, WhichBook, add_book
 from openlarder.buying import BuyLink
 from openlarder.db import Session
 from openlarder.models import (
@@ -226,6 +226,9 @@ AGREED = [SameOrigin, Depends(require_agreement)]
 
 class AddByIsbn(BaseModel):
     isbn: str
+    # Which book it's an edition of, where its Open Library work has been
+    # split here and the first answer asked (book_split.WHICH).
+    into: uuid.UUID | None = None
 
 
 class Added(BaseModel):
@@ -758,15 +761,44 @@ async def add_by_isbn(
         ) from None
 
     try:
-        source_id = await add_book(session, found)
+        source_id, existed = await add_book(
+            session, found, await book_split.chosen(session, admin, body.into)
+        )
     except AlreadyIndexed as exc:
         # Same edition under another ISBN, matched by Open Library's edition ID.
         raise await _already_here(session, admin, exc.source_id) from None
-    await _mark_new(session, admin, source_id)
-    await _check_title(session, source_id)
+    except WhichBook as exc:
+        raise await _which(session, admin, exc) from None
+    if not existed:
+        # A new edition of a book here leaves its adder and review as they
+        # were; before this, the book went back to review as the adder's.
+        await _mark_new(session, admin, source_id)
+        await _check_title(session, source_id)
     await session.commit()
     log.info("%s added %s (%s)", admin.id, isbn13, found.title)
     return Added(id=source_id)
+
+
+async def _which(session, user: User, exc: WhichBook) -> HTTPException:
+    """Which of the books a split work became this ISBN is of (*Ray,
+    2026-12-06: ask whoever adds it*), as a 409 to answer with ``into``.
+    A choice naming a book the asker can't see is refused as no choice."""
+    shown = await book_split.choices(session, user, exc.books)
+    if not shown:
+        return HTTPException(
+            status.HTTP_409_CONFLICT,
+            {"message": "Someone has added that book already; it's waiting for review."},
+        )
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        {
+            "message": book_split.WHICH,
+            "choices": [
+                {"id": str(c.id), "title": c.title, "subtitle": c.subtitle, "editions": c.editions}
+                for c in shown
+            ],
+        },
+    )
 
 
 async def _already_here(session, user: User, source_id: uuid.UUID) -> HTTPException:

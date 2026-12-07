@@ -1,3 +1,5 @@
+import type { BookChoice } from "./books";
+
 // Your shelves (routers/shelf.py): the books you own, and which edition, the
 // books you've ordered and the books you want; several shelves, named, each
 // shared with household groups as a larder list is (Ray, 2026-12-06).
@@ -132,7 +134,7 @@ export const moveBooks = (from: string, sources: string[], to: string) =>
   send<Moved>(`/api/shelf/shelves/${from}/move`, "POST", { sources, to });
 
 // One ISBN of a batch pasted on Your shelves (routers/shelf.py).
-export type IsbnOutcome = "added" | "already" | "new" | "waiting" | "not_found";
+export type IsbnOutcome = "added" | "already" | "new" | "waiting" | "not_found" | "which";
 export interface ShelvedByIsbn {
   isbn13: string;
   outcome: IsbnOutcome;
@@ -143,10 +145,16 @@ export interface ShelvedByIsbn {
   shelf_id: string | null;
   shelf_name: string | null;
   state: ShelfState | null;
+  // For "which": the books a split work became, to choose from.
+  choices: BookChoice[];
 }
 
-export const shelveByIsbn = (isbn: string, state: ShelfState, shelfId: string | null) =>
-  send<ShelvedByIsbn>("/api/shelf/isbn", "POST", { isbn, state, shelf_id: shelfId });
+export const shelveByIsbn = (
+  isbn: string,
+  state: ShelfState,
+  shelfId: string | null,
+  into: string | null = null,
+) => send<ShelvedByIsbn>("/api/shelf/isbn", "POST", { isbn, state, shelf_id: shelfId, into });
 
 // The ISBNs in what was pasted, once each, in order: ten or thirteen
 // digits (an ISBN-10 may end in X), with or without hyphens, anywhere in a

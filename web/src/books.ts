@@ -104,17 +104,32 @@ export interface Book {
   top_rated: Listed[];
 }
 
+// One of the books an ISBN may be an edition of, where Open Library's work
+// for it has been split here (book_split.py): asked, and answered with
+// `into`. Its editions, "publisher · year · ISBN", tell it from the others.
+export interface BookChoice {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  editions: string[];
+}
+
 // Resolves to the book's ID, whether it was added now or was already here
-// (`existing`), or rejects with a reason to show beside the field.
-export async function addByIsbn(isbn: string): Promise<{ id: string; existing: boolean }> {
+// (`existing`), or to the books it may be of (`choices`, with the question
+// to ask), or rejects with a reason to show beside the field.
+export async function addByIsbn(
+  isbn: string,
+  into: string | null = null,
+): Promise<{ id: string; existing: boolean } | { asked: string; choices: BookChoice[] }> {
   const res = await fetch("/api/sources", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ isbn }),
+    body: JSON.stringify({ isbn, into }),
   });
   const body = await res.json().catch(() => ({}));
   if (res.status === 201) return { id: body.id, existing: false };
   if (res.status === 409 && body.detail?.source_id) return { id: body.detail.source_id, existing: true };
+  if (res.status === 409 && body.detail?.choices) return { asked: body.detail.message, choices: body.detail.choices };
   throw new Error(reason(body));
 }
 

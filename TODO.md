@@ -2064,10 +2064,14 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         substitutions follow their edition. In the edit history as
         `split:<book>`, and kept in `book_splits`. Merging the new book
         back undoes it.
-        - [ ] A later ISBN of a work that has been split: *Ray,
-          2026-12-06: ask whoever adds it* which of the books it's of,
-          with both shown. Until then it joins the old book, as before,
-          and can be split again. The next PR.
+        - [x] **A later ISBN of a work that has been split (#253):**
+          *Ray, 2026-12-06: ask whoever adds it* which of the books it's
+          of, each with its editions to tell it by: on Sources' add form,
+          and as that ISBN's line in a batch pasted on a shelf. Every
+          book split off it, and off those, is offered; one merged back,
+          or into a third book, isn't. A recipe import can't ask, so it
+          says to add the book on Sources first. Books the adder can't
+          see aren't offered, nor accepted as the answer.
       - [ ] Another source for books, beside Open Library. *Measured
         2026-12-06, at Ray's word "start with wikidata/inventaire, then
         look at paid sources":* of the 114 ISBNs in the public dump,
@@ -2688,6 +2692,47 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
 
 ## Found along the way
 
+- [x] **An ISBN added to a book already here sent the book back for
+      review as the adder's** (#253). Found 2026-12-06, building #253: a
+      second edition, added on Sources by a contributor or pasted on a
+      shelf by any member, marked the whole book as theirs and, as they
+      don't publish directly, waiting for review, hidden from everyone
+      but them and moderators, with its recipes' book. On a shelf it was
+      also reported "new" and asked to be indexed. Since the shelf's
+      ISBN batch (#244) for members; longer for contributors. Now a new
+      edition joins the book and leaves it as it was. Whether it happened
+      on the live site is a query for Ray: books waiting for review with
+      more than one edition.
+- [ ] **Titles Open Library sends that the title rules don't see.**
+      Measured 2026-12-06 on the public dump's 121 books: about 35
+      subtitles in a catalogue's lower case ("a meat-smoking manifesto"),
+      which title_rules.py doesn't look at, since it reads titles only;
+      four titles with the subtitle in them as well ("Plenty More:
+      Vibrant Vegetable Cooking from London's Ottolenghi", subtitle the
+      same); two subtitles with a catalogue's " : "; six titles with their
+      punctuation gone and every word capitalised ("Glutenfree On A
+      Shoestring Quick And Easy 100 Recipes For The Food You Lovefast"),
+      which no rule can mend. *Ray, 2026-11-13: suggestions for a
+      moderator, never a change made unasked*, so these would be more of
+      the same queue. Asked of Ray: whether subtitles go to title case.
+- [ ] **Covers: Open Library's are poor, and 28 of the 121 books have
+      none** (*Ray, 2026-12-06: "the covers on openlibrary are
+      horrible"*). Of the 28, eight have no ISBN, so no service can find
+      them; Inventaire has an image for three of the rest. Terms read
+      2026-12-06 for serving a cover from our own address, as now:
+      Hardcover asks an ad-supported site to do just that (account, token,
+      beta API, 5,000 requests a day); LibraryThing's covers allowed it in
+      2008, but its terms page refuses automated reads now; Google Books
+      allows 24 hours' caching and wants its logo and a link by every
+      book; Amazon's API keeps no image, links each only to Amazon, and
+      needs ten sales in 30 days first; Bookshop.org has widgets only;
+      Wikimedia Commons has almost no cookbooks; Penguin Random House's
+      images publish no terms; Inventaire's are gathered from the web,
+      with no licence. And Open Library's own covers page asks public
+      sites to load covers from covers.openlibrary.org, not serve them,
+      which SCOPING.md's 2026-11-07 decision does. Taken to Ray. Anyone
+      can upload a better cover to Open Library, which this site then
+      shows.
 - [x] **The notice beside allergen information is small and muted, as
       its rule says** (#200). Found 2026-11-15, reading App.vue for round
       5: the rule was written `.used-in /* … */ .allergen-notice`, a

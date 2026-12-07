@@ -62,9 +62,9 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
-from openlarder import daily, isbn, openlibrary, visibility
+from openlarder import book_split, daily, isbn, openlibrary, visibility
 from openlarder.auth import CurrentUser, SameOrigin
-from openlarder.books import AlreadyIndexed, add_book
+from openlarder.books import AlreadyIndexed, WhichBook, add_book
 from openlarder.countries import COUNTRIES
 from openlarder.db import Session
 from openlarder.models import (
@@ -578,9 +578,12 @@ class ByIsbn(BaseModel):
     state: State = "have"
     # Your first shelf, if none is said.
     shelf_id: uuid.UUID | None = None
+    # Which book it's an edition of, where its Open Library work has been
+    # split here and the first answer was "which" (book_split.py).
+    into: uuid.UUID | None = None
 
 
-Outcome = Literal["added", "already", "new", "waiting", "not_found"]
+Outcome = Literal["added", "already", "new", "waiting", "not_found", "which"]
 
 
 class ShelvedByIsbn(BaseModel):
@@ -589,7 +592,8 @@ class ShelvedByIsbn(BaseModel):
     # wasn't here, and is now, from Open Library, waiting for review if
     # you're not a moderator, and asked to be indexed; waiting: someone
     # else added it and it's waiting for review; not_found: Open Library
-    # doesn't know it.
+    # doesn't know it; which: its Open Library work has been split here,
+    # and you're asked which of `choices` it's of (*Ray, 2026-12-06*).
     outcome: Outcome
     source_id: uuid.UUID | None = None
     title: str | None = None
@@ -598,6 +602,7 @@ class ShelvedByIsbn(BaseModel):
     shelf_id: uuid.UUID | None = None
     shelf_name: str | None = None
     state: State | None = None
+    choices: list[book_split.Choice] = []
 
 
 @router.post("/isbn", response_model=ShelvedByIsbn, dependencies=[SameOrigin])
@@ -636,37 +641,52 @@ async def by_isbn(
                 status.HTTP_502_BAD_GATEWAY, "Open Library didn't answer. Try again in a minute."
             ) from None
         try:
-            source_id = await add_book(session, found)
+            source_id, existed = await add_book(
+                session, found, await book_split.chosen(session, user, body.into)
+            )
         except AlreadyIndexed as exc:
             # The same edition, known by Open Library's edition ID.
-            source_id = exc.source_id
+            edition = await session.scalar(
+                select(Edition).where(Edition.source_id == exc.source_id).limit(1)
+            )
+        except WhichBook as exc:
+            shown = await book_split.choices(session, user, exc.books)
+            if not shown:
+                return ShelvedByIsbn(isbn13=isbn13, outcome="waiting")
+            await session.commit()  # the day's count, taken above
+            return ShelvedByIsbn(isbn13=isbn13, outcome="which", title=found.title, choices=shown)
         else:
-            await _mark_new(session, user, source_id)
-            await _check_title(session, source_id)
-            source = await session.get_one(Source, source_id)
-            await ask_for_isbn(
-                session,
-                isbn13,
-                found.title,
-                ", ".join(a.name for a in found.authors) or None,
-                user,
-                source_id=source_id if source.review == "published" else None,
-            )
-            edition_id = await session.scalar(select(Edition.id).where(Edition.isbn13 == isbn13))
-            put = await _put(session, shelf, source, edition_id, body.state)
-            await session.commit()
-            return ShelvedByIsbn(
-                isbn13=isbn13,
-                outcome="new",
-                source_id=source_id,
-                title=source.title,
-                shelf_id=put.shelf.id,
-                shelf_name=put.shelf.name,
-                state=put.state,
-            )
-        edition = await session.scalar(
-            select(Edition).where(Edition.source_id == source_id).limit(1)
-        )
+            if existed:
+                # A new edition of a book here: it joins it, and the book's
+                # adder and review stay as they were (before this, the book was
+                # sent back for review as the paster's).
+                edition = await session.scalar(select(Edition).where(Edition.isbn13 == isbn13))
+            else:
+                await _mark_new(session, user, source_id)
+                await _check_title(session, source_id)
+                source = await session.get_one(Source, source_id)
+                await ask_for_isbn(
+                    session,
+                    isbn13,
+                    found.title,
+                    ", ".join(a.name for a in found.authors) or None,
+                    user,
+                    source_id=source_id if source.review == "published" else None,
+                )
+                edition_id = await session.scalar(
+                    select(Edition.id).where(Edition.isbn13 == isbn13)
+                )
+                put = await _put(session, shelf, source, edition_id, body.state)
+                await session.commit()
+                return ShelvedByIsbn(
+                    isbn13=isbn13,
+                    outcome="new",
+                    source_id=source_id,
+                    title=source.title,
+                    shelf_id=put.shelf.id,
+                    shelf_name=put.shelf.name,
+                    state=put.state,
+                )
     source = await session.get_one(Source, edition.source_id)
     if not await visibility.can_see(session, user, source):
         return ShelvedByIsbn(isbn13=isbn13, outcome="waiting")

@@ -2,9 +2,12 @@
 
 A book is a Source with one or more Editions. An ISBN names one edition, so a
 second ISBN for a book already in the catalog joins it as another edition,
-matched by Open Library's work ID. Authors are matched by Open Library's
-author ID and created when new; a work's credits are written when the work
-is created and left alone after, so adding an edition never rewrites them.
+matched by Open Library's work ID, or, where that work has been split here
+(book_split.py), into the one of its books whoever adds it chooses. An
+edition joining a book leaves the book's adder and review as they were.
+Authors are matched by Open Library's author ID and created when new; a
+work's credits are written when the work is created and left alone after,
+so adding an edition never rewrites them.
 """
 
 import uuid
@@ -13,6 +16,7 @@ from dataclasses import dataclass
 from sqlalchemy import delete, exists, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from openlarder import book_split
 from openlarder.author_names import name_key
 from openlarder.models import Author, Edition, Source, SourceCredit
 from openlarder.openlibrary import FoundBook
@@ -24,8 +28,24 @@ class AlreadyIndexed(Exception):
         self.source_id = source_id
 
 
-async def add_book(session: AsyncSession, found: FoundBook) -> uuid.UUID:
-    """Store the edition, and its work and authors if new; return the work's ID."""
+class WhichBook(Exception):
+    """Open Library's work for this ISBN has been split here (book_split.py)
+    into these books; whoever adds it says which it's of, and asks again
+    with ``into``. *Ray, 2026-12-06.*"""
+
+    def __init__(self, books: list[uuid.UUID]) -> None:
+        super().__init__(", ".join(map(str, books)))
+        self.books = books
+
+
+async def add_book(
+    session: AsyncSession, found: FoundBook, into: uuid.UUID | None = None
+) -> tuple[uuid.UUID, bool]:
+    """Store the edition, and its work and authors if new. Returns (work ID,
+    existed), as add_without_isbn does: an edition joining a book already
+    here leaves that book's adder and review as they were. Where the work
+    has been split, ``into`` says which book the edition is of; without it,
+    or naming another, WhichBook says what it may be."""
     existing = await session.scalar(
         select(Edition.source_id).where(
             ((Edition.isbn13 == found.isbn13) if found.isbn13 else false())
@@ -44,6 +64,13 @@ async def add_book(session: AsyncSession, found: FoundBook) -> uuid.UUID:
         work = await session.scalar(
             select(Source).where(Source.open_library_work_id == found.open_library_work_id)
         )
+    if work is not None:
+        books = await book_split.family(session, work.id)
+        if len(books) > 1:
+            if into not in books:
+                raise WhichBook(books)
+            work = await session.get_one(Source, into)
+    existed = work is not None
     if work is None:
         work = Source(
             title=found.title,
@@ -90,7 +117,7 @@ async def add_book(session: AsyncSession, found: FoundBook) -> uuid.UUID:
         )
     )
     await session.flush()
-    return work.id
+    return work.id, existed
 
 
 async def add_without_isbn(
