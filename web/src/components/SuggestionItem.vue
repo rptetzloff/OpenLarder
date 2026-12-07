@@ -168,14 +168,31 @@ async function act(action: "accept" | "dismiss") {
     </template>
     <template v-else-if="s.title">
       <h2>
-        {{ s.kind === "title_case" ? "Capitals in this title?" : "An apostrophe in this title?" }}
+        {{
+          s.kind === "title_case"
+            ? "Capitals in this title?"
+            : s.kind === "subtitle_case"
+              ? "Capitals in this subtitle?"
+              : "An apostrophe in this title?"
+        }}
       </h2>
       <!-- Both in full, one under the other, so the change can be read. -->
       <dl class="title-change">
+        <!-- A subtitle alone doesn't say which book it is. -->
+        <div v-if="s.kind === 'subtitle_case'">
+          <dt>Book</dt>
+          <dd>
+            <a v-if="s.title.exists" :href="`/sources/${s.title.source_id}`">{{
+              s.title.book
+            }}</a>
+            <span v-else>(gone)</span>
+          </dd>
+        </div>
         <div>
           <dt>Now</dt>
           <dd>
-            <a v-if="s.title.exists" :href="`/sources/${s.title.source_id}`">{{
+            <span v-if="s.kind === 'subtitle_case'">{{ s.title.was }}</span>
+            <a v-else-if="s.title.exists" :href="`/sources/${s.title.source_id}`">{{
               s.title.was
             }}</a>
             <span v-else>{{ s.title.was }} (gone)</span>

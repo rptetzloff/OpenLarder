@@ -15,10 +15,10 @@ or n8n) is the same for its ingredient; accepting records the allergen on it,
 as its page would, and likely ones can be accepted a page at a time.
 
 A title suggestion (title_rules.py) names a book and the title proposed for
-it. Accepting changes the title, as the moderator's edit. It's hidden when
+it; a subtitle's, the subtitle. Accepting changes it, as the moderator's edit. It's hidden when
 the book can't be seen by anyone signed out (the rules only read public
 books, but one can be hidden since), and can only be dismissed when the
-book has gone or its title has changed since it was suggested.
+book has gone or its title (or subtitle) has changed since it was suggested.
 """
 
 import uuid
@@ -63,7 +63,15 @@ PAGE = 50
 # What accepting can do; line fixes wait for Workflow 3 and a page of their own.
 ACTIONABLE = {"merge", "parent", "tag", "allergen", *title_rules.KINDS, equipment_rules.KIND}
 Kind = Literal[
-    "merge", "parent", "line_fix", "tag", "allergen", "title_case", "title_apostrophe", "equipment"
+    "merge",
+    "parent",
+    "line_fix",
+    "tag",
+    "allergen",
+    "title_case",
+    "title_apostrophe",
+    "subtitle_case",
+    "equipment",
 ]
 
 
@@ -112,6 +120,9 @@ class TitleRef(BaseModel):
     # The source is still there, and still has the title it had.
     exists: bool
     unchanged: bool
+    # The book's title now, for a subtitle's suggestion, whose was and
+    # proposed are its subtitle; None if the book has gone.
+    book: str | None = None
 
 
 class EquipmentRef(BaseModel):
@@ -154,7 +165,8 @@ class SuggestionOut(BaseModel):
     tag: TagRef | None = None
     # allergen: the ingredient (as a), and the allergen for it.
     allergen: AllergenRef | None = None
-    # title_case, title_apostrophe: the book and the title proposed.
+    # title_case, title_apostrophe: the book and the title proposed;
+    # subtitle_case: the subtitle, in the same fields.
     title: TitleRef | None = None
     # equipment: the recipe (as recipe), and the thing it probably needs.
     equipment: EquipmentRef | None = None
@@ -447,15 +459,17 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
         session, list({t[0] for t in on_ingredients.values() if t[0] in names})
     )
     on_sources = {r.id: t for r in rows if (t := _title_target(r))}
-    titles_now = dict(
-        (
+    # Each source's title and subtitle, as they are now.
+    titles_now = {
+        source_id: {"title": title, "subtitle": subtitle}
+        for source_id, title, subtitle in (
             await session.execute(
-                select(Source.id, Source.title).where(
+                select(Source.id, Source.title, Source.subtitle).where(
                     Source.id.in_([t[0] for t in on_sources.values()])
                 )
             )
         ).all()
-    )
+    }
     out = []
     for r in rows:
         p = r.proposal if isinstance(r.proposal, dict) else {}
@@ -542,7 +556,9 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 was=was,
                 proposed=proposed,
                 exists=source_id in titles_now,
-                unchanged=titles_now.get(source_id) == was,
+                unchanged=source_id in titles_now
+                and titles_now[source_id][title_rules.field(r.kind)] == was,
+                book=titles_now[source_id]["title"] if source_id in titles_now else None,
             )
         out.append(
             SuggestionOut(
@@ -658,6 +674,24 @@ async def _open_or_404(session, admin: User, suggestion_id: uuid.UUID) -> Sugges
     return row
 
 
+async def _change_title(session, row: Suggestion) -> None:
+    """Make the book's title (or subtitle) what a title suggestion says;
+    409 if the book has gone or it has changed since."""
+    target = _title_target(row)
+    source = await session.get(Source, target[0], with_for_update=True) if target else None
+    if target is None or source is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This can't be accepted: its book has gone. Dismiss it."
+        )
+    which = title_rules.field(row.kind)
+    if getattr(source, which) != target[1]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"This can't be accepted: the {which} has changed since it was suggested. Dismiss it.",
+        )
+    setattr(source, which, target[2])
+
+
 async def _decide(session, admin: User, row: Suggestion, outcome: str) -> SuggestionOut:
     row.status = outcome
     row.decided_by = admin.id
@@ -754,18 +788,7 @@ async def accept(
         await needs.add(session, recipe, thing)
         return await _decide(session, admin, row, "accepted")
     if row.kind in title_rules.KINDS:
-        target = _title_target(row)
-        source = await session.get(Source, target[0], with_for_update=True) if target else None
-        if target is None or source is None:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "This can't be accepted: its book has gone. Dismiss it."
-            )
-        if source.title != target[1]:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                "This can't be accepted: the title has changed since it was suggested. Dismiss it.",
-            )
-        source.title = target[2]
+        await _change_title(session, row)
         return await _decide(session, admin, row, "accepted")
     ids = _ids(row)
     found = [await session.get(Ingredient, i) for i in ids] if ids else []
@@ -956,6 +979,43 @@ async def accept_allergens(body: Ids, admin: ModeratorUser, session: Session) ->
         try:
             async with session.begin_nested():
                 await _record_allergen(session, row)
+        except HTTPException:
+            continue
+        row.status, row.decided_by, row.decided_at = "accepted", admin.id, func.now()
+        done += 1
+    await session.commit()
+    return Done(done=done, skipped=len(set(body.ids)) - done)
+
+
+@router.post("/accept-capitals", response_model=Done, dependencies=[SameOrigin])
+async def accept_capitals(body: Ids, admin: ModeratorUser, session: Session) -> Done:
+    """Accept many capitals suggestions at once, titles' and subtitles':
+    the page a moderator has looked over. *Ray, 2026-12-07*, of about 150
+    on the live site. Not a lost apostrophe's, which is a guess about a
+    name to be looked at one by one."""
+    rows = list(
+        await session.scalars(
+            select(Suggestion)
+            .where(
+                Suggestion.id.in_(body.ids),
+                Suggestion.kind.in_(title_rules.CAPITALS),
+                Suggestion.status == "open",
+            )
+            .with_for_update()
+        )
+    )
+    rows = await _visible(session, admin, rows)
+    done = 0
+    for row in rows:
+        await history.another_change(session, f"suggestion:{row.id}")
+        try:
+            async with session.begin_nested():
+                await _change_title(session, row)
+                # Written now, under this suggestion's name: a book's title
+                # and subtitle are two changes, not one stamped with the last.
+                # (The next one's stamp would flush it too, by autoflush, but
+                # before it's restamped only by the order of those calls.)
+                await session.flush()
         except HTTPException:
             continue
         row.status, row.decided_by, row.decided_at = "accepted", admin.id, func.now()
