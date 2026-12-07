@@ -128,7 +128,7 @@ onMounted(async () => {
     </p>
     <p>
       If you believe something on OpenLarder, a cover or anything else, copies your work without
-      permission, email <a href="mailto:privacy@openlarder.com">privacy@openlarder.com</a> with:
+      permission, <a href="/takedown">ask for it to be taken down</a>, saying:
     </p>
     <ul>
       <li>the work you own, or are acting for its owner about;</li>
@@ -142,7 +142,8 @@ onMounted(async () => {
     <p>
       It will be looked at promptly. A cover asked about comes down while it is looked into,
       and the book shows a plain drawn cover in its place. If something you added was taken
-      down and you believe that was a mistake, reply to the email that said so, saying why.
+      down and you believe that was a mistake, use <a href="/takedown">the same form</a> to say
+      why.
     </p>
 
     <h2>No warranty</h2>

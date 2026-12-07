@@ -20,6 +20,7 @@ const LINKS = [
   ["/admin/flags", "Flagged recipes", false],
   ["/admin/review", "Review", false],
   ["/admin/reports", "Reports", false],
+  ["/admin/takedowns", "Takedowns", true],
   ["/admin/suggestions", "Suggestions", false],
   ["/admin/links", "Ingredient links", false],
   ["/admin/changes", "Recent changes", false],

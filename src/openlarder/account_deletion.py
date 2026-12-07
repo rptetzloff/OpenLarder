@@ -12,7 +12,9 @@ agreement (ODbL) stays, no longer showing who.
   database, their sessions, API keys, larder and equipment lists and group
   memberships.
 - **Stays, without their name:** published books and recipes, requests
-  they made, reports, and every other record that names who did it
+  they made, reports, takedown requests they sent (with the name and
+  email typed in them, which aren't the account's), and every other
+  record that names who did it
   (ON DELETE SET NULL).
 - **Groups:** one they were the last admin of passes to its longest-standing
   member, as admin; one with nobody left is deleted.

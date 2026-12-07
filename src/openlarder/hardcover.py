@@ -16,7 +16,8 @@ ODbL dumps, which Ray is asking.
 Its API terms (docs, 22 October 2026) ask a site with ads not to load its
 images from Hardcover but to keep and serve them itself, which
 routers/covers.py does, and to have a takedown policy, since its images
-are uploaded by its members (the Takedown page). Without a token
+are uploaded by its members (the Terms' Copyright section, and the form
+for it, routers/takedowns.py). Without a token
 (OPENLARDER_HARDCOVER_TOKEN) nothing is asked and covers are Open
 Library's, as before. The free plan allows 5,000 requests a day, 60 a
 minute; one request looks up many ISBNs.

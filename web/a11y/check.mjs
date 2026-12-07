@@ -1751,6 +1751,45 @@ const COVERS_PANEL = `(() => {
   if (![...panel.querySelectorAll("button")].some((b) => words(b) === "Ask Hardcover")) return "There's no “Ask Hardcover”";
   return "";
 })()`;
+// The takedown form (*Ray, 2026-12-06: "just have an admin page/form for
+// it"*): its two kinds as radios of a radio's size (the form's own box
+// rule once shrank one to nothing), each field labelled, and, pressed
+// empty, what's missing said by name.
+const TAKEDOWN_FORM = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const form = document.querySelector(".takedown-form");
+  if (!form) return "/takedown has no form";
+  const kinds = [...form.querySelectorAll('input[type="radio"]')];
+  if (kinds.length !== 2) return kinds.length + " kinds of request, not 2";
+  if (kinds.some((r) => { const w = r.getBoundingClientRect().width; return w < 12 || w > 24; })) return "A kind's radio button is " + kinds.map((r) => Math.round(r.getBoundingClientRect().width)).join(" and ") + "px wide";
+  // A line each: run together, the second's words wrapped under the first.
+  const [one, two] = kinds.map((r) => r.closest("label").getBoundingClientRect());
+  if (two.top < one.bottom - 1) return "The two kinds share a line";
+  const labelled = ["takedown-work", "takedown-pages", "takedown-name", "takedown-email"].map((id) => words(form.querySelector('label[for="' + id + '"]')));
+  if (labelled.join(" / ") !== "The work, and whose it is / Where it is on OpenLarder / Your name / Your email") return "Its fields read: " + labelled.join(" / ");
+  if (!words(form.querySelector(".takedown-statement")).startsWith("I believe in good faith")) return "There's no good-faith statement";
+  return "";
+})()`;
+const PRESS_SEND = `[...document.querySelectorAll(".takedown-form button")].find((b) => b.textContent.trim() === "Send").click()`;
+const TAKEDOWN_MISSING = `(() => {
+  const said = (document.querySelector('.takedown-form [role="alert"]')?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  return said === "Please say what the work is, where it is on OpenLarder, your name, your email." ? "" : "Pressed empty, it says: " + (said || "nothing");
+})()`;
+// The administrators' page: who sent it, the address to reply to, what
+// they said with its lines kept, and our own pages as links.
+const TAKEDOWN_LISTED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const item = document.querySelector(".takedown-list > li");
+  if (!item) return "No takedown request listed";
+  if (!words(item).startsWith("Something here copies my work")) return "It's listed as: " + words(item).slice(0, 40);
+  if (item.querySelector('a[href^="mailto:"]')?.getAttribute("href") !== "mailto:photographer@example.com") return "There's no address to reply to";
+  const pages = [...item.querySelectorAll(".takedown-pages li")];
+  if (pages.length !== 2) return pages.length + " pages listed, not 2";
+  if (!pages[0].querySelector("a")?.getAttribute("href")?.startsWith("/sources/")) return "Our own page isn't a link";
+  if (pages[1].querySelector("a")) return "Another site's address is a link";
+  if (!item.querySelector('button') || words(item.querySelector(".row-actions")) !== "Done Decline") return "It can't be marked done or declined";
+  return "";
+})()`;
 const SPLIT_OFFERED = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const section = document.getElementById("split");
@@ -2346,6 +2385,16 @@ async function seed() {
   // its own, and a piece of equipment.
   await api("/api/reports", "admin", { kind: "recipe", id: biscuits.id, reason: "equipment", note: "It needs a rolling pin." });
   await api("/api/reports", "cook", { kind: "equipment", id: wok, reason: "duplicate", note: "Also here as a karahi." });
+  // A takedown request, with the long word in what was said, and one of
+  // our own pages and another site's.
+  await api("/api/takedowns", "cook", {
+    kind: "takedown",
+    work: `The cover photograph of ${LONG}, which I took.\nI sell prints of it.`,
+    pages: `${BASE}/sources/${book.id}\nhttps://example.com/${LONG}`,
+    name: `Pat ${LONG}`,
+    email: "photographer@example.com",
+    good_faith: true,
+  });
   // And one a moderator added, named with the long word, called it too and
   // counting as something: what a person typed, on the list and its page,
   // with a history to show.
@@ -2625,6 +2674,11 @@ function pages(s) {
     ["/privacy", null, { expect: `(${AD_PRIVACY}) || (${PRODUCERS_SAID})` }],
     ["/privacy", null, { phone: true, expect: `(${AD_PRIVACY}) || (${PRODUCERS_SAID})` }],
     ["/terms", null, { expect: PRODUCERS_SAID }],
+    // Asking for something to be taken down, and the administrators' list.
+    ["/takedown", null, { phone: true, expect: TAKEDOWN_FORM }],
+    ["/takedown", null, { phone: true, then: PRESS_SEND, expect: onPhone(TAKEDOWN_MISSING) }],
+    ["/admin/takedowns", "admin", { phone: true, expect: TAKEDOWN_LISTED }],
+    ["/admin/takedowns", "cook"],
     // Producers: their page, with a card's list of states opened on a phone;
     // and on the page of an ingredient under what they supply.
     ["/producers", null, { expect: PRODUCERS_SHOWN }],

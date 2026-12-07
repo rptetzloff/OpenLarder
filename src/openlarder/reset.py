@@ -124,6 +124,7 @@ PEOPLE = (
     "shelf_groups",
     "saved_groups",
     "book_requests",
+    "takedown_requests",
     "request_votes",
     "dumps",
     "daily_counts",
