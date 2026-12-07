@@ -118,3 +118,15 @@ JOIN (VALUES
   ('Quick-Cooking Oats', 'alias', NULL, 'Q999999991', 'oat', 'Porridge oats', 'UK', 'likely')
 ) AS v (name, source, fdc_id, wikidata_id, label, alias, region, certainty) ON v.name = i.name
 ON CONFLICT DO NOTHING;
+
+-- A book Open Library has put another under, as an edition of it: for
+-- splitting the second off (book_split.py). Its second edition is titled
+-- with the long word, which the split's labels must wrap. Its recipes are
+-- added through the API (check.mjs), one of them printed in both.
+WITH s AS (
+  INSERT INTO sources (title) VALUES ('Two Books in One') RETURNING id
+)
+INSERT INTO editions (source_id, title, published_year)
+SELECT id, t.title, t.year FROM s,
+  (VALUES (NULL, 2012),
+          ('Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph', 2016)) AS t (title, year);

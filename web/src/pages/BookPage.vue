@@ -2,6 +2,7 @@
 import AdminBand from "../components/AdminBand.vue";
 import Crumbs from "../components/Crumbs.vue";
 import BookMerge from "../components/BookMerge.vue";
+import BookSplit from "../components/BookSplit.vue";
 import ReviewNotice from "../components/ReviewNotice.vue";
 import ShopChooser from "../components/ShopChooser.vue";
 import ShelfButton from "../components/ShelfButton.vue";
@@ -280,6 +281,7 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
           {{ book.open_library_url ? "Check Open Library" : "Link to Open Library" }}
         </a>
         <a v-if="isBook" href="#merge">Merge</a>
+        <a v-if="isBook && book.editions.length > 1" href="#split">Split</a>
         <a href="/admin/flags">Flagged recipes</a>
       </AdminBand>
 
@@ -667,6 +669,12 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
         Book details and covers from <a href="https://openlibrary.org">Open Library</a>.
       </p>
       <BookMerge v-if="adminTools && isBook" :id="book.id" :title="book.title" />
+      <BookSplit
+        v-if="adminTools && isBook && book.editions.length > 1"
+        :id="book.id"
+        :title="book.title"
+        :editions="book.editions"
+      />
       <ReportButton v-if="!book.private" kind="source" :id="id" />
       <HistoryPanel kind="sources" :id="id" :can-revert="!!user?.may_edit" />
     </template>

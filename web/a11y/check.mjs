@@ -1718,6 +1718,45 @@ const SHELVES_PICKED = ({ checked, chip, choice = "On my shelves" }) => `(() => 
   if (!chips.some((c) => c.startsWith(${JSON.stringify(chip)}))) return "The filters in use read: " + chips.join(", ");
   return "";
 })()`;
+// Splitting editions off a book (*Ray, 2026-12-06: "split editions from
+// books"*), for moderators, on a book with two: the band leads to it, and
+// each edition is a box, newest first, named by its title (the book's
+// when it has none) and year.
+const SPLIT_OFFERED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const section = document.getElementById("split");
+  if (words(section?.querySelector("h2")) !== "Split editions off into a book of their own") return "A book with two editions offers no split";
+  if (!document.querySelector('#admin-here a[href="#split"]')) return "The admin band doesn't lead to the split";
+  const set = section.querySelector(".split-editions");
+  if (words(set?.querySelector("legend")) !== "Editions to split off") return "The editions aren't “Editions to split off”";
+  const boxes = [...set.querySelectorAll("label")].map(words);
+  if (boxes.join(" / ") !== "${LONG} · 2016 / Two Books in One · 2012") return "The editions offered: " + boxes.join(" / ");
+  return "";
+})()`;
+// The 2016 edition checked: what goes and stays, the recipe in both with
+// a choice (staying, to begin with), and the new book named for it.
+const CHECK_SECOND = `(async () => {
+  const box = [...document.querySelectorAll(".split-editions label")].find((l) => l.textContent.includes("${LONG}"));
+  box.querySelector("input").click();
+  for (let i = 0; i < 50 && !document.querySelector(".split-shared"); i++) await new Promise((r) => setTimeout(r, 100));
+})()`;
+const SPLIT_PLANNED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const section = document.getElementById("split");
+  const said = [...section.querySelectorAll("p")].map(words);
+  if (!said.includes("1 recipe goes with them and 1 stays.")) return "The plan reads: " + said.join(" / ");
+  const shared = [...section.querySelectorAll(".split-shared")];
+  if (shared.length !== 1 || words(shared[0].querySelector("legend")) !== "Stew in Both") return "In both: " + shared.map((s) => words(s.querySelector("legend"))).join(", ");
+  const choices = [...shared[0].querySelectorAll("label")].map((l) => [words(l), l.querySelector("input").checked]);
+  const want = [["Stays with “Two Books in One” (Two Books in One (2012), p. 12)", true], ["Goes with the new book (${LONG} (2016), p. 14)", false]];
+  if (JSON.stringify(choices) !== JSON.stringify(want)) return "Its choices: " + JSON.stringify(choices);
+  const title = document.getElementById("split-title-input");
+  if (words(document.querySelector('label[for="split-title-input"]')) !== "The new book's title") return "The new title's box isn't labelled";
+  if (title.value !== "${LONG}") return "The new book is named “" + title.value + "”";
+  const button = [...section.querySelectorAll("button")].find((b) => words(b) === "Split them off");
+  if (!button || button.disabled) return "There's no “Split them off” to press";
+  return "";
+})()`;
 // Recipes from books not the cook's (*Ray, 2026-12-06: "show books that
 // are *not* on a user's shelf too"; both*). He wants the book of 32 bakes,
 // so they're from a book he doesn't have, but it's on a shelf; nobody has
@@ -2236,7 +2275,22 @@ async function seed() {
   });
   await api(`/api/import/runs/${importRun.id}/finish`, "admin", { books_added: 1, books_existing: 0, books_failed: 0 });
   const imported = (await api(`/api/sources/${importedBook.id}`, "admin")).recipes[0].id;
-  return { italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
+  // Two books in one (users.sql): a recipe in each edition, and one in both.
+  const twoInOne = (await api(`/api/sources?q=${encodeURIComponent("Two Books in One")}`, "admin")).sources[0];
+  const [firstBook, secondBook] = (await api(`/api/sources/${twoInOne.id}`, "admin")).editions
+    .sort((a, b) => a.published_year - b.published_year)
+    .map((e) => e.id);
+  for (const [title, places] of [
+    ["Soup of the First", [[firstBook, "4"]]],
+    ["Salad of the Second", [[secondBook, "9"]]],
+    ["Stew in Both", [[firstBook, "12"], [secondBook, "14"]]],
+  ])
+    await api(`/api/sources/${twoInOne.id}/recipes`, "admin", {
+      title,
+      editions: places.map(([edition_id, page]) => ({ edition_id, page })),
+      ingredients: ["Water"],
+    });
+  return { twoInOne: twoInOne.id, secondBook, italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
 }
 
 // Script that presses the button whose words begin so; with none, it throws,
@@ -2309,7 +2363,10 @@ function pages(s) {
     ["/sources?mine=1", null, { expect: `!document.getElementById("source-mine") && /^\\d+ sources/.test(document.querySelector(".results-count")?.textContent.trim() ?? "") ? "" : "Signed out, Sources doesn't show every source"` }],
     ["/shelf", "cook", { phone: true, expect: SHELF_THEMES(s.italian) }],
     [`/sources/${s.book.id}`, null, { expect: `(${TOP_RATED_SHOWN}) || (${CRUMBS}) || (${BUY_BY_FORMAT}) || (${BUY_OUTLINED})` }],
-    [`/sources/${s.book.id}`, "admin", { expect: ADMIN_BAR("This book") }],
+    [`/sources/${s.book.id}`, "admin", { expect: `(${ADMIN_BAR("This book")}) || (document.getElementById("split") ? "A book of one edition offers a split" : "")` }],
+    [`/sources/${s.twoInOne}`, "admin", { expect: SPLIT_OFFERED }],
+    [`/sources/${s.twoInOne}`, "admin", { phone: true, then: CHECK_SECOND, expect: onPhone(SPLIT_PLANNED) }],
+    [`/sources/${s.twoInOne}`, "cook", { expect: `document.getElementById("split") ? "The cook is offered a split" : ""` }],
     [`/sources/${s.site.id}`, null],
     [`/sources/${s.magazine.id}`, null],
     [`/sources/${s.show.id}`, null],

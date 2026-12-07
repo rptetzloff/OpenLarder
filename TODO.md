@@ -2050,12 +2050,42 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       (books.py), so where Open Library has put two books under one work,
       the second arrives as an edition of the first. Two books can be
       merged (book_merge.py); nothing separates them.
-      - [ ] Splitting: an edition, and what's indexed against it, made a
-        book of its own; and a later ISBN of that work not sent back to
-        the wrong one.
-      - [ ] Another source for books, beside Open Library. Not chosen:
-        which, and whether its terms let its data into ODbL open data,
-        are to be checked and taken to Ray before anything is built.
+      - [x] **Splitting (#252, migration 0090).** A book's page, for
+        moderators with two editions or more: "Split editions off into a
+        book of their own". Check the editions; it says how many recipes
+        go and stay and how many copies on people's shelves go; each
+        recipe printed in both is the moderator's to choose, stays or goes
+        (*Ray, 2026-12-06*), and the book it leaves loses its page there.
+        Copying one to both isn't offered (*Claude's choice*: two recipes
+        to keep right; say if it's wanted). The new book has the title
+        given (the edition's own, to begin with), and the old one's
+        subtitle, credits, tags and review state (*Claude's choice*); the
+        Open Library work stays with the old one. Buy links, clicks and
+        substitutions follow their edition. In the edit history as
+        `split:<book>`, and kept in `book_splits`. Merging the new book
+        back undoes it.
+        - [ ] A later ISBN of a work that has been split: *Ray,
+          2026-12-06: ask whoever adds it* which of the books it's of,
+          with both shown. Until then it joins the old book, as before,
+          and can be split again. The next PR.
+      - [ ] Another source for books, beside Open Library. *Measured
+        2026-12-06, at Ray's word "start with wikidata/inventaire, then
+        look at paid sources":* of the 114 ISBNs in the public dump,
+        Inventaire (CC0, and Wikidata's through it) knows 33, two of them
+        Wikidata's, all with a title and a work, three with a publisher;
+        its works never join two of our books nor part one. Google Books'
+        data is licensed to it, and its terms don't say it may be kept;
+        the Library of Congress's records are copyright outside the US;
+        the German National Library's are CC0 but mostly German, behind a
+        registered token. Paid: ISBNdb (110 million books, $15-300 a
+        month). *Ray, 2026-12-06, read its terms (7 September 2026): the
+        price is fine, but "I'm guessing this wouldn't work with the open
+        part".* It doesn't: its data may not go into a dump or to anyone
+        in bulk (over 1,000 records a year), nor be used to build "any
+        collection, compilation, index, database", and must all be deleted
+        within 30 days of the subscription ending, including what was
+        merged into our own. The catalog is an index, and open. Ruled out.
+        Bowker and Nielsen quote on request; not asked.
 - [ ] **Add books to your shelf, or your want list, in bulk.** *Ray,
       2026-12-06: "next feature to deal with after this... bulk add books
       to shelf or want list". Asked: pasted ISBNs, ticked in lists, and a
