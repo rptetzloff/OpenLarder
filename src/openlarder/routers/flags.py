@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from openlarder import ingredients, lines, needs, typos, visibility
+from openlarder import ingredients, lines, needs, title_order, typos, visibility
 from openlarder.auth import CurrentUser, SameOrigin
 from openlarder.db import Session
 from openlarder.models import (
@@ -125,7 +125,9 @@ async def list_flags(
     total = await session.scalar(select(func.count()).select_from(filtered.subquery())) or 0
     rows = (
         await session.execute(
-            filtered.order_by(Source.title, Recipe.title, RecipeFlag.created_at)
+            filtered.order_by(
+                title_order.key(Source.title), title_order.key(Recipe.title), RecipeFlag.created_at
+            )
             .offset(offset)
             .limit(PAGE)
         )

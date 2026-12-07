@@ -73,7 +73,7 @@ from sqlalchemy.orm import aliased
 
 from openlarder import equipment as kit
 from openlarder import needs as recipe_needs
-from openlarder import title_rank, visibility
+from openlarder import title_order, title_rank, visibility
 from openlarder.auth import Viewer
 from openlarder.db import Session
 from openlarder.ingredients import family, rooted_ancestry, rooted_family
@@ -693,7 +693,7 @@ async def _best_match(
     total = await session.scalar(select(func.count()).select_from(matching.subquery()))
     if count:
         return [], total or 0
-    first, closest = (), [func.lower(Source.title), func.lower(Recipe.title)]
+    first, closest = (), [title_order.key(Source.title), title_order.key(Recipe.title)]
     if by_rating or title:
         ratings = rated()
         matching = matching.outerjoin(ratings, ratings.c.recipe_id == Recipe.id)
@@ -702,8 +702,8 @@ async def _best_match(
         if title:
             closest = [
                 *title_rank.order(*title, best_first(ratings)),
-                func.lower(Recipe.title),
-                func.lower(Source.title),
+                title_order.key(Recipe.title),
+                title_order.key(Source.title),
             ]
     rows = (
         await session.execute(

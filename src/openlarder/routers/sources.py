@@ -30,6 +30,7 @@ from openlarder import (
     openlibrary,
     references,
     refresh,
+    title_order,
     title_rules,
     visibility,
     web,
@@ -445,10 +446,10 @@ async def list_books(
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
     order = {
         "recent": (Source.created_at.desc(), Source.id),
-        "recipes": (recipe_count.desc(), func.lower(Source.title), Source.id),
-        "oldest": (year.asc().nulls_last(), func.lower(Source.title), Source.id),
-        "newest": (year.desc().nulls_last(), func.lower(Source.title), Source.id),
-        "title": (func.lower(Source.title), Source.id),
+        "recipes": (recipe_count.desc(), title_order.key(Source.title), Source.id),
+        "oldest": (year.asc().nulls_last(), title_order.key(Source.title), Source.id),
+        "newest": (year.desc().nulls_last(), title_order.key(Source.title), Source.id),
+        "title": (title_order.key(Source.title), Source.id),
     }[sort]
     page = await session.scalars(query.order_by(*order).offset(offset).limit(limit))
     return SourceList(
@@ -558,7 +559,7 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         await session.scalars(
             select(Recipe)
             .where(Recipe.source_id == source_id, visibility.recipes_seen_by(viewer))
-            .order_by(func.lower(Recipe.title))
+            .order_by(title_order.key(Recipe.title))
         )
     ).all()
     edition_order = {e.id: i for i, e in enumerate(editions)}
@@ -585,7 +586,7 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
                 Episode.season.nulls_last(),
                 Episode.number.nulls_last(),
                 Episode.aired_on.nulls_last(),
-                func.lower(Episode.title),
+                title_order.key(Episode.title),
             )
         )
     ).all()

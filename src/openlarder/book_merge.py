@@ -31,7 +31,7 @@ from sqlalchemy import Table, delete, exists, func, insert, or_, select, text, u
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from openlarder import references
+from openlarder import references, title_order
 from openlarder.models import (
     Author,
     BookMerge,
@@ -84,7 +84,7 @@ async def plan(session: AsyncSession, gone: Source, kept: Source) -> Plan:
                 theirs.source_id == kept.id, func.lower(theirs.title) == func.lower(Recipe.title)
             ),
         )
-        .order_by(Recipe.title)
+        .order_by(title_order.key(Recipe.title))
         .limit(50)
     )
     return Plan(
@@ -342,7 +342,7 @@ async def unmerge(session: AsyncSession, record: BookMerge, by: User | None = No
                     & RecipeLocation.recipe_id.not_in(recipes),
                 ),
             )
-            .order_by(Recipe.title)
+            .order_by(title_order.key(Recipe.title))
         )
     )
     if crossing:

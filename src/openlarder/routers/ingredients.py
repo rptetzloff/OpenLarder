@@ -21,6 +21,7 @@ from openlarder import (
     ingredients,
     shops,
     substitutions,
+    title_order,
     title_rank,
     visibility,
     web,
@@ -186,7 +187,7 @@ async def recipes_where(
         .join(Source, Source.id == Recipe.source_id)
         .where(*conditions)
     )
-    order = [func.lower(Source.title), func.lower(Recipe.title), Recipe.id]
+    order = [title_order.key(Source.title), title_order.key(Recipe.title), Recipe.id]
     if by_rating or title:
         # Here, not at the top: routers/ratings.py loads this module.
         from openlarder.routers.ratings import best_first, rated
@@ -196,8 +197,8 @@ async def recipes_where(
         if title:
             order = [
                 *title_rank.order(*title, best_first(ratings)),
-                func.lower(Recipe.title),
-                func.lower(Source.title),
+                title_order.key(Recipe.title),
+                title_order.key(Source.title),
                 Recipe.id,
             ]
         if by_rating:

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel
 from sqlalchemy import Date, Text, cast, delete, func, select
 
-from openlarder import buying, grocery, kitchen, producers, usage, visibility
+from openlarder import buying, grocery, kitchen, producers, title_order, usage, visibility
 from openlarder.auth import AdminUser, SameOrigin
 from openlarder.db import Session
 from openlarder.models import (
@@ -212,7 +212,7 @@ async def clicks(
             .join(Source, Source.id == Edition.source_id)
             .where(window)
             .group_by(Source.id, Source.title, Edition.isbn13)
-            .order_by(func.count().desc(), Source.title)
+            .order_by(func.count().desc(), title_order.key(Source.title))
             .limit(TOP)
         )
     ).all()

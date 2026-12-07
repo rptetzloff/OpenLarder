@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openlarder import references, visibility
+from openlarder import references, title_order, visibility
 from openlarder.models import (
     BookSplit,
     Edition,
@@ -204,7 +204,8 @@ async def plan(session: AsyncSession, book: Source, going: Collection[uuid.UUID]
         going=sum(1 for s in places.values() if s.going and not s.staying),
         staying=len(titles) - sum(1 for s in places.values() if s.going),
         shared=sorted(
-            (s for s in places.values() if s.going and s.staying), key=lambda s: s.title.casefold()
+            (s for s in places.values() if s.going and s.staying),
+            key=lambda s: title_order.of(s.title),
         ),
         shelved=shelved,
     )
