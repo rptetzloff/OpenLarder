@@ -113,7 +113,7 @@ WITH s AS (
   INSERT INTO editions (source_id) SELECT id FROM s RETURNING id, source_id
 )
 INSERT INTO isbndb_records (edition_id, found, title, subtitle, publisher, published_year, authors,
-  authors_accepted, synopsis, pages, binding, language)
+  authors_accepted, synopsis, pages, binding, language, other_isbns)
 SELECT e.id, true,
   CASE s.title WHEN 'Shown From Isbndb' THEN 'Shown from ISBNdb'
     WHEN 'Kept et Back' THEN 'Kept Et Back' ELSE 'Another Almanac Entirely' END,
@@ -129,13 +129,24 @@ SELECT e.id, true,
     || E'• Cakes\n• Pies' END,
   CASE s.title WHEN 'Shown From Isbndb' THEN 1240 END,
   CASE s.title WHEN 'Shown From Isbndb' THEN 'Paperback' END,
-  CASE s.title WHEN 'Shown From Isbndb' THEN 'fre' ELSE 'eng' END
+  CASE s.title WHEN 'Shown From Isbndb' THEN 'fre' ELSE 'eng' END,
+  CASE s.title WHEN 'Asked About Its Title' THEN ARRAY['9780000000019'] ELSE '{}' END
 FROM e JOIN s ON s.id = e.source_id;
 INSERT INTO suggestions (kind, target, proposal, reason, model, prompt_version)
 SELECT 'isbndb_author', jsonb_build_object('source_id', s.id::text, 'name', 'Oli Other'),
   jsonb_build_object('source_id', s.id::text, 'edition_id', e.id::text, 'name', 'Oli Other'),
   'ISBNdb names them as an author of this book; its credits don''t.',
   'rules', 'isbndb-authors-v1'
+FROM sources s JOIN editions e ON e.source_id = s.id
+WHERE s.title = 'Asked About Its Title';
+-- And a printed edition ISBNdb lists for it that isn't here
+-- (isbndb_editions.py).
+INSERT INTO suggestions (kind, target, proposal, reason, model, prompt_version)
+SELECT 'isbndb_edition', jsonb_build_object('source_id', s.id::text, 'isbn13', '9780000000019'),
+  jsonb_build_object('source_id', s.id::text, 'isbn13', '9780000000019',
+    'from_edition_id', e.id::text),
+  'ISBNdb lists it as another printed edition of this book.',
+  'rules', 'isbndb-editions-v1'
 FROM sources s JOIN editions e ON e.source_id = s.id
 WHERE s.title = 'Asked About Its Title';
 INSERT INTO suggestions (kind, target, proposal, reason, model, prompt_version)

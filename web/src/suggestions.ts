@@ -20,6 +20,7 @@ export interface Suggestion {
     | "subtitle_case"
     | "isbndb_title"
     | "isbndb_author"
+    | "isbndb_edition"
     | "equipment";
   decision: string | null;
   keep: "a" | "b" | null;
@@ -62,6 +63,15 @@ export interface Suggestion {
   author?: {
     source_id: string;
     name: string;
+    book: string | null;
+    exists: boolean;
+    missing: boolean;
+  } | null;
+  // isbndb_edition: the book, and a printed ISBN ISBNdb lists for it
+  // (isbndb_editions.py). missing: not an edition here yet.
+  edition?: {
+    source_id: string;
+    isbn13: string;
     book: string | null;
     exists: boolean;
     missing: boolean;
@@ -111,6 +121,7 @@ export const KIND_LABELS: Record<string, string> = {
   subtitle_case: "Subtitle capitals",
   isbndb_title: "ISBNdb's title",
   isbndb_author: "ISBNdb's author",
+  isbndb_edition: "ISBNdb's edition",
   equipment: "Equipment for a recipe",
   line_fix: "Line fix",
 };
