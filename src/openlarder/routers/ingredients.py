@@ -19,6 +19,7 @@ from openlarder import (
     edition_covers,
     fdc,
     ingredients,
+    isbndb_titles,
     shops,
     substitutions,
     title_order,
@@ -277,12 +278,14 @@ async def with_pages(
     from openlarder.routers.ratings import averages
 
     rated = await averages(session, recipe_ids)
+    # ISBNdb's title where the book's page shows it (isbndb_titles.py).
+    named = await isbndb_titles.shown_titles(session, source_ids)
     return [
         UsedBy(
             id=r,
             title=t,
             source_id=b,
-            source_title=bt,
+            source_title=named.get(b, bt),
             pages=pages.get(r, []),
             source_kind=kinds[b],
             cover_url=covers.get(b),

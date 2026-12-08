@@ -335,3 +335,95 @@ async def test_forgetting_isbndb_takes_its_suggestions(mo, ad, adb) -> None:
     assert await isbndb.forget(adb) == 2
     left = await adb.scalar(text("SELECT count(*) FROM suggestions WHERE kind = 'isbndb_title'"))
     assert left == 0
+
+
+# Beside its recipes
+
+
+async def test_named_so_beside_its_recipes(ad, client, outside, adb) -> None:  # noqa: F811
+    book = await _book(ad, "supper in")
+    edition = await _record(adb, book, "Supper In", "Twelve Quiet Meals")
+    made = await ad.post(
+        f"/api/sources/{book}/recipes",
+        json={
+            "title": "Quiet Soup",
+            "editions": [{"edition_id": edition, "page": "4"}],
+            "ingredients": ["Leek", "Onion"],
+        },
+    )
+    assert made.status_code in (200, 201), made.text
+    recipe = made.json()["id"]
+    leek = str(await adb.scalar(text("SELECT id FROM ingredients WHERE name = 'Leek'")))
+    onion = str(await adb.scalar(text("SELECT id FROM ingredients WHERE name = 'Onion'")))
+    swap = await ad.post(
+        "/api/substitutions",
+        json={
+            "instead_of": {"ingredient_id": leek},
+            "use": {"ingredient_id": onion},
+            "source_edition_id": edition,
+        },
+    )
+    assert swap.status_code == 201, swap.text
+
+    async def named(who) -> list[str]:
+        page = (await who.get(f"/api/recipes/{recipe}")).json()
+        hits = (await who.get("/api/search", params={"q": "Quiet Soup"})).json()["recipes"]
+        used = (await who.get(f"/api/ingredients/{leek}")).json()
+        return [
+            page["source"]["title"],
+            hits[0]["source_title"],
+            used["recipes"][0]["source_title"],
+            used["swaps"][0]["source"]["source_title"],
+        ]
+
+    # Without its subtitle, as ours is named there.
+    assert await named(client) == ["Supper In"] * 4
+    assert await named(outside) == ["supper in"] * 4
+
+
+# Keeping ours on purpose
+
+
+async def test_a_moderator_keeps_our_title_and_lets_isbndbs_back(
+    mo,
+    people,
+    client,
+    outside,  # noqa: F811
+    adb,
+) -> None:
+    # The same letters, so ISBNdb's is shown: worse, here.
+    book = await _book(mo, "Supper et Soup")
+    await _record(adb, book, "Supper Et Soup")
+    page = (await client.get(f"/api/sources/{book}")).json()
+    assert (page["isbndb_title"], page["title_kept"]) == ("Supper Et Soup", False)
+
+    cook = await people("cook")
+    r = await cook.put(f"/api/sources/{book}/title-kept", json={"kept": True})
+    assert r.status_code == 403
+    assert (await mo.put(f"/api/sources/{book}/title-kept", json={"kept": True})).status_code == 204
+    page = (await client.get(f"/api/sources/{book}")).json()
+    assert (page["title"], page["isbndb_title"], page["title_kept"]) == (
+        "Supper et Soup",
+        None,
+        True,
+    )
+    # Offered back to the site's pages; to a program, nothing of ISBNdb's.
+    assert page["isbndb_held_back"] == "Supper Et Soup"
+    assert (await outside.get(f"/api/sources/{book}")).json()["isbndb_held_back"] is None
+
+    assert (
+        await mo.put(f"/api/sources/{book}/title-kept", json={"kept": False})
+    ).status_code == 204
+    page = (await client.get(f"/api/sources/{book}")).json()
+    assert (page["isbndb_title"], page["isbndb_held_back"]) == ("Supper Et Soup", None)
+
+
+async def test_keeping_ours_takes_its_suggestion_and_letting_go_brings_it_back(mo, adb) -> None:
+    book = await _book(mo, "Rosa's Baking")
+    await _record(adb, book, "The Baking Almanac")
+    await mo.put(f"/api/sources/{book}/title-kept", json={"kept": False})
+    assert len(await _queue(mo)) == 1
+    await mo.put(f"/api/sources/{book}/title-kept", json={"kept": True})
+    assert await _queue(mo) == []
+    await mo.put(f"/api/sources/{book}/title-kept", json={"kept": False})
+    assert len(await _queue(mo)) == 1

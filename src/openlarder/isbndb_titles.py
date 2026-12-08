@@ -41,6 +41,20 @@ Open Library. *Ray, 2026-12-08: "we're going to wipe all data soon
 anyway"*, so books before this have none set, and nothing tries to tell
 from their history. The same for an edition's publisher and year.
 
+**Kept on purpose** (``PUT /api/sources/{id}/title-kept``): the same flag,
+set by a moderator's "Keep our title" without changing it, or cleared to
+show ISBNdb's again. *Ray, 2026-12-08, agreeing to it after "Cannelle et
+Vanille" was shown as ISBNdb's "Cannelle Et Vanille"*: the same letters, so
+shown, and no edit could keep ours, since an edit only counts when it
+changes something.
+
+**Everywhere a book is named** for the site's pages: its page, the grids,
+the tab, and beside a recipe (search, saved recipes, a recipe's page, an
+ingredient's or equipment's, Top rated, swaps), ``shown_titles``. Not the
+HTML search engines are sent (pages.py): only the API's requests are the
+site's, so that has ours. Nor moderators' lists (Suggestions, review,
+imports, flags), which name what they'd change: ours.
+
 **Which record**, for a book with several editions: the first edition in
 the order its page lists them (newest year first, then ISBN) that ISBNdb
 found with a title.
@@ -231,6 +245,42 @@ async def titles(
         if found:
             out[source_id] = found
     return out
+
+
+async def held_back(session: AsyncSession, work: Source) -> tuple[str, str | None] | None:
+    """The title and subtitle the book's page would show from ISBNdb if
+    ours weren't kept (a person set it, or kept it on purpose), for the edit
+    form to offer back; None where there's none, or for a program."""
+    if work.kind != "book" or not work.title_by_person or not isbndb.shown_to_site.get():
+        return None
+    record = (await records_of(session, [work.id])).get(work.id)
+    if record is None:
+        return None
+    found = verdict(work.title, work.subtitle, record.title, record.subtitle)
+    if found.kind == KEEP or (found.title, found.subtitle) == (work.title, work.subtitle):
+        return None
+    return found.title or work.title, found.subtitle
+
+
+async def shown_titles(
+    session: AsyncSession, source_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """For each of these sources that's a book whose page shows ISBNdb's
+    title, that title, for where a book is named beside a recipe (search, a
+    recipe's page, an ingredient's): without its subtitle, as ours is
+    named there. Nothing for a program."""
+    ids = list(set(source_ids))
+    if not ids or not isbndb.shown_to_site.get():
+        return {}
+    books = (
+        await session.execute(
+            select(Source.id, Source.title, Source.subtitle, Source.title_by_person).where(
+                Source.id.in_(ids), Source.kind == "book"
+            )
+        )
+    ).all()
+    shown = await titles(session, [tuple(b) for b in books])
+    return {i: title for i, (title, _) in shown.items()}
 
 
 async def details(

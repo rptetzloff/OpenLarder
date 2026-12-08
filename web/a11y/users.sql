@@ -98,17 +98,19 @@ SELECT id, CASE title WHEN 'Picture on the Cover' THEN 1 ELSE 2 END FROM s;
 -- Two books ISBNdb was asked about, as asking it leaves them (nothing in
 -- the check asks it): one whose title ISBNdb has in better capitals, which
 -- its pages show at once, with ISBNdb's long subtitle, publisher and year;
--- and one whose ISBNdb title isn't plainly ours, waiting in Suggestions
--- (isbndb_titles.py).
+-- one whose ISBNdb title isn't plainly ours, waiting in Suggestions; and
+-- one whose title a moderator kept, ISBNdb's offered back (isbndb_titles.py).
 WITH s AS (
-  INSERT INTO sources (title) VALUES ('Shown From Isbndb'), ('Asked About Its Title')
+  INSERT INTO sources (title, title_by_person) VALUES
+    ('Shown From Isbndb', false), ('Asked About Its Title', false), ('Kept et Back', true)
   RETURNING id, title
 ), e AS (
   INSERT INTO editions (source_id) SELECT id FROM s RETURNING id, source_id
 )
 INSERT INTO isbndb_records (edition_id, found, title, subtitle, publisher, published_year, authors)
 SELECT e.id, true,
-  CASE s.title WHEN 'Shown From Isbndb' THEN 'Shown from ISBNdb' ELSE 'Another Almanac Entirely' END,
+  CASE s.title WHEN 'Shown From Isbndb' THEN 'Shown from ISBNdb'
+    WHEN 'Kept et Back' THEN 'Kept Et Back' ELSE 'Another Almanac Entirely' END,
   CASE s.title WHEN 'Shown From Isbndb'
     THEN 'Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph and Other Bakes' END,
   'Harbour Press', 2021, '{}'

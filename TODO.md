@@ -2147,10 +2147,20 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             changes. Accepting a capitals suggestion doesn't count as a
             person's title (*Claude's choice*: it's a rule's change, and
             ISBNdb's would usually be the same letters).
-            - [ ] Shown on a book's page, the grids (Sources, an author's,
-              shelves) and the edit form's notes; elsewhere a book is named
+            - [x] Shown on a book's page, the grids (Sources, an author's,
+              shelves) and the edit form's notes; ~~elsewhere a book is named
               (a recipe's page, search results, saved recipes, the header
-              of an ingredient's table) it's still ours.
+              of an ingredient's table) it's still ours~~: beside a recipe
+              too, on a recipe's page, search, saved recipes, an
+              ingredient's and equipment's tables, Top rated and swaps
+              (#262). Moderators' lists (Suggestions, review, imports,
+              flags) name ours, what they'd change.
+            - [x] "Keep our title" on the edit form, and "Show ISBNdb's
+              title" to undo it (#262). *Ray, 2026-12-08, "sounds good"*,
+              after the live check showed "Cannelle et Vanille" as ISBNdb's
+              "Cannelle Et Vanille": the same letters, so shown, and no edit
+              could keep ours, since an edit counts only when it changes
+              something.
             - [ ] The page's HTML for search engines (pages.py: its title
               and JSON-LD) has ours: that JSON is data any program can
               read.
