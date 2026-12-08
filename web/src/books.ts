@@ -63,6 +63,17 @@ export function shownTitle(b: {
     : { title: b.title, subtitle: b.subtitle };
 }
 
+// Keep our title on the book's pages rather than ISBNdb's, or show ISBNdb's
+// again (routers/sources.py keep_title).
+export const keepTitle = async (sourceId: string, kept: boolean) =>
+  sent(
+    await fetch(`/api/sources/${sourceId}/title-kept`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kept }),
+    }),
+  );
+
 // An edition's publisher and year as shown: ISBNdb's where the API gives
 // them, else ours.
 export const shownPublisher = (e: Edition) => e.shown_publisher ?? e.publisher;
@@ -102,6 +113,10 @@ export interface Book {
   subtitle: string | null;
   isbndb_title?: string | null;
   isbndb_subtitle?: string | null;
+  // Ours is kept, set or chosen by a person; and ISBNdb's, held back for it,
+  // for the edit form to offer (site's pages only).
+  title_kept?: boolean;
+  isbndb_held_back?: string | null;
   open_library_url: string | null;
   // credited_as is what's stored (the edit form's); name is what to show.
   credits: { author_id: string; credited_as: string; name: string; role: string }[];

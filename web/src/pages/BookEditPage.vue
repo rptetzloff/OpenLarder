@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { type Book, type BookIn, KIND_NAMES, proposeBookChange, saveBook, shownTitle } from "../books";
+import { type Book, type BookIn, KIND_NAMES, keepTitle, proposeBookChange, saveBook, shownTitle } from "../books";
 
 // With propose, the edit is sent as a suggestion for a moderator to apply
 // (routers/proposals.py), for a contributor and a published source.
@@ -21,6 +21,25 @@ const fromIsbndb = (i: number) => {
 const error = ref("");
 const saving = ref(false);
 const loadFailed = ref(false);
+
+// Which title the book's page shows, ours or ISBNdb's, chosen at once
+// rather than with the form's Save: for one ISBNdb has in the same letters
+// but worse, which an edit can't say.
+const titleError = ref("");
+const titleSaid = ref("");
+async function chooseTitle(kept: boolean) {
+  titleError.value = titleSaid.value = "";
+  try {
+    await keepTitle(props.id, kept);
+    const res = await fetch(`/api/sources/${props.id}`);
+    if (!res.ok) throw new Error("Done, but the page couldn't be read again. Reload it.");
+    const b: Book = await res.json();
+    book.value = { ...book.value!, ...b };
+    titleSaid.value = kept ? "The book's page shows our title now." : "The book's page shows ISBNdb's title now.";
+  } catch (e) {
+    titleError.value = e instanceof Error ? e.message : String(e);
+  }
+}
 
 onMounted(async () => {
   try {
@@ -100,15 +119,32 @@ async function save() {
         v-model="form.title"
         required
         maxlength="300"
-        :aria-describedby="book.isbndb_title ? 'book-title-isbndb' : undefined"
+        :aria-describedby="
+          book.isbndb_title || (book.title_kept && book.isbndb_held_back) ? 'book-title-isbndb' : undefined
+        "
       />
       <!-- Ours is what's edited, and what the API and the data downloads
            have; the page may show ISBNdb's (isbndb_titles.py). -->
-      <p v-if="book.isbndb_title" id="book-title-isbndb" class="help">
-        The book's page shows ISBNdb's title, “{{
-          [book.isbndb_title, book.isbndb_subtitle].filter(Boolean).join(": ")
-        }}”, in place of this one. Change the title or subtitle here and yours is shown instead.
-      </p>
+      <div v-if="book.isbndb_title" class="help">
+        <p id="book-title-isbndb">
+          The book's page shows ISBNdb's title, “{{
+            [book.isbndb_title, book.isbndb_subtitle].filter(Boolean).join(": ")
+          }}”, in place of this one. Change the title or subtitle here and yours is shown instead.
+        </p>
+        <button v-if="!propose" type="button" class="secondary small" @click="chooseTitle(true)">
+          Keep our title
+        </button>
+      </div>
+      <div v-else-if="book.title_kept && book.isbndb_held_back" class="help">
+        <p id="book-title-isbndb">
+          The book's page shows this title, not ISBNdb's “{{ book.isbndb_held_back }}”.
+        </p>
+        <button v-if="!propose" type="button" class="secondary small" @click="chooseTitle(false)">
+          Show ISBNdb's title
+        </button>
+      </div>
+      <p v-if="titleSaid" class="status" role="status">{{ titleSaid }}</p>
+      <p v-if="titleError" class="status" role="alert">{{ titleError }}</p>
       <label v-if="book.kind === 'website'" class="check"
         ><input v-model="form.paywalled" type="checkbox" /> Behind a subscription</label
       >

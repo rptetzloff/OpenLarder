@@ -1029,6 +1029,25 @@ const ISBNDB_EXPLAINED = `(() => {
   const edition = document.getElementById("edition-isbndb-0");
   if (!words(edition).includes("Harbour Press, 2021")) return "The edition's note reads “" + words(edition) + "”";
   if (document.getElementById("edition-publisher-0")?.getAttribute("aria-describedby") !== "edition-isbndb-0") return "The edition's publisher doesn't point to its note";
+  const keep = [...document.querySelectorAll("form button")].find((b) => words(b) === "Keep our title");
+  if (!keep || keep.getAttribute("type") !== "button") return "There's no “Keep our title” beside ISBNdb's, or it would send the form";
+})()`;
+// Ours kept by a moderator: the form says the page shows ours, names
+// ISBNdb's, and offers it back (Ray, 2026-12-08: "sounds good").
+const TITLE_KEPT = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const note = document.getElementById("book-title-isbndb");
+  if (words(note) !== "The book's page shows this title, not ISBNdb's “Kept Et Back”.") return "The kept title's note reads “" + words(note) + "”";
+  if (document.getElementById("book-title")?.getAttribute("aria-describedby") !== "book-title-isbndb") return "The title doesn't point to its note";
+  const back = [...document.querySelectorAll("form button")].find((b) => words(b) === "Show ISBNdb's title");
+  if (!back || back.getAttribute("type") !== "button") return "There's no “Show ISBNdb's title” to offer it back";
+})()`;
+// A recipe's page names its book as the book's page does: ISBNdb's title.
+const NAMED_AS_SHOWN = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const named = [...document.querySelectorAll("a")].filter((a) => /^\\/sources\\/[0-9a-f-]{36}$/.test(a.getAttribute("href") ?? "")).map(words);
+  if (!named.length || named.some((n) => n !== "Shown from ISBNdb")) return "The recipe names its book “" + named.join(" | ") + "”, not as its page does";
+  if (!document.title.includes(" · Shown from ISBNdb · ")) return "The tab says “" + document.title + "”";
 })()`;
 const PICK_ISBNDB_TITLES = `(() => { const s = document.querySelector("#suggestion-kind"); s.value = "isbndb_title"; s.dispatchEvent(new Event("change")); })()`;
 const SUGGESTED_ISBNDB_TITLE = `(() => {
@@ -2505,6 +2524,17 @@ async function seed() {
   // thumbnail beside a recipe in a list.
   // The book users.sql gives ISBNdb's record, shown in place of ours.
   const fromIsbndb = (await api(`/api/sources?q=${encodeURIComponent("Shown From Isbndb")}`, "admin")).sources[0].id;
+  // And the one whose title a moderator kept; and a recipe in the first, for
+  // its book named beside it as its page names it.
+  const keptBack = (await api(`/api/sources?q=${encodeURIComponent("Kept et Back")}`, "admin")).sources[0].id;
+  const isbndbEdition = (await api(`/api/sources/${fromIsbndb}`, "admin")).editions[0].id;
+  const isbndbRecipe = (
+    await api(`/api/sources/${fromIsbndb}/recipes`, "admin", {
+      title: "Harbour Soup",
+      editions: [{ edition_id: isbndbEdition, page: "7" }],
+      ingredients: ["Leek"],
+    })
+  ).id;
   let pictured;
   for (const title of ["Picture on the Cover", "Picture That Never Came"]) {
     const found = (await api(`/api/sources?q=${encodeURIComponent(title)}`, "admin")).sources.find(
@@ -2598,7 +2628,7 @@ async function seed() {
       editions: places.map(([edition_id, page]) => ({ edition_id, page })),
       ingredients: ["Water"],
     });
-  return { pictured, fromIsbndb, twoInOne: twoInOne.id, secondBook, italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
+  return { pictured, fromIsbndb, keptBack, isbndbRecipe, twoInOne: twoInOne.id, secondBook, italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
 }
 
 // Script that presses the button whose words begin so; with none, it throws,
@@ -2691,6 +2721,8 @@ function pages(s) {
     [`/sources/${s.book.id}/edit`, "admin"],
     [`/sources/${s.fromIsbndb}`, null, { phone: true, expect: ISBNDB_SHOWN }],
     [`/sources/${s.fromIsbndb}/edit`, "admin", { phone: true, expect: ISBNDB_EXPLAINED }],
+    [`/sources/${s.keptBack}/edit`, "admin", { phone: true, expect: TITLE_KEPT }],
+    [`/recipes/${s.isbndbRecipe}`, null, { phone: true, expect: NAMED_AS_SHOWN }],
     ["/admin/suggestions", "admin", { phone: true, then: PICK_ISBNDB_TITLES, expect: onPhone(SUGGESTED_ISBNDB_TITLE) }],
     [`/sources/${s.book.id}/recipes/new`, "admin"],
     [`/sources/${s.show.id}/recipes/new`, "admin"],

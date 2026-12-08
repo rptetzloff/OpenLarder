@@ -227,8 +227,9 @@ records are kept apart, in `isbndb_records`, and shown on the site's own
 pages only: never in a data dump, nor to a program reading the API, as its
 licence asks. Its cover comes first, then Hardcover's, then Open Library's.
 Its title, subtitle, publisher and year are shown in place of ours where a
-person hasn't set ours by hand, and a title that isn't plainly ours waits in
-Suggestions (`isbndb_titles.py`); ours is what the edit form, the API and the
+person hasn't set ours by hand or kept it (the edit form's "Keep our
+title"), and a title that isn't plainly ours waits in Suggestions
+(`isbndb_titles.py`); ours is what the edit form, the API and the
 dumps have. A book is looked up as it's added; Admin › Details and covers from ISBNdb
 looks up the rest, 500 editions a press, 100 ISBNs a request. Without a
 key nothing is asked or shown.

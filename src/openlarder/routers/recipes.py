@@ -21,6 +21,7 @@ from openlarder import (
     edition_covers,
     equipment_rules,
     ingredients,
+    isbndb_titles,
     needs,
     recipes,
     references,
@@ -570,6 +571,8 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
     credits = [(a, printed, shown_name(printed, name)) for a, printed, name in credits]
     adder = await session.get(User, recipe.created_by) if recipe.created_by else None
     isbndb_images = await edition_covers.isbndb_images(session, [e.id for _, e in pages])
+    # ISBNdb's title where the book's page shows it (isbndb_titles.py).
+    named = await isbndb_titles.shown_titles(session, [work.id])
     return RecipeOut(
         id=recipe.id,
         title=recipe.title,
@@ -577,7 +580,7 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
         tags=await recipe_tags(session, recipe),
         source=SourceRef(
             id=work.id,
-            title=work.title,
+            title=named.get(work.id, work.title),
             kind=work.kind,
             credits=[
                 CreditRef(author_id=a, credited_as=printed, name=name)

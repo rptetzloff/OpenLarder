@@ -20,6 +20,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from openlarder import isbndb_titles
 from openlarder.models import (
     Edition,
     Ingredient,
@@ -193,8 +194,12 @@ async def listed(session: AsyncSession, *conditions: ColumnElement[bool]) -> lis
         .where(*conditions)
         .order_by(func.lower(instead_name), func.lower(use_name), Substitution.id)
     )
+    rows = rows.all()
+    # ISBNdb's title where the book's page shows it (isbndb_titles.py).
+    named = await isbndb_titles.shown_titles(session, [r[4] for r in rows if r[4]])
     out = []
     for s, instead, use, diet, source_id, source_title in rows:
+        source_title = named.get(source_id, source_title)
         out.append(
             Listed(
                 id=s.id,

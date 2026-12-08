@@ -211,6 +211,10 @@ class Book(BaseModel):
     # ours: what the API and the dumps have.
     isbndb_title: str | None = None
     isbndb_subtitle: str | None = None
+    # Ours is kept, set or chosen by a person; and what ISBNdb's would be,
+    # for the edit form to offer back (site's pages only).
+    title_kept: bool = False
+    isbndb_held_back: str | None = None
     open_library_url: str | None
     credits: list[Credit]
     editions: list[EditionOut]
@@ -674,6 +678,7 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         else {}
     ).get(work.id)
     details = await isbndb_titles.details(session, editions)
+    held = await isbndb_titles.held_back(session, work)
     return Book(
         id=work.id,
         kind=work.kind,
@@ -696,6 +701,8 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         subtitle=work.subtitle,
         isbndb_title=shown[0] if shown else None,
         isbndb_subtitle=shown[1] if shown else None,
+        title_kept=work.title_by_person,
+        isbndb_held_back=": ".join(p for p in held if p) if held else None,
         tags=await source_tags(session, work.id),
         open_library_url=(
             openlibrary.work_url(work.open_library_work_id) if work.open_library_work_id else None
@@ -1142,6 +1149,31 @@ def _may_change_book(user: User, work: Source) -> bool:
     return user.may_edit or (
         user.may_claim and work.created_by == user.id and work.review != "published"
     )
+
+
+class TitleKept(BaseModel):
+    kept: bool
+
+
+@router.put("/{source_id}/title-kept", status_code=204, dependencies=[SameOrigin])
+async def keep_title(
+    source_id: uuid.UUID, body: TitleKept, admin: Agreed, session: Session
+) -> None:
+    """Keep our title on the book's pages rather than ISBNdb's, or let
+    ISBNdb's be shown again (isbndb_titles.py): for one ISBNdb has in the
+    same letters but worse, which no edit can say, since an edit only counts
+    when it changes something. Whoever may change the book's details."""
+    work = await session.get(Source, source_id)
+    if work is None or not await visibility.can_see(session, admin, work):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such book.")
+    if not _may_change_book(admin, work):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a moderator can change that.")
+    work.title_by_person = body.kept
+    await session.flush()
+    # A suggestion waiting on it goes, or one comes back.
+    await isbndb_titles.sweep(session, only=[work.id])
+    await session.commit()
+    log.info("%s %s book %s's title", admin.id, "kept" if body.kept else "released", source_id)
 
 
 @router.put("/{source_id}", response_model=Added, dependencies=[SameOrigin])
