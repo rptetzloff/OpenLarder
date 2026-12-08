@@ -980,7 +980,8 @@ a.secondary.small::after {
 .source-cover {
   width: 100%;
   aspect-ratio: 2 / 3;
-  object-fit: cover;
+  /* Whole and padded, as in the grid (.cover-card). */
+  object-fit: contain;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface);
@@ -1925,7 +1926,9 @@ a.secondary.small::after {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* The whole cover, padded where it isn't 2:3, never cut to fit (Ray,
+     2026-12-08). The frame stays 2:3, so a row's titles still line up. */
+  object-fit: contain;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface);

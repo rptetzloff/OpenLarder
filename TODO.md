@@ -2146,6 +2146,14 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             after `--forget`, until it drops it or its cache is purged.
           - [ ] Some of its covers are placeholders ("Cover to be
             revealed"): nothing spots them; a moderator chooses another.
+          - [x] Covers shown whole, padded where they aren't 2:3, never
+            cut to the frame, in the grid and on a book's page (#260). *Ray,
+            2026-12-08: "we also need to not standard shape cover in the
+            grid", asked and answered "Whole cover, padded"*. The frame
+            stays 2:3 so a row's titles line up; the book page as well is
+            *Claude's choice*. The small covers beside a recipe in a list
+            (`.hit-cover`) and in Find a book are still cut to fit: at 3rem
+            wide a padded cover is a sliver.
           - [ ] What tells the site's pages from a program is the
             Sec-Fetch-Site header, which a program can send, as for the
             API's switch.

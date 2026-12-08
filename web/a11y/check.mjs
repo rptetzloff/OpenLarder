@@ -2089,11 +2089,26 @@ const COVERS_SHOWN = `(async () => {
   const picture = came?.querySelector("img.arrived");
   if (!picture || getComputedStyle(picture).opacity !== "1")
     return "the cover that arrived isn't shown";
+  // Whole, padded where it isn't 2:3, never cut to the frame (Ray,
+  // 2026-12-08). The planted picture is 2:3, where the two look the same, so
+  // this asks the browser what it was told to do.
+  if (getComputedStyle(picture).objectFit !== "contain")
+    return "the cover that arrived is cut to its frame (object-fit: " + getComputedStyle(picture).objectFit + ")";
   if (!lost || lost.querySelector("img")) return "the cover that failed left a picture behind";
   const face = lost.querySelector(".cover-title");
   if (face?.textContent !== "Picture That Never Came" || getComputedStyle(face).visibility !== "visible")
     return "the cover that failed didn't leave its title";
   return "";
+})()`;
+
+// A book's own cover, whole and padded as the grid's are (Ray, 2026-12-08).
+const BOOK_COVER_WHOLE = `(async () => {
+  let img;
+  for (let i = 0; i < 100 && !(img = document.querySelector("img.source-cover"))?.complete; i++)
+    await new Promise((r) => setTimeout(r, 50));
+  if (!img || !img.naturalWidth) return "the book's cover didn't arrive";
+  const fit = getComputedStyle(img).objectFit;
+  return fit === "contain" ? "" : "the book's cover is cut to its frame (object-fit: " + fit + ")";
 })()`;
 
 // The API, as one of the planted people.
@@ -2453,12 +2468,14 @@ async function seed() {
   if (visit.status < 300 || visit.status >= 400) throw new Error(`The producer's link answered ${visit.status}`);
   // A recipe in each of the two books users.sql gives a picture, for the
   // thumbnail beside a recipe in a list.
+  let pictured;
   for (const title of ["Picture on the Cover", "Picture That Never Came"]) {
-    const pictured = (await api(`/api/sources?q=${encodeURIComponent(title)}`, "admin")).sources.find(
+    const found = (await api(`/api/sources?q=${encodeURIComponent(title)}`, "admin")).sources.find(
       (b) => b.title === title,
     );
-    const picturedEdition = (await api(`/api/sources/${pictured.id}`, "admin")).editions[0].id;
-    await api(`/api/sources/${pictured.id}/recipes`, "admin", {
+    pictured ??= found.id;
+    const picturedEdition = (await api(`/api/sources/${found.id}`, "admin")).editions[0].id;
+    await api(`/api/sources/${found.id}/recipes`, "admin", {
       title: `Thumbnail Toast, ${title}`,
       editions: [{ edition_id: picturedEdition, page: "1" }],
       ingredients: ["Bread", "Butter"],
@@ -2544,7 +2561,7 @@ async function seed() {
       editions: places.map(([edition_id, page]) => ({ edition_id, page })),
       ingredients: ["Water"],
     });
-  return { twoInOne: twoInOne.id, secondBook, italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
+  return { pictured, twoInOne: twoInOne.id, secondBook, italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
 }
 
 // Script that presses the button whose words begin so; with none, it throws,
@@ -2602,6 +2619,7 @@ function pages(s) {
     [`/search?tag=${s.vegetarian}`, null, { expect: `(${FILTERS_IN_MORE}) || (${FILTER_ARRIVED})` }],
     [`/search?q=biscuits&x=${s.cheddar}`, null, { expect: OLD_LINK }],
     ["/sources", null, { expect: COVERS_SHOWN }],
+    [`/sources/${s.pictured}`, null, { expect: BOOK_COVER_WHOLE }],
     ["/sources", "cook"],
     ["/sources", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
     ["/sources", "admin"],
