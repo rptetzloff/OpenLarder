@@ -1004,6 +1004,41 @@ const ACCEPT_CAPITALS = `(() => {
   if (button.textContent.trim() !== want) return "The button reads “" + button.textContent.trim() + "”, for " + cards.length;
 })()`;
 
+// ISBNdb's title, in place of ours (isbndb_titles.py, users.sql): a book's
+// page shows it, with its publisher and year, and says where they're from;
+// its edit form has ours and says why the page differs; and one not plainly
+// ours is asked about in Suggestions.
+const ISBNDB_SHOWN = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  if (words(document.querySelector("h1")) !== "Shown from ISBNdb") return "The book's heading is “" + words(document.querySelector("h1")) + "”, not ISBNdb's title";
+  const sub = words(document.querySelector(".source-about .subtitle"));
+  if (!sub.endsWith("and Other Bakes")) return "The book's subtitle is “" + sub + "”, not ISBNdb's";
+  if (!document.title.startsWith("Shown from ISBNdb · ")) return "The tab says “" + document.title + "”";
+  const facts = [...document.querySelectorAll(".edition-facts > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));
+  if (!facts.includes("Publisher Harbour Press") || !facts.includes("Published 2021")) return "The edition says “" + facts.join(" | ") + "”, not ISBNdb's publisher and year";
+  const credit = words(document.querySelector(".credit-line"));
+  if (!credit.includes("from ISBNdb and Open Library")) return "The credit line reads “" + credit + "”";
+})()`;
+const ISBNDB_EXPLAINED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const title = document.getElementById("book-title");
+  if (title?.value !== "Shown From Isbndb") return "The form's title is “" + title?.value + "”, not ours";
+  const note = document.getElementById("book-title-isbndb");
+  if (!note || title.getAttribute("aria-describedby") !== "book-title-isbndb") return "The title doesn't say the page shows ISBNdb's";
+  if (!words(note).includes("“Shown from ISBNdb: Lopadotemacho")) return "The note reads “" + words(note) + "”";
+  const edition = document.getElementById("edition-isbndb-0");
+  if (!words(edition).includes("Harbour Press, 2021")) return "The edition's note reads “" + words(edition) + "”";
+  if (document.getElementById("edition-publisher-0")?.getAttribute("aria-describedby") !== "edition-isbndb-0") return "The edition's publisher doesn't point to its note";
+})()`;
+const PICK_ISBNDB_TITLES = `(() => { const s = document.querySelector("#suggestion-kind"); s.value = "isbndb_title"; s.dispatchEvent(new Event("change")); })()`;
+const SUGGESTED_ISBNDB_TITLE = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const cards = [...document.querySelectorAll(".suggestion-cards > li")];
+  if (cards.length !== 1 || words(cards[0].querySelector("h2")) !== "Show ISBNdb's title on this book's pages?") return "Kept to ISBNdb's titles, the list shows: " + cards.map((c) => words(c.querySelector("h2"))).join(" | ");
+  const rows = [...cards[0].querySelectorAll(".title-change > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));
+  if (rows.join(" | ") !== "Ours Asked About Its Title | ISBNdb's Another Almanac Entirely") return "ISBNdb's suggestion reads “" + rows.join(" | ") + "”";
+})()`;
+
 const SUGGESTED_FAMILY = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const counting = [...document.querySelectorAll(".suggestion-cards > li")].filter((li) => words(li.querySelector("h2")) === "Does one count as the other?");
@@ -2468,6 +2503,8 @@ async function seed() {
   if (visit.status < 300 || visit.status >= 400) throw new Error(`The producer's link answered ${visit.status}`);
   // A recipe in each of the two books users.sql gives a picture, for the
   // thumbnail beside a recipe in a list.
+  // The book users.sql gives ISBNdb's record, shown in place of ours.
+  const fromIsbndb = (await api(`/api/sources?q=${encodeURIComponent("Shown From Isbndb")}`, "admin")).sources[0].id;
   let pictured;
   for (const title of ["Picture on the Cover", "Picture That Never Came"]) {
     const found = (await api(`/api/sources?q=${encodeURIComponent(title)}`, "admin")).sources.find(
@@ -2561,7 +2598,7 @@ async function seed() {
       editions: places.map(([edition_id, page]) => ({ edition_id, page })),
       ingredients: ["Water"],
     });
-  return { pictured, twoInOne: twoInOne.id, secondBook, italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
+  return { pictured, fromIsbndb, twoInOne: twoInOne.id, secondBook, italian, loft: loft.id, kitchenList: kitchen.id, cabinList: cabin.id, imported, long, oats, wordy, word, wordyAuthor, wordyIngredient, waiting: waiting.id, vegetarian, book, blend, biscuits, site, web, magazine, issue, show, episode, box, pie, group, author, cheddar, cheese, multicooker, slowCooker, wok, stovetop, blender, wordyKit, standMixer, mixer };
 }
 
 // Script that presses the button whose words begin so; with none, it throws,
@@ -2652,6 +2689,9 @@ function pages(s) {
     [`/sources/${s.show.id}`, null],
     [`/sources/${s.box.id}`, "cook"],
     [`/sources/${s.book.id}/edit`, "admin"],
+    [`/sources/${s.fromIsbndb}`, null, { phone: true, expect: ISBNDB_SHOWN }],
+    [`/sources/${s.fromIsbndb}/edit`, "admin", { phone: true, expect: ISBNDB_EXPLAINED }],
+    ["/admin/suggestions", "admin", { phone: true, then: PICK_ISBNDB_TITLES, expect: onPhone(SUGGESTED_ISBNDB_TITLE) }],
     [`/sources/${s.book.id}/recipes/new`, "admin"],
     [`/sources/${s.show.id}/recipes/new`, "admin"],
     [`/sources/${s.box.id}/recipes/new`, "cook"],

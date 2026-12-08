@@ -2134,11 +2134,29 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             (*Ray: "ISBNdb, Hardcover, OL"*), on the site's pages only, and
             a moderator's choice among them; `python -m openlarder.isbndb
             --forget`. Needs `OPENLARDER_ISBNDB_KEY` in Coolify.
-          - [ ] Its title and subtitle (and publisher and year) shown at
+          - [x] Its title and subtitle (and publisher and year) shown at
             once, a title a person corrects here still winning (*Ray:
             "Shown at once"*; from the reset on, *"we're going to wipe all
             data soon anyway"*); one that looks like another book, or a
-            subtitle run on with nothing between, goes to Suggestions.
+            subtitle run on with nothing between, goes to Suggestions
+            (#261, migration 0096, `isbndb_titles.py`). On the 239 live
+            books with an ISBN: 175 shown changed, 29 the same, 2 ours kept
+            (ISBNdb's loses our colon), 15 run on and 18 not plainly ours
+            suggested. Accepting shows ISBNdb's; ours, what the API and the
+            dumps have, isn't changed. A person's edit marks only what it
+            changes. Accepting a capitals suggestion doesn't count as a
+            person's title (*Claude's choice*: it's a rule's change, and
+            ISBNdb's would usually be the same letters).
+            - [ ] Shown on a book's page, the grids (Sources, an author's,
+              shelves) and the edit form's notes; elsewhere a book is named
+              (a recipe's page, search results, saved recipes, the header
+              of an ingredient's table) it's still ours.
+            - [ ] The page's HTML for search engines (pages.py: its title
+              and JSON-LD) has ours: that JSON is data any program can
+              read.
+            - [ ] A book's sort order and its decade are by ours.
+            - [ ] Those already asked about before this was live get their
+              suggestions from Suggestions › Suggest title fixes.
           - [ ] Authors it names that we don't, suggested to a moderator;
             ours, with their roles, stay (*Ray: "Ours stay, adds
             suggested"*).

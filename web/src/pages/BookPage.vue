@@ -29,6 +29,9 @@ import {
   kindPlural,
   removeFamily,
   renameFamily,
+  shownPublisher,
+  shownTitle,
+  shownYear,
 } from "../books";
 import { type GroupSummary, listGroups, shareCollection } from "../groups";
 import OpenLibraryCheck from "../components/OpenLibraryCheck.vue";
@@ -59,6 +62,8 @@ const credits = computed(() =>
 );
 const cover = computed(() => book.value?.editions.find((e) => e.cover_url)?.cover_url ?? null);
 const isBook = computed(() => book.value?.kind === "book");
+// ISBNdb's title in place of ours, where the API gives one (isbndb_titles.py).
+const heading = computed(() => (book.value ? shownTitle(book.value) : { title: "", subtitle: null }));
 
 // The edition whose pages the table shows: the newest, until another is chosen.
 const editionId = ref<string | null>(null);
@@ -77,7 +82,7 @@ const edition = computed(
   () => book.value?.editions.find((e) => e.id === editionId.value) ?? book.value?.editions[0],
 );
 function editionLabel(e: Book["editions"][number]) {
-  return [e.published_year, e.isbn13 && `ISBN ${e.isbn13}`].filter(Boolean).join(" · ") || "Edition";
+  return [shownYear(e), e.isbn13 && `ISBN ${e.isbn13}`].filter(Boolean).join(" · ") || "Edition";
 }
 
 async function load() {
@@ -87,7 +92,7 @@ async function load() {
     else if (!res.ok) failed.value = true;
     else {
       book.value = await res.json();
-      document.title = `${book.value!.title} · OpenLarder`;
+      document.title = `${shownTitle(book.value!).title} · OpenLarder`;
     }
   } catch {
     failed.value = true;
@@ -233,6 +238,13 @@ const coversFromHardcover = computed(
 const coversFromIsbndb = computed(
   () => book.value?.editions.some((e) => e.cover_url && e.cover_url === e.isbndb_cover_url) ?? false,
 );
+// Whether a title, publisher or year shown is ISBNdb's.
+const detailsFromIsbndb = computed(
+  () =>
+    !!book.value?.isbndb_title ||
+    (book.value?.editions.some((e) => e.shown_publisher != null || e.shown_published_year != null) ??
+      false),
+);
 const coversFrom = computed(() =>
   [coversFromIsbndb.value ? "ISBNdb" : "", coversFromHardcover.value ? "Hardcover" : ""].filter(Boolean),
 );
@@ -305,17 +317,17 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
       />
 
       <div class="source-head">
-        <img v-if="cover" :src="cover" :alt="`Cover of ${book.title}`" class="source-cover" />
+        <img v-if="cover" :src="cover" :alt="`Cover of ${heading.title}`" class="source-cover" />
         <CoverBlank
           v-else
           class="source-cover"
-          :title="book.title"
+          :title="heading.title"
           :byline="credits.map((c) => c.name).join(', ')"
         />
         <div class="source-about">
           <p class="kind">{{ KIND_NAMES[book.kind] }}</p>
-          <h1>{{ book.title }}</h1>
-          <p v-if="book.subtitle" class="subtitle">{{ book.subtitle }}</p>
+          <h1>{{ heading.title }}</h1>
+          <p v-if="heading.subtitle" class="subtitle">{{ heading.subtitle }}</p>
           <ReviewNotice :review="book.review" :note="book.review_note" :what="KIND_NAMES[book.kind]" />
           <p v-if="proposed" class="status" role="status">
             Thanks: your suggestion is with the moderators.
@@ -521,11 +533,11 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
           <dl v-if="edition" class="edition-facts">
             <div>
               <dt>Publisher</dt>
-              <dd>{{ edition.publisher ?? "Not recorded" }}</dd>
+              <dd>{{ shownPublisher(edition) ?? "Not recorded" }}</dd>
             </div>
             <div>
               <dt>Published</dt>
-              <dd>{{ edition.published_year ?? "Not recorded" }}</dd>
+              <dd>{{ shownYear(edition) ?? "Not recorded" }}</dd>
             </div>
             <div>
               <dt>ISBN-13</dt>
@@ -680,7 +692,8 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
            a cover from Hardcover or ISBNdb says so too, though neither asks. -->
       <p v-if="isBook" class="status credit-line">
         Book details<template v-if="!coversFrom.length"> and covers</template> from
-        <a href="https://openlibrary.org">Open Library</a
+        <template v-if="detailsFromIsbndb"><a href="https://isbndb.com">ISBNdb</a> and </template
+        ><a href="https://openlibrary.org">Open Library</a
         ><template v-if="coversFrom.length"
           >; covers from
           <template v-for="(c, i) in coversFrom" :key="c"

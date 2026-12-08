@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { type Book, type BookIn, KIND_NAMES, proposeBookChange, saveBook } from "../books";
+import { type Book, type BookIn, KIND_NAMES, proposeBookChange, saveBook, shownTitle } from "../books";
 
 // With propose, the edit is sent as a suggestion for a moderator to apply
 // (routers/proposals.py), for a contributor and a published source.
@@ -13,6 +13,11 @@ const book = ref<Book | null>(null);
 const form = ref<BookIn | null>(null);
 // Years as typed, so a half-typed one doesn't jump about.
 const years = ref<string[]>([]);
+// The edition's page shows ISBNdb's publisher or year in place of ours.
+const fromIsbndb = (i: number) => {
+  const e = book.value?.editions[i];
+  return !!e && (e.shown_publisher != null || e.shown_published_year != null);
+};
 const error = ref("");
 const saving = ref(false);
 const loadFailed = ref(false);
@@ -82,7 +87,7 @@ async function save() {
 
 <template>
   <article>
-    <p><a :href="`/sources/${id}`">← {{ book?.title ?? "Back to the book" }}</a></p>
+    <p><a :href="`/sources/${id}`">← {{ book ? shownTitle(book).title : "Back to the book" }}</a></p>
     <h1>{{ propose ? "Suggest a change to the" : "Edit" }} {{ KIND_NAMES[book?.kind ?? "book"] }}</h1>
     <p v-if="propose" class="muted">
       A moderator sees what you'd change beside how it reads now, and applies it or says why not.
@@ -90,7 +95,20 @@ async function save() {
     <p v-if="loadFailed" role="alert">This couldn't be loaded. Try reloading the page.</p>
     <form v-else-if="form && book" class="recipe-form" @submit.prevent="save">
       <label for="book-title">Title</label>
-      <input id="book-title" v-model="form.title" required maxlength="300" />
+      <input
+        id="book-title"
+        v-model="form.title"
+        required
+        maxlength="300"
+        :aria-describedby="book.isbndb_title ? 'book-title-isbndb' : undefined"
+      />
+      <!-- Ours is what's edited, and what the API and the data downloads
+           have; the page may show ISBNdb's (isbndb_titles.py). -->
+      <p v-if="book.isbndb_title" id="book-title-isbndb" class="help">
+        The book's page shows ISBNdb's title, “{{
+          [book.isbndb_title, book.isbndb_subtitle].filter(Boolean).join(": ")
+        }}”, in place of this one. Change the title or subtitle here and yours is shown instead.
+      </p>
       <label v-if="book.kind === 'website'" class="check"
         ><input v-model="form.paywalled" type="checkbox" /> Behind a subscription</label
       >
@@ -159,7 +177,12 @@ async function save() {
         <label :for="`edition-title-${i}`">Title, if it differs from the book's</label>
         <input :id="`edition-title-${i}`" v-model="e.title" maxlength="300" />
         <label :for="`edition-publisher-${i}`">Publisher</label>
-        <input :id="`edition-publisher-${i}`" v-model="e.publisher" maxlength="200" />
+        <input
+          :id="`edition-publisher-${i}`"
+          v-model="e.publisher"
+          maxlength="200"
+          :aria-describedby="fromIsbndb(i) ? `edition-isbndb-${i}` : undefined"
+        />
         <label :for="`edition-year-${i}`">Year published</label>
         <input
           :id="`edition-year-${i}`"
@@ -168,7 +191,16 @@ async function save() {
           inputmode="numeric"
           maxlength="4"
           placeholder="2019"
+          :aria-describedby="fromIsbndb(i) ? `edition-isbndb-${i}` : undefined"
         />
+        <!-- Ours are what's edited; the page may show ISBNdb's (isbndb_titles.py). -->
+        <p v-if="fromIsbndb(i)" :id="`edition-isbndb-${i}`" class="help">
+          The book's page shows
+          {{
+            [book.editions[i].shown_publisher, book.editions[i].shown_published_year].filter(Boolean).join(", ")
+          }}, from ISBNdb where it has them. Change the publisher or the year here and yours is shown
+          instead.
+        </p>
       </fieldset>
 
       <template v-if="propose">

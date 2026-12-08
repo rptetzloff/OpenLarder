@@ -37,20 +37,20 @@ async def _edition(adb, isbn13=PINK_CAKE) -> str:
     ("book", "expected"),
     [
         (
-            {"title": "Bakerita", "title_long": "Bakerita: 100+ No-Fuss Recipes"},
-            ("Bakerita", "100+ No-Fuss Recipes"),
+            {"title": "Pantry Bread", "title_long": "Pantry Bread: 100+ Easy Loaves"},
+            ("Pantry Bread", "100+ Easy Loaves"),
         ),
         # A subtitle run on with nothing between stays in the title.
         (
-            {"title_long": "Lateral Cooking One Dish Leads to Another"},
-            ("Lateral Cooking One Dish Leads to Another", None),
+            {"title_long": "Slow Suppers Recipes for Long Evenings"},
+            ("Slow Suppers Recipes for Long Evenings", None),
         ),
         # Only the first ": " parts them.
         (
-            {"title_long": "Ottolenghi Test Kitchen: Extra Good Things: Bold Recipes"},
-            ("Ottolenghi Test Kitchen", "Extra Good Things: Bold Recipes"),
+            {"title_long": "Harbour Kitchen: More Good Things: Bold Recipes"},
+            ("Harbour Kitchen", "More Good Things: Bold Recipes"),
         ),
-        ({"title": "  Plenty  "}, ("Plenty", None)),
+        ({"title": "  Greens  "}, ("Greens", None)),
     ],
 )
 def test_a_title_and_its_subtitle(book, expected) -> None:
@@ -64,16 +64,16 @@ def test_the_rest_of_a_record() -> None:
             "title": "X",
             "date_published": "2020-03-01",
             "pages": 288,
-            "authors": ["Rachel Conners", " ", "Mary  Goodbody"],
+            "authors": ["Ann Author", " ", "Co  Writer"],
             "image": "https://images.isbndb.com/covers/1.jpg",
-            "publisher": " Houghton ",
+            "publisher": " Norton ",
         }
     )
     assert (r.published_year, r.pages, r.authors, r.publisher) == (
         2020,
         288,
-        ["Rachel Conners", "Mary Goodbody"],
-        "Houghton",
+        ["Ann Author", "Co Writer"],
+        "Norton",
     )
     assert r.image_url == "https://images.isbndb.com/covers/1.jpg"
     odd = isbndb.record(
@@ -212,7 +212,7 @@ async def test_isbndbs_before_hardcovers_and_each_a_fallback(
 async def test_a_dump_has_nothing_of_it(store, people, adb, client) -> None:  # noqa: F811
     admin = await people("ada", admin=True)
     book = (
-        await admin.post("/api/sources/manual", json={"title": "Plenty", "authors": ["Yo"]})
+        await admin.post("/api/sources/manual", json={"title": "Greens", "authors": ["Yo"]})
     ).json()["id"]
     edition = await adb.scalar(text("SELECT id FROM editions WHERE source_id = :s"), {"s": book})
     await adb.execute(

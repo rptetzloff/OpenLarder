@@ -222,10 +222,14 @@ async def edit_book(
     other book. A new name is matched as add_without_isbn matches one. An
     author left with no book and no outside record is deleted.
     """
-    work.title = _squash(title) or ""
-    if not work.title:
+    title, subtitle = _squash(title) or "", _squash(subtitle)
+    if not title:
         raise InvalidBook("Give the book its title.")
-    work.subtitle = _squash(subtitle)
+    # Changed by hand, so shown rather than ISBNdb's (isbndb_titles.py). The
+    # form sends the title with every edit, so only a change counts.
+    if (title, subtitle) != (work.title, work.subtitle):
+        work.title_by_person = True
+    work.title, work.subtitle = title, subtitle
 
     current = {
         c.author_id: c
@@ -285,7 +289,13 @@ async def edit_book(
         edition_title = _squash(change.title)
         # Only when it differs from the book's, as the model says.
         edition.title = None if edition_title == work.title else edition_title
-        edition.publisher = _squash(change.publisher)
+        publisher = _squash(change.publisher)
+        # The same for its publisher and year, each.
+        if publisher != edition.publisher:
+            edition.publisher_by_person = True
+        if year != edition.published_year:
+            edition.published_year_by_person = True
+        edition.publisher = publisher
         edition.published_year = year
     await session.flush()
 
