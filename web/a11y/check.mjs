@@ -1016,6 +1016,17 @@ const ISBNDB_SHOWN = `(() => {
   if (!document.title.startsWith("Shown from ISBNdb · ")) return "The tab says “" + document.title + "”";
   const facts = [...document.querySelectorAll(".edition-facts > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));
   if (!facts.includes("Publisher Harbour Press") || !facts.includes("Published 2021")) return "The edition says “" + facts.join(" | ") + "”, not ISBNdb's publisher and year";
+  // Its page count, binding and language, which we don't record.
+  for (const fact of ["Pages 1,240", "Binding Paperback", "Language French"]) {
+    if (!facts.includes(fact)) return "The edition says “" + facts.join(" | ") + "”, not “" + fact + "”";
+  }
+  // The publisher's description: its paragraphs, its list, and whose.
+  const about = document.querySelector("section.synopsis");
+  if (words(about?.querySelector("h2")) !== "About this book") return "There's no “About this book”";
+  const said = [...about.querySelectorAll("p, li")].map(words);
+  const wanted = ["Bakes for every day, and Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph for the rest.", "Inside:", "Cakes", "Pies", "The publisher's description, from ISBNdb."];
+  if (said.join(" | ") !== wanted.join(" | ")) return "About this book reads “" + said.join(" | ") + "”";
+  if (about.querySelectorAll("ul > li").length !== 2) return "The description's list isn't a list";
   const credit = words(document.querySelector(".credit-line"));
   if (!credit.includes("from ISBNdb and Open Library")) return "The credit line reads “" + credit + "”";
   // An author from ISBNdb a moderator accepted: named, with no author's

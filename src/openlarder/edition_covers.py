@@ -170,6 +170,8 @@ async def ask_isbndb(
             "pages",
             "binding",
             "image_url",
+            "synopsis",
+            "language",
         ):
             setattr(row, column, getattr(record, column) if record else None)
         row.authors = record.authors if record else []

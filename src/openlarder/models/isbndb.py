@@ -47,6 +47,10 @@ class IsbndbRecord(Base):
     binding: Mapped[str | None] = mapped_column(Text)
     authors: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     image_url: Mapped[str | None] = mapped_column(Text)
+    # The publisher's description, as plain paragraphs (isbndb.synopsis),
+    # and the language's code as ISBNdb gives it; migration 0098.
+    synopsis: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(Text)
     # A moderator accepted showing this title, one that waits to be asked
     # about (isbndb_titles.py, migration 0096); cleared when the title or
     # subtitle changes.

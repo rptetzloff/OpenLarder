@@ -127,6 +127,12 @@ class EditionOut(BaseModel):
     # none where ours are shown.
     shown_publisher: str | None = None
     shown_published_year: int | None = None
+    # ISBNdb's page count, binding and, for one not in English, its
+    # language, which we don't record (isbndb_titles.facts); none for a
+    # program.
+    isbndb_pages: int | None = None
+    isbndb_binding: str | None = None
+    isbndb_language: str | None = None
     cover_url: str | None
     # The covers it could show, for a moderator's choice (edition_covers.py):
     # Open Library's, Hardcover's and ISBNdb's (to the site's pages only,
@@ -226,6 +232,10 @@ class Book(BaseModel):
     # site's pages (isbndb_authors.py); none for a program, and never in
     # credits, which are what the API and the dumps have.
     isbndb_authors: list[str] = []
+    # The publisher's description from ISBNdb, plain paragraphs between
+    # blank lines (isbndb.synopsis); none for a program. *Ray, 2026-12-08:
+    # "Show it, pages only".*
+    isbndb_synopsis: str | None = None
     editions: list[EditionOut]
     recipes: list[RecipeSummary]
     # The ingredients its recipes use most, for finding your way in by one.
@@ -689,6 +699,7 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         else {}
     ).get(work.id)
     details = await isbndb_titles.details(session, editions)
+    facts = await isbndb_titles.facts(session, editions)
     held = await isbndb_titles.held_back(session, work)
     also = (
         (await isbndb_authors.shown_authors(session, [work.id])).get(work.id, [])
@@ -720,6 +731,7 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         title_kept=work.title_by_person,
         isbndb_held_back=": ".join(p for p in held if p) if held else None,
         isbndb_authors=also,
+        isbndb_synopsis=await isbndb_titles.synopsis_of(session, work),
         tags=await source_tags(session, work.id),
         open_library_url=(
             openlibrary.work_url(work.open_library_work_id) if work.open_library_work_id else None
@@ -742,6 +754,9 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
                 published_year=e.published_year,
                 shown_publisher=details[e.id][0] if e.id in details else None,
                 shown_published_year=details[e.id][1] if e.id in details else None,
+                isbndb_pages=facts[e.id][0] if e.id in facts else None,
+                isbndb_binding=facts[e.id][1] if e.id in facts else None,
+                isbndb_language=facts[e.id][2] if e.id in facts else None,
                 cover_url=edition_covers.of(e, isbndb_images.get(e.id)),
                 open_library_cover_url=_cover(e.open_library_cover_id),
                 hardcover_cover_url=(

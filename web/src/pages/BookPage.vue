@@ -238,11 +238,19 @@ const coversFromHardcover = computed(
 const coversFromIsbndb = computed(
   () => book.value?.editions.some((e) => e.cover_url && e.cover_url === e.isbndb_cover_url) ?? false,
 );
-// Whether a title, author, publisher or year shown is ISBNdb's.
+// Whether anything shown of the book's details is ISBNdb's: its title, an
+// author, its description, or an edition's publisher, year, pages,
+// binding or language.
+const synopsis = computed(() =>
+  (book.value?.isbndb_synopsis ?? "").split("\n\n").filter(Boolean).map((p) => p.split("\n")),
+);
 const detailsFromIsbndb = computed(
   () =>
     !!book.value?.isbndb_title ||
     !!book.value?.isbndb_authors?.length ||
+    !!book.value?.isbndb_synopsis ||
+    (book.value?.editions.some((e) => e.isbndb_pages || e.isbndb_binding || e.isbndb_language) ??
+      false) ||
     (book.value?.editions.some((e) => e.shown_publisher != null || e.shown_published_year != null) ??
       false),
 );
@@ -520,6 +528,22 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
       <!-- Where the recipes go on a phone. -->
       <div id="source-recipes-first"></div>
 
+      <!-- The publisher's description, from ISBNdb, on the site's pages only
+           (isbndb.synopsis; Ray, 2026-12-08: "Show it, pages only"). On a
+           phone it follows the recipes, with the edition. -->
+      <Teleport to="#source-edition-later" :disabled="!narrow" defer>
+        <section v-if="synopsis.length" class="source-section synopsis" aria-labelledby="synopsis-title">
+          <h2 id="synopsis-title">About this book</h2>
+          <template v-for="(lines, i) in synopsis" :key="i">
+            <ul v-if="lines[0].startsWith('• ')">
+              <li v-for="(line, j) in lines" :key="j">{{ line.slice(2) }}</li>
+            </ul>
+            <p v-else>{{ lines.join(" ") }}</p>
+          </template>
+          <p class="status">The publisher's description, from ISBNdb.</p>
+        </section>
+      </Teleport>
+
       <Teleport to="#source-edition-later" :disabled="!narrow" defer>
         <section v-if="isBook && book.editions.length" class="source-section">
           <h2>Edition</h2>
@@ -542,6 +566,18 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
             <div>
               <dt>Published</dt>
               <dd>{{ shownYear(edition) ?? "Not recorded" }}</dd>
+            </div>
+            <div v-if="edition.isbndb_pages">
+              <dt>Pages</dt>
+              <dd>{{ edition.isbndb_pages.toLocaleString() }}</dd>
+            </div>
+            <div v-if="edition.isbndb_binding">
+              <dt>Binding</dt>
+              <dd>{{ edition.isbndb_binding }}</dd>
+            </div>
+            <div v-if="edition.isbndb_language">
+              <dt>Language</dt>
+              <dd>{{ edition.isbndb_language }}</dd>
             </div>
             <div>
               <dt>ISBN-13</dt>

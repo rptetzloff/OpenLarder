@@ -2185,6 +2185,24 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
               a bakery ISBNdb names. A moderator dismisses them.
             - [ ] Beside a recipe (search, a recipe's page) and in the HTML
               for search engines, a book's authors are ours alone.
+          - [x] Its synopsis on a book's page, "About this book", and each
+            edition's page count, binding and (not English) language, on
+            the site's pages only (#264, migration 0098). *Ray,
+            2026-12-08: the synopsis "Show it, pages only", and pages,
+            binding and language chosen with it.* Its HTML, its quotes and
+            a catalogue's note of where it came from ("-- Provided by
+            publisher.") go: measured on the 226 live synopses, none is
+            left with a tag or a note. A description that opens with a
+            review's quote keeps it.
+            - [ ] Ray: after the deploy, press Admin › Details and covers
+              from ISBNdb once: the books asked about before have no
+              synopsis or language stored until they're asked again.
+          - [ ] Its other ISBNs for a book (170 of the 239) suggested as
+            editions to add, checked against Open Library: only the ISBN
+            comes from it. *Ray, 2026-12-08.*
+          - [ ] Its subjects and genres as cuisine or diet tag
+            suggestions; one accepted is ours, a moderator's judgment.
+            *Ray, 2026-12-08.*
           - [ ] Cloudflare may go on showing an ISBNdb cover it has kept
             after `--forget`, until it drops it or its cache is purged.
           - [ ] Some of its covers are placeholders ("Cover to be
