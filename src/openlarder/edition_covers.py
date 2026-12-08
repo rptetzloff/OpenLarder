@@ -31,6 +31,7 @@ from openlarder import (
     isbndb,
     isbndb_authors,
     isbndb_editions,
+    isbndb_subjects,
     isbndb_titles,
     openlibrary,
 )
@@ -183,15 +184,18 @@ async def ask_isbndb(
             setattr(row, column, getattr(record, column) if record else None)
         row.authors = record.authors if record else []
         row.other_isbns = record.other_isbns if record else []
+        row.subjects = record.subjects if record else []
         row.checked_at = now
         session.add(row)
     await session.flush()
-    # A title that isn't plainly ours, authors ours don't name, and printed
-    # editions we don't have, to a moderator.
+    # A title that isn't plainly ours, authors ours don't name, printed
+    # editions we don't have, and cuisines and diets its subjects name,
+    # to a moderator.
     books = list({e.source_id for e in by_isbn.values()})
     await isbndb_titles.sweep(session, only=books)
     await isbndb_authors.sweep(session, only=books)
     await isbndb_editions.sweep(session, only=books)
+    await isbndb_subjects.sweep(session, only=books)
     return len(by_isbn)
 
 

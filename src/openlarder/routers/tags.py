@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openlarder import visibility
+from openlarder import isbndb_subjects, visibility
 from openlarder.auth import CurrentUser, ModeratorUser, SameOrigin
 from openlarder.countries import COUNTRIES
 from openlarder.cuisine_naming import NoCuisine, name_cuisine
@@ -123,6 +123,9 @@ async def set_source_tags(
     wanted = await _known(session, body.tags)
     await session.execute(delete(SourceTag).where(SourceTag.source_id == source.id))
     session.add_all(SourceTag(source_id=source.id, tag_id=t) for t in wanted)
+    await session.flush()
+    # A cuisine or diet ISBNdb's subjects suggested that it has now goes.
+    await isbndb_subjects.sweep(session, only=[source.id])
     await session.commit()
     return await source_tags(session, source.id)
 

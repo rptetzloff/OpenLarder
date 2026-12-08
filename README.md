@@ -236,13 +236,15 @@ and in the lists, never added to the credits (`isbndb_authors.py`). Its synopsis
 count, binding and (for a book not in English) language are shown on a
 book's page too. A printed edition it lists that we don't have waits in
 Suggestions; accepted, it's added as an edition of ours with the ISBN
-alone (`isbndb_editions.py`). A book is looked up as it's added; Admin › Details and covers from ISBNdb
+alone (`isbndb_editions.py`). A cuisine or diet of ours that its subjects
+name ("Cooking, Thai") waits in Suggestions; accepted, the book is tagged
+with it (`isbndb_subjects.py`). A book is looked up as it's added; Admin › Details and covers from ISBNdb
 looks up the rest, 500 editions a press, 100 ISBNs a request. Without a
 key nothing is asked or shown.
 
 **If the subscription ends**, its licence asks for everything taken from it
 to be deleted: run `python -m openlarder.isbndb --forget` in the app's
-container. It takes the suggestions of its titles and authors too, and the authors accepted. Pages fall back to Hardcover and Open Library. Cloudflare may
+container. It takes the suggestions of its titles, authors, editions and tags too, and the authors accepted; editions and tags accepted are ours, and stay. Pages fall back to Hardcover and Open Library. Cloudflare may
 keep showing an ISBNdb cover it had stored until it drops it; purge its
 cache to be sure.
 

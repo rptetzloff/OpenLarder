@@ -375,6 +375,13 @@ watch(allowed, (yes) => {
           Dismissed, it isn't suggested for that book again.
         </p>
         <p>
+          A cuisine or diet is suggested for a book when the subjects ISBNdb files it under name
+          one of our tags (“Cooking, Thai”: Thai). A tag on a book is on every recipe in it, and
+          ISBNdb's subjects are sometimes wrong, so check the book before accepting. Accepting tags
+          the book, as Edit tags on its page would. Dismissed, it isn't suggested for that book
+          again.
+        </p>
+        <p>
           Equipment is suggested for a recipe with none recorded, from its title (“gelato”: an ice
           cream maker), its tags and its book. Accepting adds it to what the recipe needs, and
           leaves the recipe saying that may not be all. Check each: a grilled cheese needs no grill.

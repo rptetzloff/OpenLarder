@@ -29,7 +29,8 @@ const gone = computed(
     (s.value.kind === "allergen" && !s.value.allergen?.exists) ||
     (!!s.value.title && !(s.value.title.exists && s.value.title.unchanged)) ||
     (!!s.value.author && !(s.value.author.exists && s.value.author.missing)) ||
-    (!!s.value.edition && !(s.value.edition.exists && s.value.edition.missing)),
+    (!!s.value.edition && !(s.value.edition.exists && s.value.edition.missing)) ||
+    (!!s.value.book_tag && !(s.value.book_tag.exists && s.value.book_tag.missing)),
 );
 
 function uses(side: Side) {
@@ -244,6 +245,30 @@ async function act(action: "accept" | "dismiss") {
         </div>
       </dl>
     </template>
+    <template v-else-if="s.book_tag">
+      <h2>Tag this book {{ s.book_tag.name ?? "(gone)" }}?</h2>
+      <dl class="title-change">
+        <div>
+          <dt>Book</dt>
+          <dd>
+            <a v-if="s.book_tag.book !== null" :href="`/sources/${s.book_tag.source_id}`">{{
+              s.book_tag.book
+            }}</a>
+            <span v-else>(gone)</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Tag</dt>
+          <dd>
+            {{ s.book_tag.name ?? "(gone)" }}<span v-if="s.book_tag.kind">, a {{ s.book_tag.kind }}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>ISBNdb files it under</dt>
+          <dd>{{ s.book_tag.subjects.join("; ") }}</dd>
+        </div>
+      </dl>
+    </template>
     <h2 v-else>{{ s.kind }}</h2>
     <p v-if="s.reason" class="suggestion-reason">{{ s.reason }}</p>
     <p class="byline">
@@ -267,6 +292,10 @@ async function act(action: "accept" | "dismiss") {
             ? s.edition.exists
               ? "That ISBN is an edition here now, so this can only be dismissed."
               : "The book has been deleted since, so this can only be dismissed."
+            : s.book_tag
+            ? s.book_tag.exists
+              ? "The book has that tag now, so this can only be dismissed."
+              : "Its book or its tag has been deleted since, so this can only be dismissed."
             : s.author
             ? s.author.exists
               ? "The book's credits name them now, or ISBNdb no longer does, so this can only be dismissed."
