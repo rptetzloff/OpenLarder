@@ -30,7 +30,8 @@ async def test_nothing_kept_points_into_the_catalog_but_a_requests_book(adb) -> 
     )
     assert links.all() == [("book_requests", "fk_book_requests_source_id_sources")]
     # Nothing never emptied points at anything emptied, for --everything,
-    # but a shop at whoever last changed it: let go the same way.
+    # but a shop and a switch at whoever last changed them: let go the same
+    # way.
     kept = await adb.execute(
         text(
             "SELECT conrelid::regclass::text, conname FROM pg_constraint"
@@ -39,7 +40,10 @@ async def test_nothing_kept_points_into_the_catalog_but_a_requests_book(adb) -> 
         ),
         {"kept": list(reset.KEPT)},
     )
-    assert kept.all() == [("shops", "fk_shops_updated_by_users")]
+    assert sorted(kept.all()) == [
+        ("shops", "fk_shops_updated_by_users"),
+        ("site_switches", "fk_site_switches_updated_by_users"),
+    ]
 
 
 async def test_the_catalog_goes_and_the_rest_stays(people, adb) -> None:
@@ -163,6 +167,12 @@ async def test_everything_leaves_only_the_tag_list(people, adb) -> None:
             " WHERE kind = 'bookseller' AND key = 'bookshop'"
         )
     )
+    await adb.execute(
+        text(
+            "UPDATE site_switches SET enabled = false, updated_by ="
+            " (SELECT id FROM users WHERE display_name = 'ann') WHERE key = 'dumps'"
+        )
+    )
     tags_before = await adb.scalar(text("SELECT count(*) FROM tags"))
     found = await reset.counts(adb, everything=True)
     assert (found["users"], found["book_requests"], found["larder_lists"]) == (1, 1, 1)
@@ -189,6 +199,18 @@ async def test_everything_leaves_only_the_tag_list(people, adb) -> None:
         text(
             "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
             " WHERE conname = 'fk_shops_updated_by_users'"
+        )
+    )
+    assert link == "FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL"
+    # A switch too: still off, and by no one now.
+    switched = (
+        await adb.execute(text("SELECT enabled, updated_by FROM site_switches WHERE key = 'dumps'"))
+    ).one()
+    assert tuple(switched) == (False, None)
+    link = await adb.scalar(
+        text(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+            " WHERE conname = 'fk_site_switches_updated_by_users'"
         )
     )
     assert link == "FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL"

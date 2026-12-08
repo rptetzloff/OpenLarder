@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { type Dumps, listDumps, size } from "../dumps";
+import { siteOpen } from "../siteOpen";
 
 // The whole public catalog to download, weekly, under the ODbL (dumps.py).
 document.title = "Open data · OpenLarder";
@@ -35,9 +36,11 @@ onMounted(async () => {
     </ul>
     <p>
       Private family collections and anything waiting for review are left out, and nothing about
-      accounts is included: a rating is the average and how many gave one, never who. To read a
-      little at a time, there's the
-      <a href="/api/docs">API</a> instead.
+      accounts is included: a rating is the average and how many gave one, never who.<template
+        v-if="siteOpen.api"
+      >
+        To read a little at a time, there's the <a href="/api/docs">API</a> instead.</template
+      >
     </p>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -58,7 +61,13 @@ onMounted(async () => {
         </p>
       </section>
       <p v-else class="status">
-        {{ dumps.available ? "The first one is on its way." : "Downloads aren't available yet." }}
+        {{
+          dumps.switched_off
+            ? "Downloads are switched off for now."
+            : dumps.available
+              ? "The first one is on its way."
+              : "Downloads aren't available yet."
+        }}
       </p>
 
       <h2>Using it</h2>

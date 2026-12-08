@@ -450,6 +450,7 @@ Contributors agree at signup that their contributions are licensed under the cho
 - API keys, rate limited, free tier
 - Periodic full data dumps so heavy users don't hammer the API
 - Write API later, gated by trust level
+- Both can be switched off from Admin, with no redeploy (*Ray, 2026-12-08: "we need the option to turn off the public dumps and api easily"*; #258, migration 0094; `switches.py`). The API off refuses every program, with a key or without, and the site's own pages and verified search crawlers go on reading it; a program made to look like a browser still can, so off closes the API and doesn't lock it. The dumps off builds and lists none; the files already built stay in the bucket, and anyone with a file's address can still download it until the bucket's public reading is turned off in Cloudflare. Each switch is in the edit history, and only an administrator undoes it.
 
 ## Tech stack
 

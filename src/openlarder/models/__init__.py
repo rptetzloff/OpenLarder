@@ -63,6 +63,7 @@ from openlarder.models.reports import Report
 from openlarder.models.requests import BookRequest, RequestVote
 from openlarder.models.shops import ProducerClick, ProducerIngredient, Shop
 from openlarder.models.suggestions import IngredientEmbedding, Suggestion
+from openlarder.models.switches import SiteSwitch
 from openlarder.models.takedowns import TakedownRequest
 from openlarder.models.usage import ApiUsage
 
@@ -135,6 +136,7 @@ __all__ = [
     "Revision",
     "Substitution",
     "Suggestion",
+    "SiteSwitch",
     "CuisineSuggestion",
     "Tag",
     "TakedownRequest",

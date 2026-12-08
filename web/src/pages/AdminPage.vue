@@ -5,6 +5,7 @@ import DietAvoids from "../components/DietAvoids.vue";
 import { type WikidataRun, checkWikidata } from "../authors";
 import { type BookSummary, listSources } from "../books";
 import { buildDump, size } from "../dumps";
+import { type SiteSwitch, listSwitches, setSwitch } from "../switches";
 import { fetchFlags } from "../flags";
 import { reportQueue } from "../reports";
 import { takedownQueue } from "../takedowns";
@@ -193,6 +194,49 @@ watch(
   },
   { immediate: true },
 );
+// The public API and the data dumps, on or off (switches.py). *Ray,
+// 2026-12-08: "turn off the public dumps and api easily".*
+const switchList = ref<SiteSwitch[] | null>(null);
+const switching = ref(false);
+const switchError = ref("");
+const switchSaid = ref("");
+const SWITCH_ABOUT: Record<SiteSwitch["key"], string> = {
+  api:
+    "Programs reading the catalog from elsewhere, with a key or without. Off, they're refused and the API's page says so; this site's own pages and search engines go on as before. A program made to look like a browser can still read it: off closes the API, it doesn't lock it.",
+  dumps:
+    "Off, no dump is built and none is listed on Open data. Those already built stay in the bucket, and anyone who kept a file's address can still download it until public reading is turned off on the bucket, in Cloudflare.",
+};
+// updated_at moves only when it's switched, so "since" holds; who is
+// unknown for the switch as it started, or once their account is gone.
+const switchWhen = (s: SiteSwitch) =>
+  `${s.enabled ? "On" : "Off"} since ${new Date(s.updated_at).toLocaleDateString(undefined, { dateStyle: "long" })}${s.updated_by ? `, switched by ${s.updated_by}` : ""}.`;
+async function loadSwitches() {
+  try {
+    switchList.value = await listSwitches();
+  } catch (e) {
+    switchError.value = e instanceof Error ? e.message : String(e);
+  }
+}
+async function flip(s: SiteSwitch, enabled: boolean) {
+  switching.value = true;
+  switchError.value = switchSaid.value = "";
+  try {
+    switchList.value = await setSwitch(s.key, enabled);
+    switchSaid.value = `${s.label}: ${enabled ? "on" : "off"}.`;
+  } catch (e) {
+    switchError.value = e instanceof Error ? e.message : String(e);
+    await loadSwitches();
+  } finally {
+    switching.value = false;
+  }
+}
+watch(
+  () => props.user?.may_run,
+  (yes) => {
+    if (yes) loadSwitches();
+  },
+  { immediate: true },
+);
 // A data dump now, rather than waiting for the week's (dumps.py).
 const dumping = ref(false);
 const dumped = ref("");
@@ -318,6 +362,35 @@ async function archiveAll() {
           {{ kit.recorded.toLocaleString() }} of {{ kit.recipes.toLocaleString() }}.
         </p>
         <p v-else class="status">No published recipes yet.</p>
+      </template>
+
+      <template v-if="user.may_run">
+        <h2 class="section-title">Open to everyone</h2>
+        <p v-if="!switchList && !switchError" class="status">Loading…</p>
+        <div v-else-if="switchList" class="tool-panels">
+          <section
+            v-for="s in switchList"
+            :key="s.key"
+            class="tool-panel"
+            :aria-labelledby="`switch-${s.key}-title`"
+          >
+            <h3 :id="`switch-${s.key}-title`">{{ s.label }}</h3>
+            <p class="muted">{{ SWITCH_ABOUT[s.key] }}</p>
+            <label class="check">
+              <input
+                type="checkbox"
+                :data-switch="s.key"
+                :checked="s.enabled"
+                :disabled="switching"
+                @change="flip(s, ($event.target as HTMLInputElement).checked)"
+              />
+              On<span class="visually-hidden">: {{ s.label }}</span>
+            </label>
+            <p class="muted">{{ switchWhen(s) }}</p>
+          </section>
+        </div>
+        <p v-if="switchSaid" class="status" aria-live="polite">{{ switchSaid }}</p>
+        <p v-if="switchError" class="error" role="alert">{{ switchError }}</p>
       </template>
 
       <h2 class="section-title">Catching up</h2>

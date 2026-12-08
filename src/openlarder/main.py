@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request, status
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
@@ -32,6 +33,7 @@ from openlarder import (
     history,
     pages,
     ratelimit,
+    switches,
     usage,
 )
 from openlarder.auth import SIGN_IN_COOKIE, WELCOME, Viewer
@@ -85,6 +87,9 @@ from openlarder.routers import (
 )
 from openlarder.routers import (
     history as history_routes,
+)
+from openlarder.routers import (
+    switches as switches_routes,
 )
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -157,7 +162,8 @@ app = FastAPI(
     version=__version__,
     description=api_description(),
     lifespan=lifespan,
-    docs_url="/api/docs",
+    # Its own route below, so it can say when the API is switched off.
+    docs_url=None,
     openapi_url="/api/openapi.json",
     # Limits /api reads from outside the site (ratelimit.py).
     dependencies=[Depends(rate_limit)],
@@ -191,6 +197,30 @@ class NoIndexApi:
 
 
 app.add_middleware(NoIndexApi)
+
+API_CLOSED_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenLarder's API is switched off</title>
+<style>body { font-family: system-ui, sans-serif; max-width: 40rem;
+margin: 2rem auto; padding: 0 1rem }</style></head>
+<body>
+<main><h1>OpenLarder's API is switched off</h1>
+<p>The public API isn't open for now. The catalog can still be read on
+<a href="/">openlarder.com</a>.</p></main>
+</body></html>
+"""
+
+
+@app.get("/api/docs", include_in_schema=False)
+async def api_docs(session: Session) -> Response:
+    """The API's documentation, or a page saying it's switched off
+    (switches.py)."""
+    if not await switches.is_on(session, "api"):
+        return HTMLResponse(API_CLOSED_PAGE, headers={"Cache-Control": "no-store"})
+    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="OpenLarder - Swagger UI")
+
+
 # An ad's click id, from a page's address into a cookie; nothing unless
 # OPENLARDER_AD_CLICKS is set (adclicks.py).
 app.add_middleware(adclicks.Middleware)
@@ -221,6 +251,7 @@ app.include_router(recipes.router)
 app.include_router(imports.router)
 app.include_router(covers.router)
 app.include_router(dumps_routes.router)
+app.include_router(switches_routes.router)
 app.include_router(equipment.router)
 app.include_router(equipment_lists.router)
 app.include_router(flags.router)

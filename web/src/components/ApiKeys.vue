@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { apiLimits, type ApiKey, type Limits, listKeys, makeKey, revokeKey } from "../apiKeys";
+import { siteOpen } from "../siteOpen";
 
 // Your API keys: make one (shown once), see when each was last used, revoke.
 const keys = ref<ApiKey[] | null>(null);
@@ -64,11 +65,15 @@ async function copy() {
 <template>
   <section class="tool-panel api-keys" aria-labelledby="keys-title">
     <h2 id="keys-title">API keys</h2>
-    <p class="muted">
+    <p v-if="siteOpen.api" class="muted">
       The <a href="/api/docs">public API</a> needs no key<template v-if="limits">
         ({{ said(limits.without_key) }})</template
       >; a key raises that<template v-if="limits"> to {{ said(limits.with_key) }}</template
       >. It reads what someone signed out sees, never your private collections.
+    </p>
+    <p v-else class="status" data-api-closed>
+      The public API is switched off for now, so no key works. Your keys are kept, and work again
+      when it's switched back on.
     </p>
     <p v-if="keys === null && !error" class="status">Loading…</p>
     <ul v-else-if="keys?.length" class="key-list">
