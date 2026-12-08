@@ -32,11 +32,14 @@ from sqlalchemy import Float, Text, case, cast, func, literal_column, select
 from openlarder import (
     allergen_rules,
     allergens,
+    edition_covers,
     equipment_rules,
     history,
     ingredients,
+    isbn,
     isbndb,
     isbndb_authors,
+    isbndb_editions,
     isbndb_titles,
     name_families,
     needs,
@@ -47,6 +50,7 @@ from openlarder import equipment as kit
 from openlarder.auth import AdminUser, ModeratorUser, SameOrigin
 from openlarder.db import Session
 from openlarder.models import (
+    Edition,
     Equipment,
     EquipmentOption,
     Ingredient,
@@ -61,6 +65,7 @@ from openlarder.models import (
     Tag,
     User,
 )
+from openlarder.routers.covers import Hardcover
 
 router = APIRouter(prefix="/api/suggestions", tags=["suggestions"])
 PAGE = 50
@@ -78,6 +83,7 @@ ACTIONABLE = {
     *TITLE_KINDS,
     equipment_rules.KIND,
     isbndb_authors.KIND,
+    isbndb_editions.KIND,
 }
 Kind = Literal[
     "merge",
@@ -90,6 +96,7 @@ Kind = Literal[
     "subtitle_case",
     "isbndb_title",
     "isbndb_author",
+    "isbndb_edition",
     "equipment",
 ]
 
@@ -155,6 +162,17 @@ class AuthorRef(BaseModel):
     missing: bool
 
 
+class EditionRef(BaseModel):
+    source_id: uuid.UUID
+    # The ISBN-13 ISBNdb lists, and how it says it's bound.
+    isbn13: str
+    # The book's title now; None if it has gone.
+    book: str | None = None
+    exists: bool
+    # Not an edition here yet, of this book or another.
+    missing: bool
+
+
 class EquipmentRef(BaseModel):
     id: uuid.UUID
     # Its name now, or the one it had when it was suggested, if it has gone.
@@ -200,6 +218,8 @@ class SuggestionOut(BaseModel):
     title: TitleRef | None = None
     # isbndb_author: the book, and the name ISBNdb gives it that ours don't.
     author: AuthorRef | None = None
+    # isbndb_edition: the book, and a printed ISBN ISBNdb lists for it.
+    edition: EditionRef | None = None
     # equipment: the recipe (as recipe), and the thing it probably needs.
     equipment: EquipmentRef | None = None
     # parent, from names (name_families.py): the family it is one of.
@@ -298,6 +318,18 @@ def _author_target(row: Suggestion) -> tuple[uuid.UUID, str, uuid.UUID] | None:
         return None
 
 
+def _edition_target(row: Suggestion) -> tuple[uuid.UUID, str] | None:
+    """An ISBNdb edition suggestion's book and ISBN; None if it doesn't
+    name them."""
+    p = row.proposal if isinstance(row.proposal, dict) else {}
+    if row.kind != isbndb_editions.KIND:
+        return None
+    try:
+        return uuid.UUID(str(p["source_id"])), isbn.normalise(str(p["isbn13"]))
+    except (KeyError, ValueError, isbn.InvalidIsbn):
+        return None
+
+
 def _joined(title: object, subtitle: object) -> str:
     return f"{title}: {subtitle}" if subtitle else str(title)
 
@@ -391,7 +423,9 @@ async def _visible(session, viewer: User, rows: list[Suggestion]) -> list[Sugges
         if tagged
         else set()
     )
-    titled = {t[0] for r in rows if (t := _title_target(r) or _author_target(r))}
+    titled = {
+        t[0] for r in rows if (t := _title_target(r) or _author_target(r) or _edition_target(r))
+    }
     # Not the moderator's own view of it: a private collection is hidden
     # from moderators already, and a book waiting for review isn't one
     # the rules read. Asked as someone signed out, both stay out.
@@ -422,7 +456,10 @@ async def _visible(session, viewer: User, rows: list[Suggestion]) -> list[Sugges
         for r in rows
         if not (hidden & set(_named(r)))
         and not ((t := _tag_target(r)) and t[0] in hidden_recipes)
-        and not ((s := _title_target(r) or _author_target(r)) and s[0] in hidden_sources)
+        and not (
+            (s := _title_target(r) or _author_target(r) or _edition_target(r))
+            and s[0] in hidden_sources
+        )
         and not ((e := _equipment_target(r)) and e[0] in hidden_needing)
     ]
 
@@ -555,6 +592,28 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
         if on_books
         else {}
     )
+    on_editions = {r.id: t for r in rows if (t := _edition_target(r))}
+    edition_books = list({t[0] for t in on_editions.values()} - set(books_now))
+    if edition_books:
+        books_now.update(
+            {
+                i: title
+                for i, title in await session.execute(
+                    select(Source.id, Source.title).where(Source.id.in_(edition_books))
+                )
+            }
+        )
+    isbns_here = (
+        set(
+            await session.scalars(
+                select(Edition.isbn13).where(
+                    Edition.isbn13.in_([t[1] for t in on_editions.values()])
+                )
+            )
+        )
+        if on_editions
+        else set()
+    )
     out = []
     for r in rows:
         p = r.proposal if isinstance(r.proposal, dict) else {}
@@ -662,6 +721,16 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 and record is not None
                 and name in isbndb_authors.missing(credits_now[source_id], record.authors),
             )
+        edition_ref = None
+        if r.id in on_editions:
+            source_id, isbn13 = on_editions[r.id]
+            edition_ref = EditionRef(
+                source_id=source_id,
+                isbn13=isbn13,
+                book=books_now.get(source_id),
+                exists=source_id in books_now,
+                missing=isbn13 not in isbns_here,
+            )
         out.append(
             SuggestionOut(
                 id=r.id,
@@ -684,6 +753,7 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 allergen=allergen_ref,
                 title=title_ref,
                 author=author_ref,
+                edition=edition_ref,
                 equipment=equipment_ref,
                 family=FamilyRef(
                     id=families[r.id],
@@ -701,6 +771,8 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                     if r.kind in TITLE_KINDS
                     else bool(author_ref and author_ref.exists and author_ref.missing)
                     if r.kind == isbndb_authors.KIND
+                    else bool(edition_ref and edition_ref.exists and edition_ref.missing)
+                    if r.kind == isbndb_editions.KIND
                     else bool(
                         recipe_ref and equipment_ref and recipe_ref.exists and equipment_ref.exists
                     )
@@ -864,6 +936,33 @@ async def _show_isbndb_author(session, row: Suggestion) -> None:
         record.authors_accepted = [*record.authors_accepted, target[1]]
 
 
+async def _add_isbndb_edition(session, row: Suggestion, hc: Hardcover) -> None:
+    """Add the ISBN ISBNdb lists as an edition of the book, with the ISBN
+    alone (isbndb_editions.py); then ask ISBNdb and Hardcover about it, as
+    for one added by hand. 409 if the book has gone or the ISBN is an
+    edition here now."""
+    target = _edition_target(row)
+    source = await session.get(Source, target[0], with_for_update=True) if target else None
+    if target is None or source is None or source.kind != "book":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This can't be accepted: its book has gone. Dismiss it."
+        )
+    if await session.scalar(select(Edition.id).where(Edition.isbn13 == target[1])):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This can't be accepted: that ISBN is an edition here already. Dismiss it.",
+        )
+    session.add(Edition(source_id=source.id, isbn13=target[1]))
+    # Decided before ISBNdb is asked: asking sweeps the book's suggestions,
+    # and one still open for an ISBN that's here now would go.
+    row.status = "accepted"
+    row.decided_at = func.now()
+    await session.flush()
+    await edition_covers.ask_for_isbn(
+        session, target[1], hc.token, hc.transport, hc.isbndb_key, hc.isbndb_transport
+    )
+
+
 async def _decide(session, admin: User, row: Suggestion, outcome: str) -> SuggestionOut:
     row.status = outcome
     row.decided_by = admin.id
@@ -919,7 +1018,11 @@ async def _needs_already(session, recipe_id: uuid.UUID, thing: Equipment) -> boo
 
 @router.post("/{suggestion_id}/accept", response_model=SuggestionOut, dependencies=[SameOrigin])
 async def accept(
-    suggestion_id: uuid.UUID, body: Accept, admin: ModeratorUser, session: Session
+    suggestion_id: uuid.UUID,
+    body: Accept,
+    admin: ModeratorUser,
+    session: Session,
+    hc: Hardcover,
 ) -> SuggestionOut:
     row = await _open_or_404(session, admin, suggestion_id)
     # Applied as the moderator's edit, marked with what suggested it.
@@ -961,6 +1064,9 @@ async def accept(
         return await _decide(session, admin, row, "accepted")
     if row.kind == isbndb_titles.KIND:
         await _show_isbndb_title(session, row)
+        return await _decide(session, admin, row, "accepted")
+    if row.kind == isbndb_editions.KIND:
+        await _add_isbndb_edition(session, row, hc)
         return await _decide(session, admin, row, "accepted")
     if row.kind == isbndb_authors.KIND:
         await _show_isbndb_author(session, row)
@@ -1234,12 +1340,14 @@ async def suggest_families(admin: AdminUser, session: Session) -> Suggested:
 async def suggest_titles(admin: AdminUser, session: Session) -> Suggested:
     """Suggest fixes to books' titles: capitals, and a lost apostrophe
     (title_rules.py); ISBNdb's titles that aren't plainly ours
-    (isbndb_titles.py); and authors ISBNdb names that ours don't
-    (isbndb_authors.py)."""
+    (isbndb_titles.py); authors ISBNdb names that ours don't
+    (isbndb_authors.py); and printed editions it lists that we don't have
+    (isbndb_editions.py)."""
     new = (
         await title_rules.sweep(session)
         + await isbndb_titles.sweep(session)
         + await isbndb_authors.sweep(session)
+        + await isbndb_editions.sweep(session)
     )
     await session.commit()
     return Suggested(suggested=new)

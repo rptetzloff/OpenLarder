@@ -234,7 +234,9 @@ dumps have. An author it names that our credits don't waits in
 Suggestions; accepted, the name is shown after ours on the book's pages
 and in the lists, never added to the credits (`isbndb_authors.py`). Its synopsis, page
 count, binding and (for a book not in English) language are shown on a
-book's page too. A book is looked up as it's added; Admin › Details and covers from ISBNdb
+book's page too. A printed edition it lists that we don't have waits in
+Suggestions; accepted, it's added as an edition of ours with the ISBN
+alone (`isbndb_editions.py`). A book is looked up as it's added; Admin › Details and covers from ISBNdb
 looks up the rest, 500 editions a press, 100 ISBNs a request. Without a
 key nothing is asked or shown.
 

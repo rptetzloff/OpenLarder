@@ -1086,6 +1086,15 @@ const SUGGESTED_ISBNDB_AUTHOR = `(() => {
   if (rows.join(" | ") !== "Book Asked About Its Title | ISBNdb names Oli Other") return "ISBNdb's author suggestion reads “" + rows.join(" | ") + "”";
   if (![...cards[0].querySelectorAll("button")].some((b) => words(b) === "Accept")) return "ISBNdb's author can't be accepted";
 })()`;
+const PICK_ISBNDB_EDITIONS = `(() => { const s = document.querySelector("#suggestion-kind"); s.value = "isbndb_edition"; s.dispatchEvent(new Event("change")); })()`;
+const SUGGESTED_ISBNDB_EDITION = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const cards = [...document.querySelectorAll(".suggestion-cards > li")];
+  if (cards.length !== 1 || words(cards[0].querySelector("h2")) !== "Add this edition to the book?") return "Kept to ISBNdb's editions, the list shows: " + cards.map((c) => words(c.querySelector("h2"))).join(" | ");
+  const rows = [...cards[0].querySelectorAll(".title-change > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));
+  if (rows.join(" | ") !== "Book Asked About Its Title | ISBN 9780000000019") return "ISBNdb's edition suggestion reads “" + rows.join(" | ") + "”";
+  if (![...cards[0].querySelectorAll("button")].some((b) => words(b) === "Accept")) return "ISBNdb's edition can't be accepted";
+})()`;
 
 const SUGGESTED_FAMILY = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
@@ -2754,6 +2763,7 @@ function pages(s) {
     [`/recipes/${s.isbndbRecipe}`, null, { phone: true, expect: NAMED_AS_SHOWN }],
     ["/admin/suggestions", "admin", { phone: true, then: PICK_ISBNDB_TITLES, expect: onPhone(SUGGESTED_ISBNDB_TITLE) }],
     ["/admin/suggestions", "admin", { phone: true, then: PICK_ISBNDB_AUTHORS, expect: onPhone(SUGGESTED_ISBNDB_AUTHOR) }],
+    ["/admin/suggestions", "admin", { phone: true, then: PICK_ISBNDB_EDITIONS, expect: onPhone(SUGGESTED_ISBNDB_EDITION) }],
     [`/sources/${s.book.id}/recipes/new`, "admin"],
     [`/sources/${s.show.id}/recipes/new`, "admin"],
     [`/sources/${s.box.id}/recipes/new`, "cook"],

@@ -16,7 +16,9 @@ store it "to the extent necessary to operate your Subscriber Products for
 the duration of the subscription". So:
 
 - its records are kept apart, in isbndb_records (models/isbndb.py), and
-  nothing of them is copied into a book's own fields;
+  nothing of them is copied into a book's own fields, but for one thing a
+  moderator decides: an ISBN it lists, accepted as an edition of ours
+  (isbndb_editions.py; *Ray, 2026-12-08: "only the ISBN"*);
 - they are in no data dump, and no answer to a program reading the public
   API: only the site's own pages are given them (shown_to_site, set by
   ratelimit.py). What tells a page from a program is a header a program
@@ -44,11 +46,12 @@ import html
 import logging
 import re
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx2
 from sqlalchemy import delete, update
 
+from openlarder import isbn
 from openlarder.models import Edition, IsbndbRecord, Suggestion
 
 log = logging.getLogger(__name__)
@@ -86,6 +89,8 @@ class Record:
     # language's code as ISBNdb gives it ("eng").
     synopsis: str | None = None
     language: str | None = None
+    # The other printed editions' ISBN-13s it lists (print_isbns).
+    other_isbns: list[str] = field(default_factory=list)
 
 
 def _text(value) -> str | None:
@@ -115,7 +120,35 @@ def record(book: dict) -> Record:
         image_url=image if image and image.startswith(IMAGES) else None,
         synopsis=synopsis(book.get("synopsis")),
         language=_text(book.get("language")),
+        other_isbns=print_isbns(book.get("other_isbns"), book.get("isbn13")),
     )
+
+
+# Bindings that aren't print: an edition here is what a recipe's page
+# number is of, and these have no fixed pages. *Ray, 2026-12-08, asked
+# when 174 of the 205 other ISBNs on the live books were eBooks: "Print
+# only".*
+NOT_PRINT = ("ebook", "kindle", "audio", "cd", "mp3", "digital", "online")
+
+
+def print_isbns(others, own: str | None = None) -> list[str]:
+    """The ISBN-13s of the other editions ISBNdb lists that are printed,
+    once each, in its order; not its own, nor one that isn't an ISBN. One
+    with no binding said is counted as printed: 4 of the 31 live."""
+    out: list[str] = []
+    for other in others if isinstance(others, list) else []:
+        if not isinstance(other, dict):
+            continue
+        binding = str(other.get("binding") or "").lower()
+        if any(word in binding for word in NOT_PRINT):
+            continue
+        try:
+            found = isbn.normalise(str(other.get("isbn") or ""))
+        except isbn.InvalidIsbn:
+            continue
+        if found != own and found not in out:
+            out.append(found)
+    return out
 
 
 # A language's name for its code, as ISBNdb gives either kind ("eng",
@@ -271,12 +304,15 @@ async def fetch_cover(
 
 async def forget(session) -> int:
     """Every record deleted (and with them the authors accepted from them),
-    every suggestion of its titles and authors (decided or not, since they
-    hold them), and every cover chosen as ISBNdb's back to the
-    usual: for when the subscription ends. How many records went."""
+    every suggestion of its titles, authors and editions (decided or not,
+    since they hold them; an edition added from one is ours, and stays),
+    and every cover chosen as ISBNdb's back to the usual: for when the
+    subscription ends. How many records went."""
     gone = (await session.execute(delete(IsbndbRecord))).rowcount
     await session.execute(
-        delete(Suggestion).where(Suggestion.kind.in_(("isbndb_title", "isbndb_author")))
+        delete(Suggestion).where(
+            Suggestion.kind.in_(("isbndb_title", "isbndb_author", "isbndb_edition"))
+        )
     )
     await session.execute(
         update(Edition).where(Edition.cover_choice == "isbndb").values(cover_choice=None)

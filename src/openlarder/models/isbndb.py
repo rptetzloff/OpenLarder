@@ -50,6 +50,11 @@ class IsbndbRecord(Base):
     # The publisher's description, as plain paragraphs (isbndb.synopsis),
     # and the language's code as ISBNdb gives it; migration 0098.
     synopsis: Mapped[str | None] = mapped_column(Text)
+    # The other printed editions' ISBN-13s it lists (isbndb.print_isbns,
+    # isbndb_editions.py, migration 0099).
+    other_isbns: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'")
+    )
     language: Mapped[str | None] = mapped_column(Text)
     # A moderator accepted showing this title, one that waits to be asked
     # about (isbndb_titles.py, migration 0096); cleared when the title or

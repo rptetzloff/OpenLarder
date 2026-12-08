@@ -2197,9 +2197,21 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             - [ ] Ray: after the deploy, press Admin › Details and covers
               from ISBNdb once: the books asked about before have no
               synopsis or language stored until they're asked again.
-          - [ ] Its other ISBNs for a book (170 of the 239) suggested as
-            editions to add, checked against Open Library: only the ISBN
-            comes from it. *Ray, 2026-12-08.*
+          - [x] Its other ISBNs for a book suggested as editions to add:
+            only the ISBN comes from it (#265, migration 0099,
+            `isbndb_editions.py`). *Ray, 2026-12-08.* Print only: 174 of
+            the 205 on the live books were eBooks, which have no page
+            numbers (*Ray, asked: "Print only"*). ~~checked against Open
+            Library~~: Open Library put 16 of the 31 printed ones under
+            another work than the book's, and *Ray: "OpenLibrary is
+            fucking bullshit with respect to this information"*, so the
+            moderator decides. Accepting adds an edition with the ISBN
+            alone, then asks ISBNdb and Hardcover about it.
+            - [ ] Ray: after the deploy, press Admin › Details and covers
+              from ISBNdb once more: the ISBNs are stored as each book is
+              asked again.
+            - [ ] An ISBN that's an edition of another book here isn't
+              suggested; two books ISBNdb says are one aren't pointed out.
           - [ ] Its subjects and genres as cuisine or diet tag
             suggestions; one accepted is ours, a moderator's judgment.
             *Ray, 2026-12-08.*

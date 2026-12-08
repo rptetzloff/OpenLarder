@@ -368,6 +368,13 @@ watch(allowed, (yes) => {
           form.
         </p>
         <p>
+          A printed edition ISBNdb lists for a book that isn't here is suggested too: eBooks aren't,
+          having no page numbers. Nothing checks it's the same book, so look at the ISBN before
+          accepting: a revised edition, or one with another title, has its own. Accepting adds an
+          edition with that ISBN alone; ISBNdb is then asked about it, as for one added by hand.
+          Dismissed, it isn't suggested for that book again.
+        </p>
+        <p>
           Equipment is suggested for a recipe with none recorded, from its title (“gelato”: an ice
           cream maker), its tags and its book. Accepting adds it to what the recipe needs, and
           leaves the recipe saying that may not be all. Check each: a grilled cheese needs no grill.
