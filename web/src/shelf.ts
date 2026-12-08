@@ -24,6 +24,9 @@ export interface ShelfBook {
   host: string | null;
   title: string;
   subtitle: string | null;
+  // ISBNdb's, shown in place of ours (books.ts, shownTitle).
+  isbndb_title?: string | null;
+  isbndb_subtitle?: string | null;
   authors: string[];
   cover_url: string | null;
   editions: number;

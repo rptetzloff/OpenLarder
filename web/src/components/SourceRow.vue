@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { type BookSummary, KIND_NAMES } from "../books";
+import { type BookSummary, KIND_NAMES, shownTitle } from "../books";
 import SourceCover from "./SourceCover.vue";
 
 // The home page's sources, as one row that scrolls sideways (Ray's cleanup
@@ -76,12 +76,12 @@ function byline(s: BookSummary) {
           <a :href="`/sources/${s.id}`" class="cover-card">
             <SourceCover
               :src="s.cover_url"
-              :title="s.title"
+              :title="shownTitle(s).title"
               :byline="s.authors.join(', ') || s.host"
               :kind="s.kind"
             />
             <span class="kind">{{ KIND_NAMES[s.kind] }}</span>
-            <strong>{{ s.title }}</strong>
+            <strong>{{ shownTitle(s).title }}</strong>
             <span class="byline">{{ byline(s) }}</span>
           </a>
         </li>

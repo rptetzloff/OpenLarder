@@ -21,6 +21,7 @@ import {
   kindPlural,
   type MineChoice,
   listSources,
+  shownTitle,
 } from "../books";
 import type { Me } from "../me";
 import { type Shelf, myShelves } from "../shelf";
@@ -620,7 +621,7 @@ async function add(into: string | null = null) {
         <label v-if="choosing && book.kind === 'book'" class="check choose-book"
           ><input v-model="ticked" type="checkbox" :value="book.id" /> Check<span
             class="visually-hidden"
-            >: {{ book.title }}</span
+            >: {{ shownTitle(book).title }}</span
           ></label
         >
         <!-- Not a book, so not for a shelf: the row kept empty, so its
@@ -629,7 +630,7 @@ async function add(into: string | null = null) {
         <a :href="`/sources/${book.id}`" class="cover-card">
           <SourceCover
             :src="book.cover_url"
-            :title="book.title"
+            :title="shownTitle(book).title"
             :byline="book.authors.join(', ') || book.host"
             :kind="book.kind"
             :eager="i < FIRST_ROW"
@@ -638,7 +639,7 @@ async function add(into: string | null = null) {
             >{{ KIND_NAMES[book.kind] ?? "source"
             }}<template v-if="book.year"> · {{ book.year }}</template></span
           >
-          <strong>{{ book.title }}</strong>
+          <strong>{{ shownTitle(book).title }}</strong>
           <span v-if="book.authors.length" class="byline">{{ book.authors.join(", ") }}</span>
           <span v-else-if="book.host" class="byline">{{ book.host }}</span>
           <span class="byline"

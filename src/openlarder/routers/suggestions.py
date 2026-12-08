@@ -35,6 +35,8 @@ from openlarder import (
     equipment_rules,
     history,
     ingredients,
+    isbndb,
+    isbndb_titles,
     name_families,
     needs,
     title_rules,
@@ -49,6 +51,7 @@ from openlarder.models import (
     Ingredient,
     IngredientAllergen,
     IngredientOption,
+    IsbndbRecord,
     Recipe,
     RecipeTag,
     Source,
@@ -61,7 +64,11 @@ from openlarder.models import (
 router = APIRouter(prefix="/api/suggestions", tags=["suggestions"])
 PAGE = 50
 # What accepting can do; line fixes wait for Workflow 3 and a page of their own.
-ACTIONABLE = {"merge", "parent", "tag", "allergen", *title_rules.KINDS, equipment_rules.KIND}
+# In place of ISBNdb's title, to anything but the site's own pages.
+WITHHELD = "(ISBNdb's title: shown on the site only)"
+# A book's title, by the rules or from ISBNdb.
+TITLE_KINDS = (*title_rules.KINDS, isbndb_titles.KIND)
+ACTIONABLE = {"merge", "parent", "tag", "allergen", *TITLE_KINDS, equipment_rules.KIND}
 Kind = Literal[
     "merge",
     "parent",
@@ -71,6 +78,7 @@ Kind = Literal[
     "title_case",
     "title_apostrophe",
     "subtitle_case",
+    "isbndb_title",
     "equipment",
 ]
 
@@ -239,12 +247,28 @@ def _title_target(row: Suggestion) -> tuple[uuid.UUID, str, str] | None:
     """A title suggestion's source, the title it had and the one proposed;
     None if it doesn't name them."""
     p = row.proposal if isinstance(row.proposal, dict) else {}
-    if row.kind not in title_rules.KINDS:
+    if row.kind not in TITLE_KINDS:
         return None
     try:
+        if row.kind == isbndb_titles.KIND:
+            # Title and subtitle together: ISBNdb's may split them otherwise.
+            return (
+                uuid.UUID(str(p["source_id"])),
+                _joined(p["title_now"], p.get("subtitle_now")),
+                _joined(p["title"], p.get("subtitle")),
+            )
         return uuid.UUID(str(p["source_id"])), str(p["title_now"]), str(p["title"])
     except (KeyError, ValueError):
         return None
+
+
+def _joined(title: object, subtitle: object) -> str:
+    return f"{title}: {subtitle}" if subtitle else str(title)
+
+
+def _now_field(kind: str) -> str:
+    """What of a book's title now a kind of suggestion was made against."""
+    return "both" if kind == isbndb_titles.KIND else title_rules.field(kind)
 
 
 def _equipment_target(row: Suggestion) -> tuple[uuid.UUID, uuid.UUID] | None:
@@ -461,7 +485,7 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
     on_sources = {r.id: t for r in rows if (t := _title_target(r))}
     # Each source's title and subtitle, as they are now.
     titles_now = {
-        source_id: {"title": title, "subtitle": subtitle}
+        source_id: {"title": title, "subtitle": subtitle, "both": _joined(title, subtitle)}
         for source_id, title, subtitle in (
             await session.execute(
                 select(Source.id, Source.title, Source.subtitle).where(
@@ -551,13 +575,16 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
         title_ref = None
         if r.id in on_sources:
             source_id, was, proposed = on_sources[r.id]
+            # ISBNdb's, to the site's own pages only (isbndb.py).
+            if r.kind == isbndb_titles.KIND and not isbndb.shown_to_site.get():
+                proposed = WITHHELD
             title_ref = TitleRef(
                 source_id=source_id,
                 was=was,
                 proposed=proposed,
                 exists=source_id in titles_now,
                 unchanged=source_id in titles_now
-                and titles_now[source_id][title_rules.field(r.kind)] == was,
+                and titles_now[source_id][_now_field(r.kind)] == was,
                 book=titles_now[source_id]["title"] if source_id in titles_now else None,
             )
         out.append(
@@ -595,7 +622,7 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 actionable=r.kind in ACTIONABLE
                 and (
                     bool(title_ref and title_ref.exists and title_ref.unchanged)
-                    if r.kind in title_rules.KINDS
+                    if r.kind in TITLE_KINDS
                     else bool(
                         recipe_ref and equipment_ref and recipe_ref.exists and equipment_ref.exists
                     )
@@ -692,6 +719,49 @@ async def _change_title(session, row: Suggestion) -> None:
     setattr(source, which, target[2])
 
 
+async def _show_isbndb_title(session, row: Suggestion) -> None:
+    """Show ISBNdb's title on the book's pages, as an ISBNdb title
+    suggestion says (isbndb_titles.py): our own title isn't changed. 409 if
+    the book has gone, or its title or ISBNdb's has changed since."""
+    p = row.proposal if isinstance(row.proposal, dict) else {}
+    target = _title_target(row)
+    source = await session.get(Source, target[0]) if target else None
+    if target is None or source is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This can't be accepted: its book has gone. Dismiss it."
+        )
+    if _joined(source.title, source.subtitle) != target[1]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This can't be accepted: the title has changed since it was suggested. Dismiss it.",
+        )
+    try:
+        record = await session.get(
+            IsbndbRecord, uuid.UUID(str(p["edition_id"])), with_for_update=True
+        )
+    except (KeyError, ValueError):
+        record = None
+    asked = (
+        isbndb_titles.to_suggest(
+            source.title,
+            source.subtitle,
+            record.title,
+            record.subtitle,
+            source.title_by_person,
+            False,
+        )
+        if record
+        else None
+    )
+    if asked is None or (asked.title, asked.subtitle) != (p.get("title"), p.get("subtitle")):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This can't be accepted: ISBNdb's title has changed since it was suggested. "
+            "Dismiss it.",
+        )
+    record.title_accepted = True
+
+
 async def _decide(session, admin: User, row: Suggestion, outcome: str) -> SuggestionOut:
     row.status = outcome
     row.decided_by = admin.id
@@ -786,6 +856,9 @@ async def accept(
         # whether that's all: the rule knew one thing (Ray's equipment
         # spec, 2026-11-15). Needed already, there's nothing to add.
         await needs.add(session, recipe, thing)
+        return await _decide(session, admin, row, "accepted")
+    if row.kind == isbndb_titles.KIND:
+        await _show_isbndb_title(session, row)
         return await _decide(session, admin, row, "accepted")
     if row.kind in title_rules.KINDS:
         await _change_title(session, row)
@@ -1055,7 +1128,8 @@ async def suggest_families(admin: AdminUser, session: Session) -> Suggested:
 @router.post("/titles", response_model=Suggested, dependencies=[SameOrigin])
 async def suggest_titles(admin: AdminUser, session: Session) -> Suggested:
     """Suggest fixes to books' titles: capitals, and a lost apostrophe
-    (title_rules.py)."""
-    new = await title_rules.sweep(session)
+    (title_rules.py); and ISBNdb's titles that aren't plainly ours
+    (isbndb_titles.py)."""
+    new = await title_rules.sweep(session) + await isbndb_titles.sweep(session)
     await session.commit()
     return Suggested(suggested=new)

@@ -159,6 +159,9 @@ class Source(Reviewed, Timestamps, Base):
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     title: Mapped[str] = mapped_column(Text, nullable=False)
     subtitle: Mapped[str | None] = mapped_column(Text)
+    # A person set the title or subtitle by hand, so it's shown rather than
+    # ISBNdb's (isbndb_titles.py, migration 0096).
+    title_by_person: Mapped[bool] = mapped_column(nullable=False, server_default=false())
     open_library_work_id: Mapped[str | None] = mapped_column(Text, unique=True)
     # Who added it, from migration 0041: a contributor's waits for review.
     created_by: Mapped[uuid.UUID | None] = mapped_column(
@@ -280,6 +283,10 @@ class Edition(Timestamps, Base):
     isbn13: Mapped[str | None] = mapped_column(Text, unique=True)
     publisher: Mapped[str | None] = mapped_column(Text)
     published_year: Mapped[int | None] = mapped_column(SmallInteger)
+    # A person set it by hand, so it's shown rather than ISBNdb's
+    # (isbndb_titles.py, migration 0096).
+    publisher_by_person: Mapped[bool] = mapped_column(nullable=False, server_default=false())
+    published_year_by_person: Mapped[bool] = mapped_column(nullable=False, server_default=false())
     open_library_edition_id: Mapped[str | None] = mapped_column(Text, unique=True)
     # An object-store key, not a URL, so the bucket can move. Unused until
     # covers are stored; until then they are shown from Open Library.

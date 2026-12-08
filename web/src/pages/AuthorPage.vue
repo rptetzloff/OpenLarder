@@ -19,7 +19,7 @@ import {
   saveAuthor,
   setWikidata,
 } from "../authors";
-import { KIND_NAMES } from "../books";
+import { KIND_NAMES, shownTitle } from "../books";
 import type { Me } from "../me";
 
 const props = defineProps<{ id: string; user: Me | null | undefined }>();
@@ -209,8 +209,8 @@ onMounted(load);
         <ul class="cover-grid">
           <li v-for="b in author.sources" :key="b.id">
             <a :href="`/sources/${b.id}`" class="cover-card">
-              <SourceCover :src="b.cover_url" :title="b.title" :byline="author.name" />
-              <strong>{{ b.title }}</strong>
+              <SourceCover :src="b.cover_url" :title="shownTitle(b).title" :byline="author.name" />
+              <strong>{{ shownTitle(b).title }}</strong>
               <span class="byline">
                 {{ b.recipes.toLocaleString() }} {{ b.recipes === 1 ? "recipe" : "recipes"
                 }}{{ roles(b.roles) ? ` · ${roles(b.roles)}` : "" }}

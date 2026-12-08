@@ -95,6 +95,34 @@ WITH s AS (
 INSERT INTO editions (source_id, open_library_cover_id)
 SELECT id, CASE title WHEN 'Picture on the Cover' THEN 1 ELSE 2 END FROM s;
 
+-- Two books ISBNdb was asked about, as asking it leaves them (nothing in
+-- the check asks it): one whose title ISBNdb has in better capitals, which
+-- its pages show at once, with ISBNdb's long subtitle, publisher and year;
+-- and one whose ISBNdb title isn't plainly ours, waiting in Suggestions
+-- (isbndb_titles.py).
+WITH s AS (
+  INSERT INTO sources (title) VALUES ('Shown From Isbndb'), ('Asked About Its Title')
+  RETURNING id, title
+), e AS (
+  INSERT INTO editions (source_id) SELECT id FROM s RETURNING id, source_id
+)
+INSERT INTO isbndb_records (edition_id, found, title, subtitle, publisher, published_year, authors)
+SELECT e.id, true,
+  CASE s.title WHEN 'Shown From Isbndb' THEN 'Shown from ISBNdb' ELSE 'Another Almanac Entirely' END,
+  CASE s.title WHEN 'Shown From Isbndb'
+    THEN 'Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph and Other Bakes' END,
+  'Harbour Press', 2021, '{}'
+FROM e JOIN s ON s.id = e.source_id;
+INSERT INTO suggestions (kind, target, proposal, reason, model, prompt_version)
+SELECT 'isbndb_title', jsonb_build_object('source_id', s.id::text),
+  jsonb_build_object('source_id', s.id::text, 'edition_id', e.id::text,
+    'title_now', s.title, 'subtitle_now', NULL, 'title', 'Another Almanac Entirely',
+    'subtitle', NULL, 'run_on', false),
+  'ISBNdb''s title isn''t plainly ours: it may be another book, or another name for it.',
+  'rules', 'isbndb-titles-v1'
+FROM sources s JOIN editions e ON e.source_id = s.id
+WHERE s.title = 'Asked About Its Title';
+
 -- Foods, and links suggested to them, as FoodData Central's load and
 -- fdc_match.py leave them (nothing in the API adds a food): for Ingredient
 -- links, and for linking an ingredient by hand on its own page. The

@@ -352,6 +352,13 @@ watch(allowed, (yes) => {
           accepted at once, once you've looked it over.
         </p>
         <p>
+          A book's title from ISBNdb is shown on its pages at once where it's plainly ours with
+          better capitals or punctuation. One that isn't plainly ours (it may be another book), or
+          that runs its subtitle on with nothing between, is suggested here instead. Accepting shows
+          ISBNdb's on the book's pages; ours stays as it is, and is what the API and the data
+          downloads have. Dismissed, it isn't suggested again while ISBNdb says the same.
+        </p>
+        <p>
           Equipment is suggested for a recipe with none recorded, from its title (“gelato”: an ice
           cream maker), its tags and its book. Accepting adds it to what the recipe needs, and
           leaves the recipe saying that may not be all. Check each: a grilled cheese needs no grill.

@@ -12,6 +12,10 @@ export interface BookSummary {
   host: string | null;
   title: string;
   subtitle: string | null;
+  // ISBNdb's, shown in place of ours on the site's pages (isbndb_titles.py);
+  // null where ours is shown. With a title, the subtitle is ISBNdb's too.
+  isbndb_title?: string | null;
+  isbndb_subtitle?: string | null;
   authors: string[];
   cover_url: string | null;
   editions: number;
@@ -28,6 +32,10 @@ export interface Edition {
   isbn13: string | null;
   publisher: string | null;
   published_year: number | null;
+  // What to show in place of those two, ISBNdb's where a person hasn't set
+  // ours (isbndb_titles.py); null where ours are shown.
+  shown_publisher?: string | null;
+  shown_published_year?: number | null;
   cover_url: string | null;
   // The covers it could show, and a moderator's choice of them, none for the
   // usual: Hardcover's where it has one, else Open Library's
@@ -41,6 +49,24 @@ export interface Edition {
   // Where to buy it; none until an affiliate ID is set.
   buy: BuyLink[];
 }
+
+// The title and subtitle a page shows: ISBNdb's in place of ours where the
+// API gives one (isbndb_titles.py), else ours.
+export function shownTitle(b: {
+  title: string;
+  subtitle: string | null;
+  isbndb_title?: string | null;
+  isbndb_subtitle?: string | null;
+}): { title: string; subtitle: string | null } {
+  return b.isbndb_title
+    ? { title: b.isbndb_title, subtitle: b.isbndb_subtitle ?? null }
+    : { title: b.title, subtitle: b.subtitle };
+}
+
+// An edition's publisher and year as shown: ISBNdb's where the API gives
+// them, else ours.
+export const shownPublisher = (e: Edition) => e.shown_publisher ?? e.publisher;
+export const shownYear = (e: Edition) => e.shown_published_year ?? e.published_year;
 
 export type CoverChoice = "isbndb" | "open_library" | "hardcover" | "none" | null;
 
@@ -70,8 +96,12 @@ export interface Book {
   host: string | null;
   // A website behind a subscription: linked, never copied.
   paywalled: boolean;
+  // Ours, which the edit form changes; isbndb_title is what pages show in
+  // its place, with its subtitle, where there's one (isbndb_titles.py).
   title: string;
   subtitle: string | null;
+  isbndb_title?: string | null;
+  isbndb_subtitle?: string | null;
   open_library_url: string | null;
   // credited_as is what's stored (the edit form's); name is what to show.
   credits: { author_id: string; credited_as: string; name: string; role: string }[];

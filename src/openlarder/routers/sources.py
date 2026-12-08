@@ -27,6 +27,7 @@ from openlarder import (
     history,
     isbn,
     isbndb,
+    isbndb_titles,
     linking,
     openlibrary,
     references,
@@ -88,6 +89,10 @@ class BookSummary(BaseModel):
     host: str | None
     title: str
     subtitle: str | None
+    # ISBNdb's, shown in place of ours on the site's pages (isbndb_titles.py);
+    # none for a program, and none where ours is shown.
+    isbndb_title: str | None = None
+    isbndb_subtitle: str | None = None
     authors: list[str]
     cover_url: str | None
     editions: int
@@ -112,6 +117,11 @@ class EditionOut(BaseModel):
     isbn13: str | None
     publisher: str | None
     published_year: int | None
+    # What the site's pages show in place of those two, from ISBNdb where a
+    # person hasn't set ours (isbndb_titles.py); none for a program, and
+    # none where ours are shown.
+    shown_publisher: str | None = None
+    shown_published_year: int | None = None
     cover_url: str | None
     # The covers it could show, for a moderator's choice (edition_covers.py):
     # Open Library's, Hardcover's and ISBNdb's (to the site's pages only,
@@ -196,6 +206,11 @@ class Book(BaseModel):
     tags: list[TagOut] = []
     title: str
     subtitle: str | None
+    # ISBNdb's, shown in place of ours on the site's pages (isbndb_titles.py);
+    # none for a program, and none where ours is shown. The edit form has
+    # ours: what the API and the dumps have.
+    isbndb_title: str | None = None
+    isbndb_subtitle: str | None = None
     open_library_url: str | None
     credits: list[Credit]
     editions: list[EditionOut]
@@ -508,6 +523,9 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
         # The newest edition with a cover stands for the book.
         if covers.get(source_id) is None:
             covers[source_id] = edition_covers.url(edition_id, ol_cover, hc_cover, choice, ib_cover)
+    shown = await isbndb_titles.titles(
+        session, [(w.id, w.title, w.subtitle, w.title_by_person) for w in works if w.kind == "book"]
+    )
     return [
         BookSummary(
             id=w.id,
@@ -515,6 +533,8 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
             host=w.host,
             title=w.title,
             subtitle=w.subtitle,
+            isbndb_title=shown[w.id][0] if w.id in shown else None,
+            isbndb_subtitle=shown[w.id][1] if w.id in shown else None,
             authors=names.get(w.id, []),
             cover_url=covers.get(w.id),
             editions=counts.get(w.id, 0),
@@ -646,6 +666,14 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         .limit(TOP_INGREDIENTS)
     )
     isbndb_images = await edition_covers.isbndb_images(session, [e.id for e in editions])
+    shown = (
+        await isbndb_titles.titles(
+            session, [(work.id, work.title, work.subtitle, work.title_by_person)]
+        )
+        if work.kind == "book"
+        else {}
+    ).get(work.id)
+    details = await isbndb_titles.details(session, editions)
     return Book(
         id=work.id,
         kind=work.kind,
@@ -666,6 +694,8 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         shared_with=await _shared_with(session, work, viewer),
         title=work.title,
         subtitle=work.subtitle,
+        isbndb_title=shown[0] if shown else None,
+        isbndb_subtitle=shown[1] if shown else None,
         tags=await source_tags(session, work.id),
         open_library_url=(
             openlibrary.work_url(work.open_library_work_id) if work.open_library_work_id else None
@@ -686,6 +716,8 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
                 isbn13=e.isbn13,
                 publisher=e.publisher,
                 published_year=e.published_year,
+                shown_publisher=details[e.id][0] if e.id in details else None,
+                shown_published_year=details[e.id][1] if e.id in details else None,
                 cover_url=edition_covers.of(e, isbndb_images.get(e.id)),
                 open_library_cover_url=_cover(e.open_library_cover_id),
                 hardcover_cover_url=(
@@ -854,6 +886,7 @@ async def _check_title(session, source_id: uuid.UUID) -> None:
     rules read once it's approved (routers/review.py)."""
     await session.flush()
     await title_rules.sweep(session, only=[source_id])
+    await isbndb_titles.sweep(session, only=[source_id])
 
 
 async def _mark_new(session, user: User, source_id: uuid.UUID) -> None:

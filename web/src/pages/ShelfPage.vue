@@ -4,7 +4,7 @@ import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
 import SourceCover from "../components/SourceCover.vue";
 import type { Me } from "../me";
-import { type CuisineCount, listSources } from "../books";
+import { type CuisineCount, listSources, shownTitle } from "../books";
 import {
   type Shelf,
   type ShelfBook,
@@ -39,7 +39,8 @@ const newShelf = ref("");
 function matching(books: ShelfBook[]) {
   const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
   return books.filter((b) => {
-    const text = [b.title, b.subtitle, ...b.authors].join(" ").toLowerCase();
+    // What's shown is found too, ISBNdb's title where it's shown.
+    const text = [b.title, b.subtitle, b.isbndb_title, b.isbndb_subtitle, ...b.authors].join(" ").toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
@@ -344,16 +345,16 @@ watch(
                 <li v-for="b in matching(inState(s, part))" :key="b.id">
                   <label v-if="moving && s.mine" class="check choose-book"
                     ><input v-model="checked" type="checkbox" :value="`${s.id}:${b.id}`" />
-                    Check<span class="visually-hidden">: {{ b.title }}</span></label
+                    Check<span class="visually-hidden">: {{ shownTitle(b).title }}</span></label
                   >
                   <a :href="`/sources/${b.id}`" class="cover-card">
                     <SourceCover
                       :src="b.cover_url"
-                      :title="b.title"
+                      :title="shownTitle(b).title"
                       :byline="b.authors.join(', ')"
                       :kind="b.kind"
                     />
-                    <strong>{{ b.title }}</strong>
+                    <strong>{{ shownTitle(b).title }}</strong>
                     <span v-if="b.authors.length" class="byline">{{ b.authors.join(", ") }}</span>
                     <span v-if="b.editions > 1 && editionLabel(b)" class="byline"
                       >{{ s.mine ? "Yours" : "Theirs" }}: {{ editionLabel(b) }}</span
@@ -372,7 +373,7 @@ watch(
                       @click="setState(s, b, 'ordered')"
                     >
                       {{ s.mine ? "I've ordered it" : "They've ordered it"
-                      }}<span class="visually-hidden">: {{ b.title }}</span>
+                      }}<span class="visually-hidden">: {{ shownTitle(b).title }}</span>
                     </button>
                     <button
                       v-if="part !== 'have'"
@@ -383,7 +384,7 @@ watch(
                     >
                       {{
                         part === "ordered" ? "Arrived" : s.mine ? "I have it now" : "They have it now"
-                      }}<span class="visually-hidden">: {{ b.title }}</span>
+                      }}<span class="visually-hidden">: {{ shownTitle(b).title }}</span>
                     </button>
                     <button
                       type="button"
@@ -391,7 +392,7 @@ watch(
                       :disabled="busy"
                       @click="remove(s, b)"
                     >
-                      Take off<span class="visually-hidden">{{ " " + b.title }}</span>
+                      Take off<span class="visually-hidden">{{ " " + shownTitle(b).title }}</span>
                     </button>
                   </div>
                 </li>

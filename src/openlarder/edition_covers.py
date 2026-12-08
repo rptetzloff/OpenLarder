@@ -26,7 +26,7 @@ import httpx2
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openlarder import hardcover, isbndb, openlibrary
+from openlarder import hardcover, isbndb, isbndb_titles, openlibrary
 from openlarder.models import Edition, IsbndbRecord, Source
 
 log = logging.getLogger(__name__)
@@ -157,6 +157,11 @@ async def ask_isbndb(
         record = found.get(isbn13)
         row = await session.get(IsbndbRecord, edition.id) or IsbndbRecord(edition_id=edition.id)
         row.found = record is not None
+        # What a moderator accepted was the title as it was (isbndb_titles.py).
+        if (row.title, row.subtitle) != (
+            (record.title, record.subtitle) if record else (None, None)
+        ):
+            row.title_accepted = False
         for column in (
             "title",
             "subtitle",
@@ -171,6 +176,8 @@ async def ask_isbndb(
         row.checked_at = now
         session.add(row)
     await session.flush()
+    # A title that isn't plainly ours, to a moderator.
+    await isbndb_titles.sweep(session, only=list({e.source_id for e in by_isbn.values()}))
     return len(by_isbn)
 
 

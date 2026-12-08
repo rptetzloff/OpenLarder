@@ -41,7 +41,7 @@ from dataclasses import dataclass
 import httpx2
 from sqlalchemy import delete, update
 
-from openlarder.models import Edition, IsbndbRecord
+from openlarder.models import Edition, IsbndbRecord, Suggestion
 
 log = logging.getLogger(__name__)
 
@@ -159,9 +159,11 @@ async def fetch_cover(
 
 
 async def forget(session) -> int:
-    """Every record deleted, and every cover chosen as ISBNdb's back to the
+    """Every record deleted, every suggestion of its titles (decided or not,
+    since they hold them), and every cover chosen as ISBNdb's back to the
     usual: for when the subscription ends. How many records went."""
     gone = (await session.execute(delete(IsbndbRecord))).rowcount
+    await session.execute(delete(Suggestion).where(Suggestion.kind == "isbndb_title"))
     await session.execute(
         update(Edition).where(Edition.cover_choice == "isbndb").values(cover_choice=None)
     )

@@ -173,7 +173,9 @@ async function act(action: "accept" | "dismiss") {
             ? "Capitals in this title?"
             : s.kind === "subtitle_case"
               ? "Capitals in this subtitle?"
-              : "An apostrophe in this title?"
+              : s.kind === "isbndb_title"
+                ? "Show ISBNdb's title on this book's pages?"
+                : "An apostrophe in this title?"
         }}
       </h2>
       <!-- Both in full, one under the other, so the change can be read. -->
@@ -189,7 +191,7 @@ async function act(action: "accept" | "dismiss") {
           </dd>
         </div>
         <div>
-          <dt>Now</dt>
+          <dt>{{ s.kind === "isbndb_title" ? "Ours" : "Now" }}</dt>
           <dd>
             <span v-if="s.kind === 'subtitle_case'">{{ s.title.was }}</span>
             <a v-else-if="s.title.exists" :href="`/sources/${s.title.source_id}`">{{
@@ -199,7 +201,7 @@ async function act(action: "accept" | "dismiss") {
           </dd>
         </div>
         <div>
-          <dt>Suggested</dt>
+          <dt>{{ s.kind === "isbndb_title" ? "ISBNdb's" : "Suggested" }}</dt>
           <dd>{{ s.title.proposed }}</dd>
         </div>
       </dl>

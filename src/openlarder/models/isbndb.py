@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     SmallInteger,
     Text,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
@@ -45,6 +46,10 @@ class IsbndbRecord(Base):
     binding: Mapped[str | None] = mapped_column(Text)
     authors: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     image_url: Mapped[str | None] = mapped_column(Text)
+    # A moderator accepted showing this title, one that waits to be asked
+    # about (isbndb_titles.py, migration 0096); cleared when the title or
+    # subtitle changes.
+    title_accepted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
     checked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

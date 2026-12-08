@@ -18,6 +18,7 @@ export interface Suggestion {
     | "title_case"
     | "title_apostrophe"
     | "subtitle_case"
+    | "isbndb_title"
     | "equipment";
   decision: string | null;
   keep: "a" | "b" | null;
@@ -44,7 +45,8 @@ export interface Suggestion {
   } | null;
   // title_case, title_apostrophe: the book, the title it had when this was
   // suggested and the one proposed (title_rules.py). unchanged: it still
-  // has that title. subtitle_case: the same, of its subtitle.
+  // has that title. subtitle_case: the same, of its subtitle. isbndb_title:
+  // ours and ISBNdb's, each title and subtitle together (isbndb_titles.py).
   title: {
     source_id: string;
     was: string;
@@ -96,6 +98,7 @@ export const KIND_LABELS: Record<string, string> = {
   title_case: "Title capitals",
   title_apostrophe: "Title apostrophe",
   subtitle_case: "Subtitle capitals",
+  isbndb_title: "ISBNdb's title",
   equipment: "Equipment for a recipe",
   line_fix: "Line fix",
 };
