@@ -17,6 +17,9 @@ export interface BookSummary {
   isbndb_title?: string | null;
   isbndb_subtitle?: string | null;
   authors: string[];
+  // Names from ISBNdb a moderator accepted, shown after ours on the site's
+  // pages (isbndb_authors.py).
+  isbndb_authors?: string[];
   cover_url: string | null;
   editions: number;
   recipes: number;
@@ -74,6 +77,23 @@ export const keepTitle = async (sourceId: string, kept: boolean) =>
     }),
   );
 
+// Stop showing a name from ISBNdb a moderator accepted (isbndb_authors.py).
+export const hideIsbndbAuthor = async (sourceId: string, name: string) =>
+  sent(
+    await fetch(`/api/sources/${sourceId}/isbndb-authors/hidden`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }),
+  );
+
+// Who a book is by, as a list shows it: ours, then names from ISBNdb a
+// moderator accepted.
+export const shownAuthors = (b: { authors: string[]; isbndb_authors?: string[] }) => [
+  ...b.authors,
+  ...(b.isbndb_authors ?? []),
+];
+
 // An edition's publisher and year as shown: ISBNdb's where the API gives
 // them, else ours.
 export const shownPublisher = (e: Edition) => e.shown_publisher ?? e.publisher;
@@ -120,6 +140,9 @@ export interface Book {
   open_library_url: string | null;
   // credited_as is what's stored (the edit form's); name is what to show.
   credits: { author_id: string; credited_as: string; name: string; role: string }[];
+  // Names from ISBNdb a moderator accepted, shown after the credits on the
+  // site's pages; never in them (isbndb_authors.py).
+  isbndb_authors?: string[];
   editions: Edition[];
   // pages: one per edition it is in, newest first; null = not recorded.
   // issue: a magazine's or newspaper's recipe's issue; pages then its page.

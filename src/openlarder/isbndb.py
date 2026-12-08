@@ -159,11 +159,14 @@ async def fetch_cover(
 
 
 async def forget(session) -> int:
-    """Every record deleted, every suggestion of its titles (decided or not,
-    since they hold them), and every cover chosen as ISBNdb's back to the
+    """Every record deleted (and with them the authors accepted from them),
+    every suggestion of its titles and authors (decided or not, since they
+    hold them), and every cover chosen as ISBNdb's back to the
     usual: for when the subscription ends. How many records went."""
     gone = (await session.execute(delete(IsbndbRecord))).rowcount
-    await session.execute(delete(Suggestion).where(Suggestion.kind == "isbndb_title"))
+    await session.execute(
+        delete(Suggestion).where(Suggestion.kind.in_(("isbndb_title", "isbndb_author")))
+    )
     await session.execute(
         update(Edition).where(Edition.cover_choice == "isbndb").values(cover_choice=None)
     )

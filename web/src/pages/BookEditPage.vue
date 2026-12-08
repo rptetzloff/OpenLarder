@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { type Book, type BookIn, KIND_NAMES, keepTitle, proposeBookChange, saveBook, shownTitle } from "../books";
+import {
+  type Book,
+  type BookIn,
+  KIND_NAMES,
+  hideIsbndbAuthor,
+  keepTitle,
+  proposeBookChange,
+  saveBook,
+  shownTitle,
+} from "../books";
 
 // With propose, the edit is sent as a suggestion for a moderator to apply
 // (routers/proposals.py), for a contributor and a published source.
@@ -38,6 +47,21 @@ async function chooseTitle(kept: boolean) {
     titleSaid.value = kept ? "The book's page shows our title now." : "The book's page shows ISBNdb's title now.";
   } catch (e) {
     titleError.value = e instanceof Error ? e.message : String(e);
+  }
+}
+
+// Names from ISBNdb shown after the credits: one a moderator stops showing
+// goes at once, not with Save, as the title's choice does.
+const namesError = ref("");
+const namesSaid = ref("");
+async function hideName(name: string) {
+  namesError.value = namesSaid.value = "";
+  try {
+    await hideIsbndbAuthor(props.id, name);
+    book.value = { ...book.value!, isbndb_authors: (book.value!.isbndb_authors ?? []).filter((n) => n !== name) };
+    namesSaid.value = `The book's page doesn't show ${name} now.`;
+  } catch (e) {
+    namesError.value = e instanceof Error ? e.message : String(e);
   }
 }
 
@@ -204,6 +228,27 @@ async function save() {
         >
           Add a name
         </button>
+        <!-- Shown after ours, never part of them (isbndb_authors.py). -->
+        <div v-if="book.isbndb_authors?.length" class="help">
+          <p id="book-isbndb-authors">
+            The book's page also names, from ISBNdb: {{ book.isbndb_authors.join(", ") }}. They aren't
+            in these credits; add one here and it's shown as ours instead.
+          </p>
+          <template v-if="!propose">
+            <button
+              v-for="n in book.isbndb_authors"
+              :key="n"
+              type="button"
+              class="secondary small"
+              aria-describedby="book-isbndb-authors"
+              @click="hideName(n)"
+            >
+              Don't show {{ n }}
+            </button>
+          </template>
+        </div>
+        <p v-if="namesSaid" class="status" role="status">{{ namesSaid }}</p>
+        <p v-if="namesError" class="status" role="alert">{{ namesError }}</p>
       </fieldset>
 
       <fieldset v-for="(e, i) in form.editions" :key="e.id" class="edition-edit">

@@ -21,6 +21,7 @@ import {
   kindPlural,
   type MineChoice,
   listSources,
+  shownAuthors,
   shownTitle,
 } from "../books";
 import type { Me } from "../me";
@@ -631,7 +632,7 @@ async function add(into: string | null = null) {
           <SourceCover
             :src="book.cover_url"
             :title="shownTitle(book).title"
-            :byline="book.authors.join(', ') || book.host"
+            :byline="shownAuthors(book).join(', ') || book.host"
             :kind="book.kind"
             :eager="i < FIRST_ROW"
           />
@@ -640,7 +641,7 @@ async function add(into: string | null = null) {
             }}<template v-if="book.year"> · {{ book.year }}</template></span
           >
           <strong>{{ shownTitle(book).title }}</strong>
-          <span v-if="book.authors.length" class="byline">{{ book.authors.join(", ") }}</span>
+          <span v-if="shownAuthors(book).length" class="byline">{{ shownAuthors(book).join(", ") }}</span>
           <span v-else-if="book.host" class="byline">{{ book.host }}</span>
           <span class="byline"
             >{{ book.recipes.toLocaleString() }} {{ book.recipes === 1 ? "recipe" : "recipes"

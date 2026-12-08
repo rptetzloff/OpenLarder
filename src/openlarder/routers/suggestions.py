@@ -36,6 +36,7 @@ from openlarder import (
     history,
     ingredients,
     isbndb,
+    isbndb_authors,
     isbndb_titles,
     name_families,
     needs,
@@ -66,9 +67,18 @@ PAGE = 50
 # What accepting can do; line fixes wait for Workflow 3 and a page of their own.
 # In place of ISBNdb's title, to anything but the site's own pages.
 WITHHELD = "(ISBNdb's title: shown on the site only)"
+WITHHELD_NAME = "(ISBNdb's name: shown on the site only)"
 # A book's title, by the rules or from ISBNdb.
 TITLE_KINDS = (*title_rules.KINDS, isbndb_titles.KIND)
-ACTIONABLE = {"merge", "parent", "tag", "allergen", *TITLE_KINDS, equipment_rules.KIND}
+ACTIONABLE = {
+    "merge",
+    "parent",
+    "tag",
+    "allergen",
+    *TITLE_KINDS,
+    equipment_rules.KIND,
+    isbndb_authors.KIND,
+}
 Kind = Literal[
     "merge",
     "parent",
@@ -79,6 +89,7 @@ Kind = Literal[
     "title_apostrophe",
     "subtitle_case",
     "isbndb_title",
+    "isbndb_author",
     "equipment",
 ]
 
@@ -133,6 +144,17 @@ class TitleRef(BaseModel):
     book: str | None = None
 
 
+class AuthorRef(BaseModel):
+    source_id: uuid.UUID
+    # The name ISBNdb gives, to the site's own pages only.
+    name: str
+    # The book's title now; None if it has gone.
+    book: str | None = None
+    exists: bool
+    # ISBNdb still names them, and the book's credits still don't.
+    missing: bool
+
+
 class EquipmentRef(BaseModel):
     id: uuid.UUID
     # Its name now, or the one it had when it was suggested, if it has gone.
@@ -176,6 +198,8 @@ class SuggestionOut(BaseModel):
     # title_case, title_apostrophe: the book and the title proposed;
     # subtitle_case: the subtitle, in the same fields.
     title: TitleRef | None = None
+    # isbndb_author: the book, and the name ISBNdb gives it that ours don't.
+    author: AuthorRef | None = None
     # equipment: the recipe (as recipe), and the thing it probably needs.
     equipment: EquipmentRef | None = None
     # parent, from names (name_families.py): the family it is one of.
@@ -258,6 +282,18 @@ def _title_target(row: Suggestion) -> tuple[uuid.UUID, str, str] | None:
                 _joined(p["title"], p.get("subtitle")),
             )
         return uuid.UUID(str(p["source_id"])), str(p["title_now"]), str(p["title"])
+    except (KeyError, ValueError):
+        return None
+
+
+def _author_target(row: Suggestion) -> tuple[uuid.UUID, str, uuid.UUID] | None:
+    """An ISBNdb author suggestion's book, name and the edition whose
+    record gave it; None if it doesn't name them."""
+    p = row.proposal if isinstance(row.proposal, dict) else {}
+    if row.kind != isbndb_authors.KIND:
+        return None
+    try:
+        return uuid.UUID(str(p["source_id"])), str(p["name"]), uuid.UUID(str(p["edition_id"]))
     except (KeyError, ValueError):
         return None
 
@@ -355,7 +391,7 @@ async def _visible(session, viewer: User, rows: list[Suggestion]) -> list[Sugges
         if tagged
         else set()
     )
-    titled = {t[0] for r in rows if (t := _title_target(r))}
+    titled = {t[0] for r in rows if (t := _title_target(r) or _author_target(r))}
     # Not the moderator's own view of it: a private collection is hidden
     # from moderators already, and a book waiting for review isn't one
     # the rules read. Asked as someone signed out, both stay out.
@@ -386,7 +422,7 @@ async def _visible(session, viewer: User, rows: list[Suggestion]) -> list[Sugges
         for r in rows
         if not (hidden & set(_named(r)))
         and not ((t := _tag_target(r)) and t[0] in hidden_recipes)
-        and not ((s := _title_target(r)) and s[0] in hidden_sources)
+        and not ((s := _title_target(r) or _author_target(r)) and s[0] in hidden_sources)
         and not ((e := _equipment_target(r)) and e[0] in hidden_needing)
     ]
 
@@ -494,6 +530,31 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
             )
         ).all()
     }
+    on_books = {r.id: t for r in rows if (t := _author_target(r))}
+    book_ids = list({t[0] for t in on_books.values()})
+    books_now = (
+        {
+            i: title
+            for i, title in await session.execute(
+                select(Source.id, Source.title).where(Source.id.in_(book_ids))
+            )
+        }
+        if book_ids
+        else {}
+    )
+    credits_now = await isbndb_authors.ours_of(session, book_ids) if book_ids else {}
+    records_now = (
+        {
+            rec.edition_id: rec
+            for rec in await session.scalars(
+                select(IsbndbRecord).where(
+                    IsbndbRecord.edition_id.in_([t[2] for t in on_books.values()])
+                )
+            )
+        }
+        if on_books
+        else {}
+    )
     out = []
     for r in rows:
         p = r.proposal if isinstance(r.proposal, dict) else {}
@@ -587,6 +648,20 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 and titles_now[source_id][_now_field(r.kind)] == was,
                 book=titles_now[source_id]["title"] if source_id in titles_now else None,
             )
+        author_ref = None
+        if r.id in on_books:
+            source_id, name, edition_id = on_books[r.id]
+            record = records_now.get(edition_id)
+            author_ref = AuthorRef(
+                source_id=source_id,
+                # ISBNdb's, to the site's own pages only (isbndb.py).
+                name=name if isbndb.shown_to_site.get() else WITHHELD_NAME,
+                book=books_now.get(source_id),
+                exists=source_id in books_now,
+                missing=source_id in books_now
+                and record is not None
+                and name in isbndb_authors.missing(credits_now[source_id], record.authors),
+            )
         out.append(
             SuggestionOut(
                 id=r.id,
@@ -608,6 +683,7 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 tag=tag_ref,
                 allergen=allergen_ref,
                 title=title_ref,
+                author=author_ref,
                 equipment=equipment_ref,
                 family=FamilyRef(
                     id=families[r.id],
@@ -623,6 +699,8 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 and (
                     bool(title_ref and title_ref.exists and title_ref.unchanged)
                     if r.kind in TITLE_KINDS
+                    else bool(author_ref and author_ref.exists and author_ref.missing)
+                    if r.kind == isbndb_authors.KIND
                     else bool(
                         recipe_ref and equipment_ref and recipe_ref.exists and equipment_ref.exists
                     )
@@ -762,6 +840,30 @@ async def _show_isbndb_title(session, row: Suggestion) -> None:
     record.title_accepted = True
 
 
+async def _show_isbndb_author(session, row: Suggestion) -> None:
+    """Show ISBNdb's name after the book's credits on its pages
+    (isbndb_authors.py): our credits aren't changed. 409 if the book has
+    gone, ISBNdb no longer names them, or the credits name them now."""
+    target = _author_target(row)
+    source = await session.get(Source, target[0]) if target else None
+    if target is None or source is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This can't be accepted: its book has gone. Dismiss it."
+        )
+    record = await session.get(IsbndbRecord, target[2], with_for_update=True)
+    if record is None or target[1] not in await isbndb_authors.still_missing(
+        session, source.id, record
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This can't be accepted: ISBNdb no longer names them, or the book's credits "
+            "do now. Dismiss it.",
+        )
+    if target[1] not in record.authors_accepted:
+        # A new list, so the change is seen and saved.
+        record.authors_accepted = [*record.authors_accepted, target[1]]
+
+
 async def _decide(session, admin: User, row: Suggestion, outcome: str) -> SuggestionOut:
     row.status = outcome
     row.decided_by = admin.id
@@ -859,6 +961,9 @@ async def accept(
         return await _decide(session, admin, row, "accepted")
     if row.kind == isbndb_titles.KIND:
         await _show_isbndb_title(session, row)
+        return await _decide(session, admin, row, "accepted")
+    if row.kind == isbndb_authors.KIND:
+        await _show_isbndb_author(session, row)
         return await _decide(session, admin, row, "accepted")
     if row.kind in title_rules.KINDS:
         await _change_title(session, row)
@@ -1128,8 +1233,13 @@ async def suggest_families(admin: AdminUser, session: Session) -> Suggested:
 @router.post("/titles", response_model=Suggested, dependencies=[SameOrigin])
 async def suggest_titles(admin: AdminUser, session: Session) -> Suggested:
     """Suggest fixes to books' titles: capitals, and a lost apostrophe
-    (title_rules.py); and ISBNdb's titles that aren't plainly ours
-    (isbndb_titles.py)."""
-    new = await title_rules.sweep(session) + await isbndb_titles.sweep(session)
+    (title_rules.py); ISBNdb's titles that aren't plainly ours
+    (isbndb_titles.py); and authors ISBNdb names that ours don't
+    (isbndb_authors.py)."""
+    new = (
+        await title_rules.sweep(session)
+        + await isbndb_titles.sweep(session)
+        + await isbndb_authors.sweep(session)
+    )
     await session.commit()
     return Suggested(suggested=new)

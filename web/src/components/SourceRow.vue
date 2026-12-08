@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { type BookSummary, KIND_NAMES, shownTitle } from "../books";
+import { type BookSummary, KIND_NAMES, shownAuthors, shownTitle } from "../books";
 import SourceCover from "./SourceCover.vue";
 
 // The home page's sources, as one row that scrolls sideways (Ray's cleanup
@@ -46,7 +46,7 @@ watch(
 
 // Under a card's title: who made it, or the site, then how many recipes.
 function byline(s: BookSummary) {
-  const who = s.authors.join(", ") || s.host;
+  const who = shownAuthors(s).join(", ") || s.host;
   const count = `${s.recipes} ${s.recipes === 1 ? "recipe" : "recipes"}`;
   return who ? `${who} · ${count}` : count;
 }
@@ -77,7 +77,7 @@ function byline(s: BookSummary) {
             <SourceCover
               :src="s.cover_url"
               :title="shownTitle(s).title"
-              :byline="s.authors.join(', ') || s.host"
+              :byline="shownAuthors(s).join(', ') || s.host"
               :kind="s.kind"
             />
             <span class="kind">{{ KIND_NAMES[s.kind] }}</span>

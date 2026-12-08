@@ -26,7 +26,7 @@ import httpx2
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openlarder import hardcover, isbndb, isbndb_titles, openlibrary
+from openlarder import hardcover, isbndb, isbndb_authors, isbndb_titles, openlibrary
 from openlarder.models import Edition, IsbndbRecord, Source
 
 log = logging.getLogger(__name__)
@@ -176,8 +176,11 @@ async def ask_isbndb(
         row.checked_at = now
         session.add(row)
     await session.flush()
-    # A title that isn't plainly ours, to a moderator.
-    await isbndb_titles.sweep(session, only=list({e.source_id for e in by_isbn.values()}))
+    # A title that isn't plainly ours, and authors ours don't name, to a
+    # moderator.
+    books = list({e.source_id for e in by_isbn.values()})
+    await isbndb_titles.sweep(session, only=books)
+    await isbndb_authors.sweep(session, only=books)
     return len(by_isbn)
 
 

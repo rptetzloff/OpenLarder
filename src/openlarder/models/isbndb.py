@@ -20,6 +20,7 @@ from sqlalchemy import (
     Text,
     false,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -50,6 +51,11 @@ class IsbndbRecord(Base):
     # about (isbndb_titles.py, migration 0096); cleared when the title or
     # subtitle changes.
     title_accepted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    # Names it gives that a moderator accepted showing after the book's
+    # credits, on the site's pages only (isbndb_authors.py, migration 0097).
+    authors_accepted: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'")
+    )
     checked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

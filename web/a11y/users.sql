@@ -100,6 +100,9 @@ SELECT id, CASE title WHEN 'Picture on the Cover' THEN 1 ELSE 2 END FROM s;
 -- its pages show at once, with ISBNdb's long subtitle, publisher and year;
 -- one whose ISBNdb title isn't plainly ours, waiting in Suggestions; and
 -- one whose title a moderator kept, ISBNdb's offered back (isbndb_titles.py).
+-- The first shows an author from ISBNdb a moderator accepted, with a word
+-- of sixty letters in it; the second's waits in Suggestions
+-- (isbndb_authors.py).
 WITH s AS (
   INSERT INTO sources (title, title_by_person) VALUES
     ('Shown From Isbndb', false), ('Asked About Its Title', false), ('Kept et Back', true)
@@ -107,14 +110,26 @@ WITH s AS (
 ), e AS (
   INSERT INTO editions (source_id) SELECT id FROM s RETURNING id, source_id
 )
-INSERT INTO isbndb_records (edition_id, found, title, subtitle, publisher, published_year, authors)
+INSERT INTO isbndb_records (edition_id, found, title, subtitle, publisher, published_year, authors,
+  authors_accepted)
 SELECT e.id, true,
   CASE s.title WHEN 'Shown From Isbndb' THEN 'Shown from ISBNdb'
     WHEN 'Kept et Back' THEN 'Kept Et Back' ELSE 'Another Almanac Entirely' END,
   CASE s.title WHEN 'Shown From Isbndb'
     THEN 'Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph and Other Bakes' END,
-  'Harbour Press', 2021, '{}'
+  'Harbour Press', 2021,
+  CASE s.title WHEN 'Shown From Isbndb' THEN ARRAY['Tess Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph']
+    WHEN 'Asked About Its Title' THEN ARRAY['Oli Other'] ELSE '{}' END,
+  CASE s.title WHEN 'Shown From Isbndb' THEN ARRAY['Tess Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph']
+    ELSE '{}' END
 FROM e JOIN s ON s.id = e.source_id;
+INSERT INTO suggestions (kind, target, proposal, reason, model, prompt_version)
+SELECT 'isbndb_author', jsonb_build_object('source_id', s.id::text, 'name', 'Oli Other'),
+  jsonb_build_object('source_id', s.id::text, 'edition_id', e.id::text, 'name', 'Oli Other'),
+  'ISBNdb names them as an author of this book; its credits don''t.',
+  'rules', 'isbndb-authors-v1'
+FROM sources s JOIN editions e ON e.source_id = s.id
+WHERE s.title = 'Asked About Its Title';
 INSERT INTO suggestions (kind, target, proposal, reason, model, prompt_version)
 SELECT 'isbndb_title', jsonb_build_object('source_id', s.id::text),
   jsonb_build_object('source_id', s.id::text, 'edition_id', e.id::text,

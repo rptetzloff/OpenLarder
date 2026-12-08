@@ -2167,9 +2167,24 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             - [ ] A book's sort order and its decade are by ours.
             - [ ] Those already asked about before this was live get their
               suggestions from Suggestions › Suggest title fixes.
-          - [ ] Authors it names that we don't, suggested to a moderator;
+          - [x] Authors it names that we don't, suggested to a moderator;
             ours, with their roles, stay (*Ray: "Ours stay, adds
-            suggested"*).
+            suggested"*). ~~A moderator adds one to the credits in one
+            press~~: *Ray, 2026-12-08, asked because the credits are in the
+            API and the dumps: "Pages only, like titles"*. Accepted, the
+            name is shown after ours on the book's page and in the lists,
+            with no role and no author's page, and kept on ISBNdb's record,
+            so `--forget` takes it (#263, migration 0097,
+            `isbndb_authors.py`). A name that's one of ours written another
+            way isn't suggested: on the 251 live books, 74 had a name ours
+            didn't letter for letter, and 58 (69 names) once middle
+            initials, letters after a name and "(Firm)" are put aside. The
+            edit form lists those shown, with "Don't show" for each.
+            - [ ] Two are still suggested that are ours or not an author: a
+              last name spelled differently on each side (one book), and
+              a bakery ISBNdb names. A moderator dismisses them.
+            - [ ] Beside a recipe (search, a recipe's page) and in the HTML
+              for search engines, a book's authors are ours alone.
           - [ ] Cloudflare may go on showing an ISBNdb cover it has kept
             after `--forget`, until it drops it or its cache is purged.
           - [ ] Some of its covers are placeholders ("Cover to be
