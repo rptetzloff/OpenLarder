@@ -26,6 +26,13 @@ the duration of the subscription". So:
   Cloudflare may go on showing an ISBNdb cover it has kept until it drops
   it or is purged.
 
+**What's shown of it** on a book's page: its cover, title, subtitle,
+publisher and year (isbndb_titles.py), authors a moderator accepted
+(isbndb_authors.py), and its synopsis, page count, binding and, for a
+book not in English, its language. *Ray, 2026-12-08: the synopsis "Show
+it, pages only"*: the publisher's description, written to sell the book,
+not text from inside it (SCOPING.md's content rules).
+
 Without a key (OPENLARDER_ISBNDB_KEY) nothing is asked and nothing is
 shown. A request asks about up to BATCH ISBNs at once.
 """
@@ -33,6 +40,7 @@ shown. A request asks about up to BATCH ISBNs at once.
 import argparse
 import asyncio
 import hashlib
+import html
 import logging
 import re
 from contextvars import ContextVar
@@ -74,6 +82,10 @@ class Record:
     binding: str | None
     authors: list[str]
     image_url: str | None
+    # The publisher's description, as plain paragraphs (synopsis), and the
+    # language's code as ISBNdb gives it ("eng").
+    synopsis: str | None = None
+    language: str | None = None
 
 
 def _text(value) -> str | None:
@@ -101,7 +113,106 @@ def record(book: dict) -> Record:
         binding=_text(book.get("binding")),
         authors=[a for a in (_text(x) for x in book.get("authors") or []) if a],
         image_url=image if image and image.startswith(IMAGES) else None,
+        synopsis=synopsis(book.get("synopsis")),
+        language=_text(book.get("language")),
     )
+
+
+# A language's name for its code, as ISBNdb gives either kind ("eng",
+# "fre", "fr"). All 239 live books said "eng" on 2026-12-08, so the
+# rest are as the codes' standard has them, not as seen.
+LANGUAGES = {
+    "French": ("fre", "fra", "fr"),
+    "German": ("ger", "deu", "de"),
+    "Spanish": ("spa", "es"),
+    "Italian": ("ita", "it"),
+    "Portuguese": ("por", "pt"),
+    "Dutch": ("dut", "nld", "nl"),
+    "Swedish": ("swe", "sv"),
+    "Danish": ("dan", "da"),
+    "Norwegian": ("nor", "nob", "nno", "no", "nb", "nn"),
+    "Finnish": ("fin", "fi"),
+    "Polish": ("pol", "pl"),
+    "Czech": ("cze", "ces", "cs"),
+    "Hungarian": ("hun", "hu"),
+    "Greek": ("gre", "ell", "el"),
+    "Turkish": ("tur", "tr"),
+    "Russian": ("rus", "ru"),
+    "Hebrew": ("heb", "he"),
+    "Arabic": ("ara", "ar"),
+    "Japanese": ("jpn", "ja"),
+    "Chinese": ("chi", "zho", "zh"),
+    "Korean": ("kor", "ko"),
+    "Thai": ("tha", "th"),
+    "Vietnamese": ("vie", "vi"),
+    "Hindi": ("hin", "hi"),
+}
+_LANGUAGE = {code: name for name, codes in LANGUAGES.items() for code in codes}
+
+
+def language_name(code: str | None) -> str | None:
+    """The language to name on a book's page, for one not in English;
+    None for English, and for a code this doesn't know ("en_US" is
+    English: the part before the region is what's read)."""
+    if not code:
+        return None
+    return _LANGUAGE.get(code.strip().lower().replace("-", "_").split("_")[0])
+
+
+# Its synopses, measured on the 226 of the 239 live books that had one
+# (2026-12-08): 82 with HTML in them (br, i, b, p, ul and li), and 48
+# quoted with where the text came from after them, a library catalogue's
+# way: '"..."-- Provided by publisher.', '--Amazon.com', '--Back cover.',
+# '--Baker & Taylor.', '--ONIX annotation'. Quoted, whatever short note
+# follows the closing quote goes; unquoted, only the ones named below. 17
+# to 2,965 characters, 945 the median.
+# A list item begins its own line (_ITEM), so its end adds none.
+_BREAK = re.compile(r"<\s*(br|/p|p|ul|/ul)\b[^>]*>", re.IGNORECASE)
+_ITEM = re.compile(r"<\s*li\b[^>]*>", re.IGNORECASE)
+_TAG = re.compile(r"<[^>]*>")
+_SOURCE = re.compile(
+    r"\s*--\s*(provided by (the )?publisher|(adapted )?from amazon\.com[^\n]*|amazon\.com|"
+    r"source other than[^\n]*|publisher'?s? description)\.?\s*$",
+    re.IGNORECASE,
+)
+# Quoted, and a catalogue's "--" after it: a quote that opens a description
+# without one may be a review's, and stays.
+_ENDS_QUOTED = re.compile(r'^\s*"(.*)"\s*--\s*[^"\n]{0,80}$', re.DOTALL)
+
+
+def synopsis(raw) -> str | None:
+    """ISBNdb's synopsis as plain text: paragraphs between blank lines, a
+    list's items each on a line of its own after "• "; its HTML and its
+    note of where it came from gone, and the quotes round it."""
+    if not isinstance(raw, str):
+        return None
+    text = _ITEM.sub("\n• ", raw)
+    text = _BREAK.sub("\n", text)
+    text = html.unescape(_TAG.sub("", text))
+    quoted = _ENDS_QUOTED.match(text.strip())
+    text = quoted.group(1) if quoted else _SOURCE.sub("", text.strip())
+    text = text.rstrip("-").strip()
+    lines = [" ".join(line.split()) for line in text.split("\n")]
+    paragraphs: list[str] = []
+    current: list[str] = []
+    for line in lines:
+        if not line:
+            if current:
+                paragraphs.append("\n".join(current))
+                current = []
+            continue
+        # A list's items stay together, a line each; other lines are
+        # paragraphs of their own.
+        if line.startswith("• ") and (not current or current[-1].startswith("• ")):
+            current.append(line)
+            continue
+        if current:
+            paragraphs.append("\n".join(current))
+        current = [line]
+    if current:
+        paragraphs.append("\n".join(current))
+    # A paragraph with no word in it (a quote left alone on its line) goes.
+    return "\n\n".join(p for p in paragraphs if re.search(r"\w", p)) or None
 
 
 async def records_for(

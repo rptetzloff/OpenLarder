@@ -39,6 +39,11 @@ export interface Edition {
   // ours (isbndb_titles.py); null where ours are shown.
   shown_publisher?: string | null;
   shown_published_year?: number | null;
+  // ISBNdb's page count, binding and, for one not in English, its
+  // language (isbndb_titles.facts); we record none of these.
+  isbndb_pages?: number | null;
+  isbndb_binding?: string | null;
+  isbndb_language?: string | null;
   cover_url: string | null;
   // The covers it could show, and a moderator's choice of them, none for the
   // usual: Hardcover's where it has one, else Open Library's
@@ -143,6 +148,9 @@ export interface Book {
   // Names from ISBNdb a moderator accepted, shown after the credits on the
   // site's pages; never in them (isbndb_authors.py).
   isbndb_authors?: string[];
+  // The publisher's description from ISBNdb: paragraphs between blank
+  // lines, a list's items a line each (isbndb.synopsis).
+  isbndb_synopsis?: string | null;
   editions: Edition[];
   // pages: one per edition it is in, newest first; null = not recorded.
   // issue: a magazine's or newspaper's recipe's issue; pages then its page.

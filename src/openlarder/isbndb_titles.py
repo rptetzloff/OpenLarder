@@ -319,6 +319,44 @@ async def details(
     return out
 
 
+async def synopsis_of(session: AsyncSession, work: Source) -> str | None:
+    """The publisher's description from ISBNdb, for the book's page: from
+    the record its title comes from, else its first edition's that has
+    one. *Ray, 2026-12-08: "Show it, pages only".* None for a program."""
+    if work.kind != "book" or not isbndb.shown_to_site.get():
+        return None
+    record = (await records_of(session, [work.id])).get(work.id)
+    if record is not None and record.synopsis:
+        return record.synopsis
+    return await session.scalar(
+        select(IsbndbRecord.synopsis)
+        .join(Edition, Edition.id == IsbndbRecord.edition_id)
+        .where(Edition.source_id == work.id, IsbndbRecord.synopsis.is_not(None))
+        .order_by(Edition.published_year.desc().nulls_last(), Edition.isbn13)
+        .limit(1)
+    )
+
+
+async def facts(
+    session: AsyncSession, editions: Sequence[Edition]
+) -> dict[uuid.UUID, tuple[int | None, str | None, str | None]]:
+    """For each edition, ISBNdb's page count, binding and, for one not in
+    English, its language's name (isbndb.language_name). We record none
+    of these ourselves. Nothing for a program."""
+    if not editions or not isbndb.shown_to_site.get():
+        return {}
+    out = {}
+    for r in await session.scalars(
+        select(IsbndbRecord).where(
+            IsbndbRecord.edition_id.in_([e.id for e in editions]), IsbndbRecord.found
+        )
+    ):
+        found = (r.pages, r.binding, isbndb.language_name(r.language))
+        if any(found):
+            out[r.edition_id] = found
+    return out
+
+
 def _reason(kind: str) -> str:
     if kind == RUN_ON:
         return "ISBNdb's title runs its subtitle on after ours, with nothing between."
