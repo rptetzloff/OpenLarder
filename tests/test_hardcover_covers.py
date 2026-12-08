@@ -132,10 +132,26 @@ async def test_an_administrator_asks_for_the_rest(people, adb, openlib, hc) -> N
     hc.add(UK)
     assert (await mo.get("/api/covers")).status_code == 403
     before = (await ad.get("/api/covers")).json()
-    assert before == {"configured": True, "editions": 2, "asked": 0, "with_cover": 0}
+    assert before == {
+        "configured": True,
+        "editions": 2,
+        "asked": 0,
+        "with_cover": 0,
+        "isbndb_configured": False,
+        "isbndb_asked": 0,
+        "isbndb_found": 0,
+    }
     assert (await mo.post("/api/covers/hardcover")).status_code == 403
     after = (await ad.post("/api/covers/hardcover")).json()
-    assert after == {"configured": True, "editions": 2, "asked": 2, "with_cover": 1}
+    assert after == {
+        "configured": True,
+        "editions": 2,
+        "asked": 2,
+        "with_cover": 1,
+        "isbndb_configured": False,
+        "isbndb_asked": 0,
+        "isbndb_found": 0,
+    }
     assert sorted(hc.asked[-1]) == sorted([PINK_CAKE, UK])
 
 

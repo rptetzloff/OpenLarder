@@ -34,13 +34,15 @@ export interface Edition {
   // (edition_covers.py).
   open_library_cover_url: string | null;
   hardcover_cover_url: string | null;
+  // ISBNdb's, on the site's own pages only (isbndb.py).
+  isbndb_cover_url: string | null;
   cover_choice: CoverChoice;
   open_library_url: string | null;
   // Where to buy it; none until an affiliate ID is set.
   buy: BuyLink[];
 }
 
-export type CoverChoice = "open_library" | "hardcover" | "none" | null;
+export type CoverChoice = "isbndb" | "open_library" | "hardcover" | "none" | null;
 
 async function sent(res: Response): Promise<void> {
   if (res.ok) return;

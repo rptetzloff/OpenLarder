@@ -33,7 +33,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import HTTPException, Request, Response, status
 from sqlalchemy import select
 
-from openlarder import crawlers, switches, usage
+from openlarder import crawlers, isbndb, switches, usage
 from openlarder.auth import hash_token
 from openlarder.config import Settings, get_settings
 from openlarder.db import Session
@@ -156,10 +156,15 @@ def _refuse(message: str, wait: float, headers: dict[str, str]) -> HTTPException
 async def rate_limit(request: Request, response: Response, session: Session) -> None:
     """For every route: limit /api reads by others than the site's pages."""
     path = request.url.path
+    # Not one of the site's pages until it's seen to be: cleared here for
+    # every request, not left to each having a context of its own.
+    isbndb.shown_to_site.set(False)
     if not path.startswith("/api/") or path.startswith(_UNCOUNTED):
         return
     given = _given_key(request)
     if given is None and request.headers.get("sec-fetch-site") in ("same-origin", "none"):
+        # The site's own page, which may be shown ISBNdb's details (isbndb.py).
+        isbndb.shown_to_site.set(True)
         return
     if given is None:
         address = _address(request)
@@ -167,6 +172,7 @@ async def rate_limit(request: Request, response: Response, session: Session) -> 
         # shown on API usage by name (crawlers.py).
         if crawler := await crawlers.verified(request.headers.get("user-agent", ""), address):
             usage.record(f"bot:{crawler}", None, address, search=is_search(request), refused=False)
+            isbndb.shown_to_site.set(True)
             return
     # Switched off on Admin (switches.py): every program refused, keyed or not.
     open_ = await switches.is_on(session, "api")

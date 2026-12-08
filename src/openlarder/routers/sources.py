@@ -26,6 +26,7 @@ from openlarder import (
     edition_covers,
     history,
     isbn,
+    isbndb,
     linking,
     openlibrary,
     references,
@@ -113,9 +114,11 @@ class EditionOut(BaseModel):
     published_year: int | None
     cover_url: str | None
     # The covers it could show, for a moderator's choice (edition_covers.py):
-    # Open Library's and Hardcover's, and the choice, none for the usual.
+    # Open Library's, Hardcover's and ISBNdb's (to the site's pages only,
+    # isbndb.py), and the choice, none for the usual.
     open_library_cover_url: str | None = None
     hardcover_cover_url: str | None = None
+    isbndb_cover_url: str | None = None
     cover_choice: str | None = None
     open_library_url: str | None
     # Where to buy it, through /go/; none until an affiliate ID is set.
@@ -498,13 +501,13 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
     counts: dict[uuid.UUID, int] = {}
     # The earliest year, as first_year() has it.
     years: dict[uuid.UUID, int] = {}
-    for source_id, edition_id, ol_cover, hc_cover, choice, published in editions:
+    for source_id, edition_id, ol_cover, hc_cover, choice, ib_cover, published in editions:
         counts[source_id] = counts.get(source_id, 0) + 1
         if published is not None:
             years[source_id] = min(published, years.get(source_id, published))
         # The newest edition with a cover stands for the book.
         if covers.get(source_id) is None:
-            covers[source_id] = edition_covers.url(edition_id, ol_cover, hc_cover, choice)
+            covers[source_id] = edition_covers.url(edition_id, ol_cover, hc_cover, choice, ib_cover)
     return [
         BookSummary(
             id=w.id,
@@ -642,6 +645,7 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         .order_by(uses.desc(), func.lower(Ingredient.name))
         .limit(TOP_INGREDIENTS)
     )
+    isbndb_images = await edition_covers.isbndb_images(session, [e.id for e in editions])
     return Book(
         id=work.id,
         kind=work.kind,
@@ -682,11 +686,16 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
                 isbn13=e.isbn13,
                 publisher=e.publisher,
                 published_year=e.published_year,
-                cover_url=edition_covers.of(e),
+                cover_url=edition_covers.of(e, isbndb_images.get(e.id)),
                 open_library_cover_url=_cover(e.open_library_cover_id),
                 hardcover_cover_url=(
                     edition_covers.hardcover_path(e.id, e.hardcover_cover_url)
                     if e.hardcover_cover_url
+                    else None
+                ),
+                isbndb_cover_url=(
+                    edition_covers.isbndb_path(e.id, isbndb_images[e.id])
+                    if e.id in isbndb_images and isbndb.shown_to_site.get()
                     else None
                 ),
                 cover_choice=e.cover_choice,
@@ -793,7 +802,9 @@ async def add_by_isbn(
         # were; before this, the book went back to review as the adder's.
         await _mark_new(session, admin, source_id)
         await _check_title(session, source_id)
-    await edition_covers.ask_for_isbn(session, isbn13, hc.token, hc.transport)
+    await edition_covers.ask_for_isbn(
+        session, isbn13, hc.token, hc.transport, hc.isbndb_key, hc.isbndb_transport
+    )
     await session.commit()
     log.info("%s added %s (%s)", admin.id, isbn13, found.title)
     return Added(id=source_id)
@@ -893,7 +904,9 @@ async def add_without_isbn(
         await _check_title(session, source_id)
         if isbn13:
             # Open Library doesn't know it; Hardcover may have its cover.
-            await edition_covers.ask_for_isbn(session, isbn13, hc.token, hc.transport)
+            await edition_covers.ask_for_isbn(
+                session, isbn13, hc.token, hc.transport, hc.isbndb_key, hc.isbndb_transport
+            )
     await session.commit()
     if not existed:
         log.info("%s added %s without an ISBN", admin.id, title)

@@ -226,9 +226,15 @@ async function saveSharing() {
   }
 }
 const sharedNames = computed(() => (book.value?.shared_with ?? []).map((g) => g.name).join(", "));
-// Whether a cover shown is Hardcover's, for the credit line.
+// Whether a cover shown is Hardcover's or ISBNdb's, for the credit line.
 const coversFromHardcover = computed(
   () => book.value?.editions.some((e) => e.cover_url && e.cover_url === e.hardcover_cover_url) ?? false,
+);
+const coversFromIsbndb = computed(
+  () => book.value?.editions.some((e) => e.cover_url && e.cover_url === e.isbndb_cover_url) ?? false,
+);
+const coversFrom = computed(() =>
+  [coversFromIsbndb.value ? "ISBNdb" : "", coversFromHardcover.value ? "Hardcover" : ""].filter(Boolean),
 );
 const adminTools = computed(() => !!props.user?.may_edit && book.value?.kind !== "family");
 // A cuisine suggested, by anyone signed in who can't tag it, for a source
@@ -671,12 +677,18 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
       </section>
 
       <!-- Open Library asks for a courtesy link back where its data is shown;
-           a cover from Hardcover says so too, though it doesn't ask. -->
+           a cover from Hardcover or ISBNdb says so too, though neither asks. -->
       <p v-if="isBook" class="status credit-line">
-        Book details<template v-if="!coversFromHardcover"> and covers</template> from
+        Book details<template v-if="!coversFrom.length"> and covers</template> from
         <a href="https://openlibrary.org">Open Library</a
-        ><template v-if="coversFromHardcover"
-          >; covers from <a href="https://hardcover.app">Hardcover</a></template
+        ><template v-if="coversFrom.length"
+          >; covers from
+          <template v-for="(c, i) in coversFrom" :key="c"
+            ><template v-if="i"> and </template
+            ><a :href="c === 'ISBNdb' ? 'https://isbndb.com' : 'https://hardcover.app'">{{
+              c
+            }}</a></template
+          ></template
         >.
       </p>
       <BookCovers

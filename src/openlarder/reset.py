@@ -61,6 +61,8 @@ from openlarder.db import dispose_engine, session_factory
 CATALOG = (
     "sources",
     "editions",
+    # ISBNdb's record of each edition (isbndb.py), which goes with it.
+    "isbndb_records",
     "purchase_links",
     "purchase_clicks",
     "grocery_clicks",

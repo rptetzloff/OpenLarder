@@ -220,6 +220,26 @@ from Hardcover looks up the rest, 500 editions a press. The free plan allows
 | --- | --- |
 | `OPENLARDER_HARDCOVER_TOKEN` | An API token from hardcover.app, Settings › Hardcover API. It expires when its account says; covers stop being looked up then, and the ones found stay. Never committed |
 
+### ISBNdb
+
+Books' details and covers from ISBNdb, a paid service (`isbndb.py`). Its
+records are kept apart, in `isbndb_records`, and shown on the site's own
+pages only: never in a data dump, nor to a program reading the API, as its
+licence asks. Its cover comes first, then Hardcover's, then Open Library's.
+A book is looked up as it's added; Admin › Details and covers from ISBNdb
+looks up the rest, 500 editions a press, 100 ISBNs a request. Without a
+key nothing is asked or shown.
+
+**If the subscription ends**, its licence asks for everything taken from it
+to be deleted: run `python -m openlarder.isbndb --forget` in the app's
+container. Pages fall back to Hardcover and Open Library. Cloudflare may
+keep showing an ISBNdb cover it had stored until it drops it; purge its
+cache to be sure.
+
+| Variable | Value |
+| --- | --- |
+| `OPENLARDER_ISBNDB_KEY` | The API key from isbndb.com's account page. Never committed |
+
 Signing out goes on to Authgear's end-session endpoint, which returns people
 to `https://openlarder.com/`. That address is registered in Authgear as a
 post-logout redirect URI; an address that isn't is sent to Authgear's own page

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// Each edition's cover, for moderators (edition_covers.py): Hardcover's and
-// Open Library's side by side, and a choice where the usual is wrong (*Ray,
-// 2026-12-06: Hardcover's are "way better covers generally"; one of them was
-// an author's photo*). Saved as it's chosen; the page shows it once
-// reloaded.
+// Each edition's cover, for moderators (edition_covers.py): ISBNdb's,
+// Hardcover's and Open Library's side by side, and a choice where the usual
+// is wrong (*Ray, 2026-12-08: ISBNdb's first; 2026-12-06: Hardcover's are
+// "way better covers generally"; one of them was an author's photo, and
+// some of ISBNdb's say "Cover to be revealed"*). Saved as it's chosen; the
+// page shows it once reloaded.
 import { ref } from "vue";
 import { type CoverChoice, type Edition, askHardcover, chooseCover } from "../books";
 
@@ -53,12 +54,17 @@ async function again() {
   <section id="covers" class="source-section book-covers" aria-labelledby="covers-title">
     <h2 id="covers-title">Covers</h2>
     <p class="muted">
-      Each edition shows Hardcover's cover where it has one, else Open Library's. Choose another
-      where that one's wrong.
+      Each edition shows ISBNdb's cover where it has one, else Hardcover's, else Open Library's.
+      Choose another where that one's wrong.
     </p>
     <fieldset v-for="e in editions" :key="e.id" class="cover-choice">
       <legend>{{ name(e) }}</legend>
       <div class="cover-options">
+        <!-- Only where it has one: without a key there's never one. -->
+        <figure v-if="e.isbndb_cover_url">
+          <img :src="e.isbndb_cover_url" alt="" loading="lazy" />
+          <figcaption>ISBNdb's</figcaption>
+        </figure>
         <figure>
           <img v-if="e.hardcover_cover_url" :src="e.hardcover_cover_url" alt="" loading="lazy" />
           <span v-else class="cover-none">None</span>
@@ -78,6 +84,15 @@ async function again() {
           @change="choose(e, null)"
         />
         The usual
+      </label>
+      <label v-if="e.isbndb_cover_url" class="check">
+        <input
+          type="radio"
+          :name="`cover-${e.id}`"
+          :checked="chosen[e.id] === 'isbndb'"
+          @change="choose(e, 'isbndb')"
+        />
+        ISBNdb's
       </label>
       <label v-if="e.hardcover_cover_url" class="check">
         <input
@@ -104,13 +119,13 @@ async function again() {
           :checked="chosen[e.id] === 'none'"
           @change="choose(e, 'none')"
         />
-        Neither: the drawn cover
+        None of these: the drawn cover
       </label>
       <p class="cover-said" :class="{ error: failed[e.id] }" role="status">{{ said[e.id] }}</p>
     </fieldset>
     <div class="row-actions">
       <button type="button" class="secondary" :disabled="asking" @click="again">
-        {{ asking ? "Asking…" : "Ask Hardcover again" }}
+        {{ asking ? "Asking…" : "Ask Hardcover and ISBNdb again" }}
       </button>
     </div>
     <p v-if="askSaid" :class="{ error: askFailed }" role="alert">{{ askSaid }}</p>

@@ -1761,9 +1761,9 @@ const COVERS_OFFERED = `(() => {
   const captions = [...sets[0].querySelectorAll("figcaption")].map(words);
   if (captions.join(" / ") !== "Hardcover's / Open Library's") return "Its covers are captioned " + captions.join(" / ");
   const choices = [...sets[0].querySelectorAll("label")].map((l) => [words(l), l.querySelector("input")?.type, l.querySelector("input")?.checked]);
-  const want = [["The usual", "radio", true], ["Neither: the drawn cover", "radio", false]];
+  const want = [["The usual", "radio", true], ["None of these: the drawn cover", "radio", false]];
   if (JSON.stringify(choices) !== JSON.stringify(want)) return "Its choices: " + JSON.stringify(choices);
-  if (![...section.querySelectorAll("button")].some((b) => words(b) === "Ask Hardcover again")) return "There's no “Ask Hardcover again”";
+  if (![...section.querySelectorAll("button")].some((b) => words(b) === "Ask Hardcover and ISBNdb again")) return "There's no “Ask Hardcover and ISBNdb again”";
   return "";
 })()`;
 // Admin's panel, with no token in the check: it says what's missing.
@@ -1839,6 +1839,11 @@ const COVERS_PANEL = `(() => {
   if (!panel) return "Admin has no Covers from Hardcover";
   if (!words(panel).includes("Hardcover isn't set up: OPENLARDER_HARDCOVER_TOKEN")) return "Without a token it says: " + words(panel.querySelector(".status"));
   if (![...panel.querySelectorAll("button")].some((b) => words(b) === "Ask Hardcover")) return "There's no “Ask Hardcover”";
+  // ISBNdb's beside it (Ray, 2026-12-08), set up in the check without a key.
+  const ib = document.getElementById("isbndb-title")?.closest("section");
+  if (!ib) return "Admin has no Details and covers from ISBNdb";
+  if (!words(ib).includes("ISBNdb isn't set up: OPENLARDER_ISBNDB_KEY")) return "Without a key ISBNdb's panel says: " + words(ib.querySelector(".status"));
+  if (![...ib.querySelectorAll("button")].some((b) => words(b) === "Ask ISBNdb")) return "There's no “Ask ISBNdb”";
   return "";
 })()`;
 // The takedown form (*Ray, 2026-12-06: "just have an admin page/form for

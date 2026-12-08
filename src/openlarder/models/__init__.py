@@ -41,6 +41,7 @@ from openlarder.models.foods import FdcFood, LinkSuggestion
 from openlarder.models.groups import Group, GroupInvite, GroupMember, SourceGroup
 from openlarder.models.history import Revision
 from openlarder.models.imports import ImportRun, ImportRunLine
+from openlarder.models.isbndb import IsbndbRecord
 from openlarder.models.larder import (
     EquipmentList,
     EquipmentListGroup,
@@ -136,6 +137,7 @@ __all__ = [
     "Revision",
     "Substitution",
     "Suggestion",
+    "IsbndbRecord",
     "SiteSwitch",
     "CuisineSuggestion",
     "Tag",

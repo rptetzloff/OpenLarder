@@ -2113,8 +2113,42 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         in bulk (over 1,000 records a year), nor be used to build "any
         collection, compilation, index, database", and must all be deleted
         within 30 days of the subscription ending, including what was
-        merged into our own. The catalog is an index, and open. Ruled out.
-        Bowker and Nielsen quote on request; not asked.
+        merged into our own. The catalog is an index, and open. ~~Ruled
+        out.~~ Bowker and Nielsen quote on request; not asked.
+        - **Reversed, 2026-12-08.** *Ray: "I want to use isbndb as a source
+          but make sure that their data wouldn't end up in the data dump...
+          just the isbn"*, quoting the licence's grant: its data may be used
+          "to build and operate your own websites", shown "to end users of
+          your Subscriber Products", and stored "for the duration of the
+          subscription". So it's kept apart and shown on the site's pages
+          only: never in a dump nor to a program reading the API (*Ray: "API
+          like the dumps"*), and deleted if the subscription ends, when the
+          pages fall back to Open Library, kept underneath (*Ray: "Keep OL
+          underneath"*). Measured that day on the 239 live books with an
+          ISBN: ISBNdb knew all 239, with a cover for each; 49 titles
+          differed from ours, most of them ISBNdb's cleaner, four naming
+          what looks like another book. In three PRs:
+          - [x] Its records, asked for as a book is added and by "Ask
+            ISBNdb" on Admin, kept in `isbndb_records` (#259, migration
+            0095); its cover first, then Hardcover's, then Open Library's
+            (*Ray: "ISBNdb, Hardcover, OL"*), on the site's pages only, and
+            a moderator's choice among them; `python -m openlarder.isbndb
+            --forget`. Needs `OPENLARDER_ISBNDB_KEY` in Coolify.
+          - [ ] Its title and subtitle (and publisher and year) shown at
+            once, a title a person corrects here still winning (*Ray:
+            "Shown at once"*; from the reset on, *"we're going to wipe all
+            data soon anyway"*); one that looks like another book, or a
+            subtitle run on with nothing between, goes to Suggestions.
+          - [ ] Authors it names that we don't, suggested to a moderator;
+            ours, with their roles, stay (*Ray: "Ours stay, adds
+            suggested"*).
+          - [ ] Cloudflare may go on showing an ISBNdb cover it has kept
+            after `--forget`, until it drops it or its cache is purged.
+          - [ ] Some of its covers are placeholders ("Cover to be
+            revealed"): nothing spots them; a moderator chooses another.
+          - [ ] What tells the site's pages from a program is the
+            Sec-Fetch-Site header, which a program can send, as for the
+            API's switch.
 - [ ] **Add books to your shelf, or your want list, in bulk.** *Ray,
       2026-12-06: "next feature to deal with after this... bulk add books
       to shelf or want list". Asked: pasted ISBNs, ticked in lists, and a
