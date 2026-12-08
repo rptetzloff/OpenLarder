@@ -569,6 +569,7 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
     ).all()
     credits = [(a, printed, shown_name(printed, name)) for a, printed, name in credits]
     adder = await session.get(User, recipe.created_by) if recipe.created_by else None
+    isbndb_images = await edition_covers.isbndb_images(session, [e.id for _, e in pages])
     return RecipeOut(
         id=recipe.id,
         title=recipe.title,
@@ -609,7 +610,7 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
                 isbn13=e.isbn13,
                 published_year=e.published_year,
                 page=page,
-                cover_url=edition_covers.of(e),
+                cover_url=edition_covers.of(e, isbndb_images.get(e.id)),
                 buy=await buying.links(
                     session,
                     e.id,

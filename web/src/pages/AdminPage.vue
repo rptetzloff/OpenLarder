@@ -136,7 +136,15 @@ watch(
 );
 // Covers from Hardcover (hardcover.py): how many editions it's been asked
 // about, and asking about the rest, 500 a press.
-type CoverCounts = { configured: boolean; editions: number; asked: number; with_cover: number };
+type CoverCounts = {
+  configured: boolean;
+  editions: number;
+  asked: number;
+  with_cover: number;
+  isbndb_configured: boolean;
+  isbndb_asked: number;
+  isbndb_found: number;
+};
 const covers = ref<CoverCounts | null>(null);
 const askingCovers = ref(false);
 const coversError = ref("");
@@ -144,11 +152,14 @@ async function coverStatus() {
   const res = await fetch("/api/covers");
   if (res.ok) covers.value = await res.json();
 }
-async function askCovers() {
+// Which was asked, so its panel says what went wrong.
+const coversAsked = ref<"hardcover" | "isbndb">("hardcover");
+async function askCovers(of: "hardcover" | "isbndb" = "hardcover") {
   askingCovers.value = true;
   coversError.value = "";
+  coversAsked.value = of;
   try {
-    const res = await fetch("/api/covers/hardcover", { method: "POST" });
+    const res = await fetch(`/api/covers/${of}`, { method: "POST" });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "That didn't work.");
     covers.value = body;
@@ -478,10 +489,42 @@ async function archiveAll() {
               {{ covers.with_cover.toLocaleString() }}.</template
             >
           </p>
-          <button type="button" class="primary" :disabled="askingCovers" @click="askCovers">
+          <button type="button" class="primary" :disabled="askingCovers" @click="askCovers()">
             {{ askingCovers ? "Asking…" : "Ask Hardcover" }}
           </button>
-          <p v-if="coversError" class="error" role="alert">{{ coversError }}</p>
+          <p v-if="coversError && coversAsked === 'hardcover'" class="error" role="alert">
+            {{ coversError }}
+          </p>
+        </section>
+        <section v-if="user.may_run" class="tool-panel" aria-labelledby="isbndb-title">
+          <h3 id="isbndb-title">Details and covers from ISBNdb</h3>
+          <p class="muted">
+            ISBNdb's cover of an edition comes first, on this site's pages only: never in the data
+            dump or to a program reading the API, as its license asks. A book added is looked up as
+            it's added; this looks up the rest, 500 at a time. Everything from it is deleted with
+            <code>python -m openlarder.isbndb --forget</code> if the subscription ends.
+          </p>
+          <p v-if="covers" class="status">
+            <template v-if="!covers.isbndb_configured"
+              >ISBNdb isn't set up: OPENLARDER_ISBNDB_KEY, in Coolify.</template
+            >
+            <template v-else
+              >{{ covers.isbndb_asked.toLocaleString() }} of
+              {{ covers.editions.toLocaleString() }} editions with an ISBN asked about; ISBNdb
+              knows {{ covers.isbndb_found.toLocaleString() }}.</template
+            >
+          </p>
+          <button
+            type="button"
+            class="primary"
+            :disabled="askingCovers"
+            @click="askCovers('isbndb')"
+          >
+            {{ askingCovers ? "Asking…" : "Ask ISBNdb" }}
+          </button>
+          <p v-if="coversError && coversAsked === 'isbndb'" class="error" role="alert">
+            {{ coversError }}
+          </p>
         </section>
         <section v-if="user.may_run" class="tool-panel" aria-labelledby="dump-title">
           <h3 id="dump-title">Data dump</h3>

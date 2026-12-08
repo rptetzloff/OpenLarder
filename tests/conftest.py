@@ -29,6 +29,8 @@ from fake_archive import FakeArchive
 from fake_broker import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeBroker, _settings
 from fake_hardcover import TOKEN as HC_TOKEN
 from fake_hardcover import FakeHardcover
+from fake_isbndb import KEY as ISBNDB_KEY
+from fake_isbndb import FakeIsbndb
 from fake_openlibrary import FakeOpenLibrary
 from fake_wikidata import FakeWikidata
 from openlarder.agreement import VERSION as AGREEMENT
@@ -233,6 +235,23 @@ def hc(configure) -> FakeHardcover:
     fake = FakeHardcover()
     app.dependency_overrides[hardcover_transport] = lambda: httpx2.MockTransport(fake.handle)
     configure(_settings(hardcover_token=HC_TOKEN))
+    return fake
+
+
+@pytest.fixture
+def ib(configure) -> FakeIsbndb:
+    """ISBNdb, faked; set up with a key, and Hardcover with its token (the
+    two are asked together). Without this fixture no key is set."""
+    from openlarder.routers.covers import hardcover_transport, isbndb_transport
+
+    fake = FakeIsbndb()
+    # Hardcover beside it, empty unless a test adds to it.
+    fake.hardcover = FakeHardcover()
+    app.dependency_overrides[isbndb_transport] = lambda: httpx2.MockTransport(fake.handle)
+    app.dependency_overrides[hardcover_transport] = lambda: httpx2.MockTransport(
+        fake.hardcover.handle
+    )
+    configure(_settings(isbndb_key=ISBNDB_KEY, hardcover_token=HC_TOKEN))
     return fake
 
 

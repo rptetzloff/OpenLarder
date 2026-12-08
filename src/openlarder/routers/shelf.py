@@ -657,8 +657,10 @@ async def by_isbn(
             await session.commit()  # the day's count, taken above
             return ShelvedByIsbn(isbn13=isbn13, outcome="which", title=found.title, choices=shown)
         else:
-            # Its cover from Hardcover, whichever book it joined.
-            await edition_covers.ask_for_isbn(session, isbn13, hc.token, hc.transport)
+            # Its cover from Hardcover and its record from ISBNdb, whichever book it joined.
+            await edition_covers.ask_for_isbn(
+                session, isbn13, hc.token, hc.transport, hc.isbndb_key, hc.isbndb_transport
+            )
             if existed:
                 # A new edition of a book here: it joins it, and the book's
                 # adder and review stay as they were (before this, the book was

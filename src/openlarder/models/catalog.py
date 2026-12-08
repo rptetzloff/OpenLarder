@@ -268,7 +268,8 @@ class Edition(Timestamps, Base):
             name="hardcover_cover_url_theirs",
         ),
         CheckConstraint(
-            "cover_choice IN ('open_library', 'hardcover', 'none')", name="cover_choice_known"
+            "cover_choice IN ('isbndb', 'open_library', 'hardcover', 'none')",
+            name="cover_choice_known",
         ),
     )
 

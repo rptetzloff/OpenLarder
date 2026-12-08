@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     # A Hardcover API token (hardcover.py), for its covers. Unset, it isn't
     # asked, and covers are Open Library's.
     hardcover_token: str | None = None
+    # An ISBNdb API key (isbndb.py), for books' details and covers shown on
+    # the site's pages, never in a dump or to the API. Unset, it isn't asked.
+    isbndb_key: str | None = None
     # Page-view counts with Umami (analytics.py): its tracker script's
     # address (https://stats.example.com/script.js) and the site's id there.
     # Both or none; none, and nothing is counted.
