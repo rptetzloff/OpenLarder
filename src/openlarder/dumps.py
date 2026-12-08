@@ -18,6 +18,9 @@ one CSV per table, and the same catalog as JSON Lines with each recipe's
 places and ingredients inside it. They're uploaded under dumps/ with the
 date, and recorded in the dumps table, which /data lists. A dump older than
 OPENLARDER_DUMPS_KEEP_DAYS (a year unless set) is deleted from both.
+
+An administrator can switch dumps off on Admin (switches.py): none is built
+or listed then, and what was built stays in the bucket.
 """
 
 import asyncio
@@ -32,7 +35,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import Table, and_, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from openlarder import s3, visibility
+from openlarder import s3, switches, visibility
 from openlarder.config import Settings, get_settings
 from openlarder.models import (
     Author,
@@ -546,6 +549,15 @@ async def due(session: AsyncSession) -> bool:
     return last is None or datetime.now(UTC) - last >= EVERY
 
 
+async def weekly(session: AsyncSession, settings: Settings) -> None:
+    """One hour's turn: build one if it's due, and delete what's past
+    keeping. Switched off on Admin, none is built, and the old ones are
+    still deleted when their year is up (switches.py)."""
+    if await switches.is_on(session, "dumps") and await due(session):
+        await build(session, settings)
+    await prune(session, settings)
+
+
 async def keep_weekly(factory: async_sessionmaker) -> None:
     """In the background: build one when the last is a week old. Checked
     hourly; an advisory lock keeps two servers from both building."""
@@ -558,9 +570,7 @@ async def keep_weekly(factory: async_sessionmaker) -> None:
                     locked = await session.scalar(text("SELECT pg_try_advisory_lock(7461)"))
                     if locked:
                         try:
-                            if await due(session):
-                                await build(session, settings)
-                            await prune(session, settings)
+                            await weekly(session, settings)
                         finally:
                             await session.execute(text("SELECT pg_advisory_unlock(7461)"))
             except Exception:

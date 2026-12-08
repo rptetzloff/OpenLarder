@@ -34,6 +34,7 @@ ORDER = [
     "equipment",
     "tags",
     "shops",
+    "site_switches",
     "sources",
     "author_links",
     "ingredient_aliases",

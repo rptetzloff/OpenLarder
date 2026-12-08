@@ -16,6 +16,10 @@ address bar ("none"). A program can copy that header, which is fine: the
 limit is a courtesy for an open catalog, not a lock. Writes need a signed-in
 account whatever the key.
 
+An administrator can switch the API off (switches.py): then every program,
+with a key or without, is refused with 403, and the pages and verified
+crawlers are not.
+
 The limits' counts are kept in memory, one process serving; a deploy picks
 the day's back up from the usage record (resume). Search engines' crawlers,
 verified, aren't limited (crawlers.py). usage.py keeps a daily record per
@@ -29,17 +33,21 @@ from datetime import UTC, datetime, timedelta
 from fastapi import HTTPException, Request, Response, status
 from sqlalchemy import select
 
-from openlarder import crawlers, usage
+from openlarder import crawlers, switches, usage
 from openlarder.auth import hash_token
 from openlarder.config import Settings, get_settings
 from openlarder.db import Session
 from openlarder.models import ApiKey
 
 KEY_PREFIX = "ol_"
-# Paths that sign in and out: a browser's, never a program's to count.
-_UNCOUNTED = ("/api/auth/",)
+# Paths that sign in and out: a browser's, never a program's to count; and
+# the docs, a page for a person (which says so when the API is switched off).
+_UNCOUNTED = ("/api/auth/", "/api/docs")
 SEARCH_PATHS = ("/api/search",)
 TOUCH_EVERY = timedelta(hours=1)
+# What a program is told while the API is switched off (switches.py). 403,
+# not 503: a 503 reads as an outage, which programs retry.
+CLOSED = "OpenLarder's public API is switched off for now."
 
 # Bucket name -> (tokens left, when last filled).
 _buckets: dict[str, tuple[float, float]] = {}
@@ -160,6 +168,8 @@ async def rate_limit(request: Request, response: Response, session: Session) -> 
         if crawler := await crawlers.verified(request.headers.get("user-agent", ""), address):
             usage.record(f"bot:{crawler}", None, address, search=is_search(request), refused=False)
             return
+    # Switched off on Admin (switches.py): every program refused, keyed or not.
+    open_ = await switches.is_on(session, "api")
     if given is not None:
         key = (
             await session.scalar(select(ApiKey).where(ApiKey.token_hash == hash_token(given)))
@@ -173,7 +183,7 @@ async def rate_limit(request: Request, response: Response, session: Session) -> 
                 headers={"Cache-Control": "no-store"},
             )
         now = datetime.now(UTC)
-        if key.last_used_at is None or now - key.last_used_at > TOUCH_EVERY:
+        if open_ and (key.last_used_at is None or now - key.last_used_at > TOUCH_EVERY):
             key.last_used_at = now
             await session.commit()
         caller, key_id, address = f"key:{key.id}", key.id, None
@@ -181,6 +191,13 @@ async def rate_limit(request: Request, response: Response, session: Session) -> 
         address = _address(request)
         # Counted under a pseudonym of the address, never the address.
         caller, key_id = f"ip:{usage.pseudonym(address)}", None
+    if not open_:
+        usage.record(caller, key_id, address, search=is_search(request), refused=True)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            CLOSED,
+            headers={"Cache-Control": "no-store"},
+        )
     reads, searches, per_day = limits(get_settings(), keyed=given is not None)
     search = is_search(request)
     per_minute = searches if search else reads

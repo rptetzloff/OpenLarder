@@ -55,6 +55,7 @@ import TermsPage from "./pages/TermsPage.vue";
 import TakedownPage from "./pages/TakedownPage.vue";
 import WelcomePage from "./pages/WelcomePage.vue";
 import SiteHeader from "./components/SiteHeader.vue";
+import { adoptSite, siteOpen } from "./siteOpen";
 
 // The server returns this app for any path it has no file for, so the page
 // is chosen from the address. A handful of pages, one with an ID in it,
@@ -169,6 +170,7 @@ onMounted(async () => {
     .then((site) => {
       notice.value = site?.notice ?? null;
       anyProducers.value = site?.producers === true;
+      adoptSite(site);
     })
     .catch(() => {});
   try {
@@ -265,8 +267,9 @@ onMounted(async () => {
         :aria-current="path === '/producers' ? 'page' : undefined"
         >Producers</a
       >
-      <a href="/api/docs">API</a>
-      <a href="/data">Open data</a>
+      <!-- Switched off on Admin (switches.py), a link isn't offered. -->
+      <a v-if="siteOpen.api" href="/api/docs">API</a>
+      <a v-if="siteOpen.dumps" href="/data">Open data</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms</a>
       <!-- On an iPhone or iPad it says how; elsewhere, only while the

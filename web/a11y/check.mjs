@@ -1767,6 +1767,72 @@ const COVERS_OFFERED = `(() => {
   return "";
 })()`;
 // Admin's panel, with no token in the check: it says what's missing.
+// The public API's and the data dumps' switches (Ray, 2026-12-08), on
+// Admin for an administrator: both on, each box named with its switch.
+const SWITCHES_PANEL = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const panels = ["api", "dumps"].map((k) => document.getElementById("switch-" + k + "-title")?.closest("section"));
+  if (panels.some((p) => !p)) return "Admin hasn't both switches, Public API and Data dumps";
+  for (const p of panels) {
+    const name = words(p.querySelector("h3"));
+    const box = p.querySelector("input[type=checkbox]");
+    if (!box?.checked) return name + " isn't shown on";
+    if (words(box.closest("label")) !== "On: " + name) return "Its box is named “" + words(box.closest("label")) + "”";
+    const since = words(p.querySelector("p:last-of-type"));
+    if (!since.startsWith("On since ")) return name + " says “" + since + "”";
+  }
+  return "";
+})()`;
+// Pressing the API's box, without the server being told: four browsers
+// look at pages at once, and switching it off for real would change what
+// the others show. The answer is the list as the server would give it.
+const FLIP_API = `(() => {
+  const real = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (init?.method === "PUT" && url.endsWith("/api/admin/switches/api")) {
+      const list = await (await real("/api/admin/switches")).json();
+      const now = list.map((s) => (s.key === "api" ? { ...s, enabled: false, updated_at: new Date().toISOString(), updated_by: "Ada" } : s));
+      return new Response(JSON.stringify(now), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return real(input, init);
+  };
+  document.querySelector('input[data-switch="api"]').click();
+})()`;
+const API_FLIPPED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const p = document.getElementById("switch-api-title")?.closest("section");
+  const box = p?.querySelector("input[type=checkbox]");
+  if (!box || box.checked) return "Pressed, the Public API's box is still on";
+  const since = words(p.querySelector("p:last-of-type"));
+  if (!/^Off since .+, switched by Ada\\.$/.test(since)) return "Switched off, it says “" + since + "”";
+  if (![...document.querySelectorAll("p.status")].some((s) => words(s) === "Public API: off.")) return "Nothing says the Public API is off";
+  return "";
+})()`;
+// As if both were switched off (how.closed): the site's answers say so,
+// before the page's own scripts run. What the server does then is
+// tests/test_switches.py's; this is what the pages show of it.
+const SWITCHED_OFF = `(() => {
+  const real = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const res = await real(input, init);
+    const path = new URL(typeof input === "string" ? input : input.url, location.href).pathname;
+    if (path !== "/api/site" && path !== "/api/dumps") return res;
+    const body = await res.clone().json();
+    if (path === "/api/site") Object.assign(body, { api: false, dumps: false });
+    else Object.assign(body, { available: false, switched_off: true, latest: null, older: [] });
+    return new Response(JSON.stringify(body), { status: res.status, headers: { "Content-Type": "application/json" } });
+  };
+})()`;
+const SWITCHED_OFF_SHOWN = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const offered = [...document.querySelectorAll(".site-footer a")].map(words).filter((w) => w === "API" || w === "Open data");
+  if (offered.length) return "Switched off, the footer still links " + offered.join(" and ");
+  if (document.querySelector('a[href="/api/docs"]')) return "Switched off, the page still links the API's docs";
+  if (location.pathname === "/data" && !words(document.body).includes("Downloads are switched off for now.")) return "Open data doesn't say downloads are switched off";
+  if (location.pathname === "/account" && !document.querySelector("[data-api-closed]")) return "API keys don't say the API is switched off";
+  return "";
+})()`;
 const COVERS_PANEL = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const panel = document.getElementById("hardcover-title")?.closest("section");
@@ -2490,7 +2556,8 @@ function pages(s) {
   // how.ua: as that browser says it is (an iPhone);
   // how.offline: open the page with no connection; how.kept: the same, on
   // a device that keeps a copy of what is theirs; how.leaving: sign out
-  // first, having kept one.
+  // first, having kept one; how.closed: as if the API and the dumps were
+  // switched off (SWITCHED_OFF).
   return [
     ["/", null],
     ["/", "admin"],
@@ -2550,6 +2617,11 @@ function pages(s) {
     [`/sources/${s.twoInOne}`, "admin", { expect: SPLIT_OFFERED }],
     [`/sources/${s.twoInOne}`, "admin", { expect: COVERS_OFFERED }],
     ["/admin", "admin", { expect: COVERS_PANEL }],
+    ["/admin", "admin", { expect: SWITCHES_PANEL }],
+    ["/admin", "admin", { phone: true, then: FLIP_API, expect: onPhone(API_FLIPPED) }],
+    ["/", null, { closed: true, expect: SWITCHED_OFF_SHOWN }],
+    ["/data", null, { closed: true, expect: SWITCHED_OFF_SHOWN }],
+    ["/account", "cook", { closed: true, expect: SWITCHED_OFF_SHOWN }],
     [`/sources/${s.twoInOne}`, "admin", { phone: true, then: CHECK_SECOND, expect: onPhone(SPLIT_PLANNED) }],
     [`/sources/${s.twoInOne}`, "cook", { expect: `document.getElementById("split") ? "The cook is offered a split" : ""` }],
     [`/sources/${s.site.id}`, null],
@@ -3112,9 +3184,13 @@ async function check(b, path, who, theme, width, how = {}) {
       userAgent: how.ua,
       platform: how.ua.includes("iPhone") ? "iPhone" : "MacIntel",
     });
+  const closed = how.closed
+    ? await b.send("Page.addScriptToEvaluateOnNewDocument", { source: SWITCHED_OFF })
+    : null;
   try {
     return await look(b, path, theme, width, how);
   } finally {
+    if (closed) await b.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: closed.identifier });
     if (how.ua) await b.send("Emulation.setUserAgentOverride", { userAgent: b.userAgent });
     if (how.offline || how.kept) await b.connection(false);
     // The next view begins with no copy on the device, as a device does.

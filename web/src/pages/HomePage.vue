@@ -5,6 +5,7 @@ import { type BookSummary, listSources } from "../books";
 import IngredientPicker from "../components/IngredientPicker.vue";
 import { type Example, findExamples } from "../examples";
 import type { Named } from "../ingredients";
+import { siteOpen } from "../siteOpen";
 
 // Search starts here: words of a title go to the Search page as q, chosen
 // ingredients as i, as its own links do.
@@ -134,8 +135,9 @@ onMounted(async () => {
       <div>
         <h3>Free and open</h3>
         <p>
-          Free to use, and the catalog is open data under the ODbL, with a
-          <a href="/api/docs">public API</a>.
+          Free to use, and the catalog is open data under the ODbL<template v-if="siteOpen.api"
+            >, with a <a href="/api/docs">public API</a></template
+          >.
         </p>
       </div>
     </section>

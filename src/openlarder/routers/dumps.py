@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from openlarder import dumps, s3
+from openlarder import dumps, s3, switches
 from openlarder.auth import AdminUser, SameOrigin
 from openlarder.db import Session
 from openlarder.models import Dump
@@ -27,8 +27,10 @@ class DumpOut(BaseModel):
 
 
 class Dumps(BaseModel):
-    # Whether dumps are set up on this site.
+    # Whether dumps are set up on this site, and switched on.
     available: bool
+    # Switched off on Admin (switches.py): none listed, whatever was built.
+    switched_off: bool = False
     licence_url: str
     attribution: str
     latest: DumpOut | None
@@ -52,14 +54,17 @@ def _out(dump: Dump, settings) -> DumpOut:
 async def list_dumps(session: Session, settings: Config) -> Dumps:
     """The newest dump and the eight before it: the whole public catalog,
     weekly, under the ODbL."""
+    switched_off = not await switches.is_on(session, "dumps")
+    offered = settings.dumps_configured and not switched_off
     rows = (
         list(await session.scalars(select(Dump).order_by(Dump.built_at.desc()).limit(9)))
-        if settings.dumps_configured
+        if offered
         else []
     )
     built = [_out(d, settings) for d in rows]
     return Dumps(
-        available=settings.dumps_configured,
+        available=offered,
+        switched_off=switched_off,
         licence_url=dumps.LICENCE_URL,
         attribution=dumps.ATTRIBUTION,
         latest=built[0] if built else None,
@@ -83,6 +88,10 @@ async def build_now(
     if not settings.dumps_configured:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Dumps aren't set up: the OPENLARDER_DUMPS_ settings are."
+        )
+    if not await switches.is_on(session, "dumps"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Data dumps are switched off. Switch them on first."
         )
     try:
         dump = await dumps.build(session, settings, admin.id, transport=transport)

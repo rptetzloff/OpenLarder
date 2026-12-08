@@ -192,11 +192,13 @@ AS_THE_SITE = {"Sec-Fetch-Site": "same-origin"}
 
 @pytest.fixture(autouse=True)
 def _fresh_rate_limits():
-    from openlarder import crawlers, ratelimit, shops, usage
+    from openlarder import crawlers, ratelimit, shops, switches, usage
 
     ratelimit.reset()
-    # The shops are kept a minute (shops.py): not from one test to the next.
+    # The shops are kept a minute (shops.py), and the switches ten seconds
+    # (switches.py): not from one test to the next.
     shops.reset()
+    switches.reset()
     usage.reset()
     crawlers.reset()
     # Known and empty, so nothing fetches the engines' lists; tests that

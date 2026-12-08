@@ -9,15 +9,15 @@ and any ingredient or author the reader can't see.
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import and_, false, func, or_, select, true
+from sqlalchemy import and_, false, func, or_, select, true, update
 from sqlalchemy.orm import aliased
 
-from openlarder import revert, shops, visibility
+from openlarder import revert, shops, switches, visibility
 from openlarder.auth import ModeratorUser, SameOrigin, Viewer
 from openlarder.db import Session
 from openlarder.models import (
@@ -27,6 +27,7 @@ from openlarder.models import (
     Recipe,
     Revision,
     Shop,
+    SiteSwitch,
     Source,
     Tag,
     User,
@@ -63,6 +64,7 @@ WHAT = {
     "diet_allergens": "allergen a diet avoids",
     "tags": "tag",
     "shops": "shop",
+    "site_switches": "switch",
     "producer_ingredients": "ingredient a producer supplies",
 }
 # The column that names a row, first found wins.
@@ -177,6 +179,7 @@ NAMED_TABLES = {
     "authors": (Author, Author.name),
     "tags": (Tag, Tag.name),
     "shops": (Shop, Shop.label),
+    "site_switches": (SiteSwitch, SiteSwitch.label),
 }
 
 
@@ -503,25 +506,49 @@ async def revert_change(
     if hidden is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such change.")
     # Undoing a change to a shop, or to what a producer supplies, changes
-    # the shop, which is an administrator's to do (routers/shops.py).
-    of_a_shop = await session.scalar(
-        select(Revision.id)
-        .where(
-            Revision.change_id == change_id,
-            Revision.table_name.in_(("shops", "producer_ingredients")),
+    # the shop, which is an administrator's to do (routers/shops.py); and
+    # the same for the API's and the dumps' switches (routers/switches.py).
+    admins_only = set(
+        await session.scalars(
+            select(Revision.table_name)
+            .where(
+                Revision.change_id == change_id,
+                Revision.table_name.in_(("shops", "producer_ingredients", "site_switches")),
+            )
+            .distinct()
         )
-        .limit(1)
     )
-    if of_a_shop is not None and not moderator.at_least("admin"):
+    of_a_shop = bool(admins_only - {"site_switches"})
+    if admins_only and not moderator.at_least("admin"):
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Only an administrator can undo a change to a shop."
+            status.HTTP_403_FORBIDDEN,
+            "Only an administrator can undo a change to a shop."
+            if of_a_shop
+            else "Only an administrator can undo switching the API or the dumps.",
         )
     try:
         undone = await revert.revert(session, change_id)
     except revert.CantRevert as exc:
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    if "site_switches" in admins_only:
+        # Switched now, so Admin's "since" is: the history leaves the time
+        # out as noise, so the undo didn't put one back.
+        await session.execute(
+            update(SiteSwitch)
+            .where(
+                SiteSwitch.id.in_(
+                    select(Revision.record_id).where(
+                        Revision.change_id == change_id,
+                        Revision.table_name == "site_switches",
+                    )
+                )
+            )
+            .values(updated_at=datetime.now(UTC))
+        )
     await session.commit()
-    if of_a_shop is not None:
+    if of_a_shop:
         shops.reset()
+    if "site_switches" in admins_only:
+        switches.reset()
     return Reverted(undone=undone)

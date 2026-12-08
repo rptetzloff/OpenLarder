@@ -21,6 +21,8 @@ async def test_production_shows_nothing_unless_theres_a_notice(client, configure
         "analytics_host": None,
         "ad_clicks": False,
         "producers": False,
+        "api": True,
+        "dumps": True,
     }
     configure(_settings(environment="production", notice="  Down for   upkeep at 9pm. "))
     assert (await client.get("/api/site")).json()["notice"] == "Down for upkeep at 9pm."

@@ -11,6 +11,8 @@ export interface Dump {
 
 export interface Dumps {
   available: boolean;
+  // Switched off on Admin (switches.py): none listed.
+  switched_off: boolean;
   licence_url: string;
   attribution: string;
   latest: Dump | null;

@@ -1725,6 +1725,29 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
       Kept a year, then deleted from the bucket and the list (#115; *Ray,
       2026-11-10: 12 months*), `OPENLARDER_DUMPS_KEEP_DAYS` to change it.
       - [ ] Ray: an R2 bucket with public reading, and its API token.
+- [x] **Switching the API and the dumps off** (#258, migration 0094).
+      *Ray, 2026-12-08: "we need the option to turn off the public dumps and
+      api easily"; on Admin, not Coolify; the dumps' files kept; keys
+      refused too.* Admin's "Open to everyone" has a box for each, for
+      administrators. The API off: every program reading `/api` is refused
+      with 403, keyed or not, and counted as refused on API usage;
+      `/api/docs` says it's switched off; the footer, the home page and Open
+      data stop linking it, and API keys say no key works. The site's own
+      pages and verified search crawlers read on. The dumps off: none built
+      each week, Build refused, none listed on Open data or `/api/dumps`,
+      and the footer stops linking Open data; pruning goes on. Each switch
+      is in the edit history, undone there by an administrator only. Kept
+      by a reset, `--everything` too, as the shops are. Read every ten
+      seconds, so another worker has it within ten.
+      - [ ] What tells the site's pages from a program is the browser's
+        Sec-Fetch-Site header, which a program can send: off closes the API
+        to anyone using it as documented, not to someone copying a browser.
+        A lock would need something a program can't copy.
+      - [ ] Dumps already built stay downloadable by anyone with a file's
+        address while the bucket has public reading. Turning that off is in
+        Cloudflare, by hand.
+      - [ ] A person who types an `/api/` address into a browser is still
+        answered (Sec-Fetch-Site: none), as before.
 - [ ] **Ingredient data**: link canonical ingredients to FoodData Central
       and Wikidata (aliases, hierarchy, then allergens). *Ray, 2026-11-11:
       "forget phases", this first, then ingredient affiliate links.* In

@@ -155,7 +155,8 @@ site.
 
 The weekly ODbL dumps (dumps.py) go to S3-compatible object storage, and
 /data links them. Without these settings there are no dumps; with some but
-not all, the app refuses to start.
+not all, the app refuses to start. An administrator switches the dumps, and
+the public API, off and on from Admin (switches.py); that needs no setting.
 
 | Variable | Value |
 | --- | --- |

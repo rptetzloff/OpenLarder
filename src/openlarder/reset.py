@@ -35,14 +35,14 @@ techniques, and any added since, which the app expects), the equipment
 list the same way (what there is, its other names and what counts as
 what: migration 0079's, and any change since), FoodData
 Central's foods (reference data, not the catalog's), the shops and their
-affiliate settings (the site's configuration, not its catalog), and the
-schema's version.
+affiliate settings and the switches for the API and the dumps (the site's
+configuration, not its catalog), and the schema's version.
 
 One transaction: TRUNCATE, which neither fires the history triggers nor
 takes long. It refuses a table something kept still points at, so the one
 such link, a request's book, is let go for the length of a catalog reset
-and put back; and with `--everything` so is a shop's link to whoever last
-changed it, who goes with the accounts.
+and put back; and with `--everything` so are a shop's and a switch's links to
+whoever last changed them, who goes with the accounts.
 """
 
 import argparse
@@ -144,6 +144,7 @@ KEPT = (
     "allergens",
     "diet_allergens",
     "shops",
+    "site_switches",
     "equipment",
     "equipment_aliases",
     "equipment_counts_as",
@@ -159,7 +160,8 @@ HISTORY_KEPT = (
 )
 
 _REQUEST_LINK = "fk_book_requests_source_id_sources"
-_SHOP_LINK = "fk_shops_updated_by_users"
+# Kept rows that say who last changed them: who did goes with the accounts.
+_CHANGED_BY = ("shops", "site_switches")
 
 
 async def _count(session: AsyncSession, table: str) -> int:
@@ -182,18 +184,23 @@ async def counts(session: AsyncSession, everything: bool = False) -> dict[str, i
 async def reset(session: AsyncSession, everything: bool = False) -> None:
     """Empty the catalog, or with everything all but KEPT. The caller commits."""
     if everything:
-        # A shop stays, as it was set; who set it goes with the accounts.
-        await session.execute(
-            text("UPDATE shops SET updated_by = NULL WHERE updated_by IS NOT NULL")
-        )
-        await session.execute(text(f"ALTER TABLE shops DROP CONSTRAINT {_SHOP_LINK}"))
-        await session.execute(text(f"TRUNCATE {', '.join(CATALOG + PEOPLE)}"))
-        await session.execute(
-            text(
-                f"ALTER TABLE shops ADD CONSTRAINT {_SHOP_LINK}"
-                " FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL"
+        # A shop and a switch stay, as they were set; who set them goes
+        # with the accounts.
+        for table in _CHANGED_BY:
+            await session.execute(
+                text(f"UPDATE {table} SET updated_by = NULL WHERE updated_by IS NOT NULL")
             )
-        )
+            await session.execute(
+                text(f"ALTER TABLE {table} DROP CONSTRAINT fk_{table}_updated_by_users")
+            )
+        await session.execute(text(f"TRUNCATE {', '.join(CATALOG + PEOPLE)}"))
+        for table in _CHANGED_BY:
+            await session.execute(
+                text(
+                    f"ALTER TABLE {table} ADD CONSTRAINT fk_{table}_updated_by_users"
+                    " FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL"
+                )
+            )
         return
     await session.execute(
         text("UPDATE book_requests SET source_id = NULL WHERE source_id IS NOT NULL")

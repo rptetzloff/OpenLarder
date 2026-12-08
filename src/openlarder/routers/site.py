@@ -11,7 +11,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
-from openlarder import producers
+from openlarder import producers, switches
 from openlarder.db import Session
 from openlarder.routers.auth import Config
 
@@ -34,6 +34,10 @@ class Site(BaseModel):
     # Whether any producer is listed (producers.py): the footer links their
     # page, and the privacy page and the terms speak of them, only then.
     producers: bool = False
+    # Whether the public API and the data dumps are switched on
+    # (switches.py): the footer and the pages that offer them say so.
+    api: bool = True
+    dumps: bool = True
 
 
 async def _any_producers(session) -> bool:
@@ -44,6 +48,15 @@ async def _any_producers(session) -> bool:
         return await producers.any_offered(session)
     except (SQLAlchemyError, OSError):
         return False
+
+
+async def _switches(session) -> dict[str, bool]:
+    """As _any_producers: kept in the process, and open if the database
+    can't be asked, as the site was before there were switches."""
+    try:
+        return await switches.states(session)
+    except (SQLAlchemyError, OSError):
+        return {"api": True, "dumps": True}
 
 
 @router.get("/api/site", response_model=Site)
@@ -57,6 +70,7 @@ async def site(settings: Config, session: Session) -> Site:
             f"This is OpenLarder's {name} site, for trying things out: what's here may change or"
             " disappear without warning."
         )
+    states = await _switches(session)
     return Site(
         environment=environment,
         production=production,
@@ -64,4 +78,6 @@ async def site(settings: Config, session: Session) -> Site:
         analytics_host=settings.analytics_host,
         ad_clicks=settings.ad_clicks,
         producers=await _any_producers(session),
+        api=states["api"],
+        dumps=states["dumps"],
     )
