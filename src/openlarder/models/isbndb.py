@@ -55,6 +55,11 @@ class IsbndbRecord(Base):
     other_isbns: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, server_default=text("'{}'")
     )
+    # The subjects it files the book under (isbndb.subjects,
+    # isbndb_subjects.py, migration 0100).
+    subjects: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'")
+    )
     language: Mapped[str | None] = mapped_column(Text)
     # A moderator accepted showing this title, one that waits to be asked
     # about (isbndb_titles.py, migration 0096); cleared when the title or

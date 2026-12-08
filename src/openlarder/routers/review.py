@@ -21,6 +21,7 @@ from openlarder import (
     equipment_rules,
     isbndb_authors,
     isbndb_editions,
+    isbndb_subjects,
     isbndb_titles,
     title_rules,
     trust,
@@ -266,6 +267,7 @@ async def decide_source(
         await isbndb_titles.sweep(session, only=[source.id])
         await isbndb_authors.sweep(session, only=[source.id])
         await isbndb_editions.sweep(session, only=[source.id])
+        await isbndb_subjects.sweep(session, only=[source.id])
         await equipment_rules.sweep(session, sources=[source.id])
     await session.commit()
     await session.refresh(source)
@@ -337,6 +339,7 @@ async def approve_all(
         await isbndb_titles.sweep(session, only=[source.id])
         await isbndb_authors.sweep(session, only=[source.id])
         await isbndb_editions.sweep(session, only=[source.id])
+        await isbndb_subjects.sweep(session, only=[source.id])
     # Its recipes are published now, whether or not the source just was.
     await equipment_rules.sweep(session, sources=[source.id])
     await session.commit()

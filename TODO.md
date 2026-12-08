@@ -2212,9 +2212,23 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
               asked again.
             - [ ] An ISBN that's an edition of another book here isn't
               suggested; two books ISBNdb says are one aren't pointed out.
-          - [ ] Its subjects and genres as cuisine or diet tag
-            suggestions; one accepted is ours, a moderator's judgment.
-            *Ray, 2026-12-08.*
+          - [x] Its subjects as cuisine or diet tag suggestions; one
+            accepted is ours, a moderator's judgment (#266, migration 0100,
+            `isbndb_subjects.py`). *Ray, 2026-12-08.* Only a subject that
+            names one of our tags ("Cooking, Thai", "Gluten-free diet");
+            no tag is made. Measured on the 251 live books: 97 would have
+            one or more, Gluten-Free 50 the most. ~~and genres~~: 227 of
+            the 251 were "Food & cooking", which names nothing. *Claude's
+            choices*: a shelf like "Vegetarian & Vegan" names neither
+            (one or the other), and "Milk-free" names Dairy-Free.
+            - [ ] Ray: after the deploy, press Admin › Details and covers
+              from ISBNdb once more: the subjects are stored as each book
+              is asked again; then Suggest title fixes.
+            - [ ] A subject can be wrong: one live book is filed under
+              "Vegan" and isn't. Nothing spots it; a moderator dismisses.
+            - [ ] Courses and techniques ("Baking", "Slow Cookers",
+              "Desserts") are subjects too, and aren't suggested: Ray chose
+              cuisines and diets.
           - [ ] Cloudflare may go on showing an ISBNdb cover it has kept
             after `--forget`, until it drops it or its cache is purged.
           - [ ] Some of its covers are placeholders ("Cover to be

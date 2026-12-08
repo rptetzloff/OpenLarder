@@ -29,6 +29,7 @@ from openlarder import (
     isbndb,
     isbndb_authors,
     isbndb_editions,
+    isbndb_subjects,
     isbndb_titles,
     linking,
     openlibrary,
@@ -929,6 +930,7 @@ async def _check_title(session, source_id: uuid.UUID) -> None:
     await isbndb_titles.sweep(session, only=[source_id])
     await isbndb_authors.sweep(session, only=[source_id])
     await isbndb_editions.sweep(session, only=[source_id])
+    await isbndb_subjects.sweep(session, only=[source_id])
 
 
 async def _mark_new(session, user: User, source_id: uuid.UUID) -> None:

@@ -40,9 +40,11 @@ from openlarder import (
     isbndb,
     isbndb_authors,
     isbndb_editions,
+    isbndb_subjects,
     isbndb_titles,
     name_families,
     needs,
+    tagging,
     title_rules,
     visibility,
 )
@@ -73,6 +75,7 @@ PAGE = 50
 # In place of ISBNdb's title, to anything but the site's own pages.
 WITHHELD = "(ISBNdb's title: shown on the site only)"
 WITHHELD_NAME = "(ISBNdb's name: shown on the site only)"
+WITHHELD_SUBJECT = "(ISBNdb's subject: shown on the site only)"
 # A book's title, by the rules or from ISBNdb.
 TITLE_KINDS = (*title_rules.KINDS, isbndb_titles.KIND)
 ACTIONABLE = {
@@ -84,6 +87,7 @@ ACTIONABLE = {
     equipment_rules.KIND,
     isbndb_authors.KIND,
     isbndb_editions.KIND,
+    isbndb_subjects.KIND,
 }
 Kind = Literal[
     "merge",
@@ -97,6 +101,7 @@ Kind = Literal[
     "isbndb_title",
     "isbndb_author",
     "isbndb_edition",
+    "isbndb_tag",
     "equipment",
 ]
 
@@ -173,6 +178,22 @@ class EditionRef(BaseModel):
     missing: bool
 
 
+class BookTagRef(BaseModel):
+    source_id: uuid.UUID
+    # The book's title now; None if it has gone.
+    book: str | None = None
+    exists: bool
+    # The tag: its kind and name now, or none if it has gone.
+    tag_id: uuid.UUID
+    kind: str | None = None
+    name: str | None = None
+    # The subjects ISBNdb files the book under that name it, to the site's
+    # own pages only.
+    subjects: list[str]
+    # The book isn't tagged with it yet.
+    missing: bool
+
+
 class EquipmentRef(BaseModel):
     id: uuid.UUID
     # Its name now, or the one it had when it was suggested, if it has gone.
@@ -220,6 +241,8 @@ class SuggestionOut(BaseModel):
     author: AuthorRef | None = None
     # isbndb_edition: the book, and a printed ISBN ISBNdb lists for it.
     edition: EditionRef | None = None
+    # isbndb_tag: the book, and a cuisine or diet ISBNdb's subjects name.
+    book_tag: BookTagRef | None = None
     # equipment: the recipe (as recipe), and the thing it probably needs.
     equipment: EquipmentRef | None = None
     # parent, from names (name_families.py): the family it is one of.
@@ -330,6 +353,25 @@ def _edition_target(row: Suggestion) -> tuple[uuid.UUID, str] | None:
         return None
 
 
+def _book_tag_target(row: Suggestion) -> tuple[uuid.UUID, uuid.UUID] | None:
+    """An ISBNdb tag suggestion's book and tag; None if it doesn't name
+    both."""
+    p = row.proposal if isinstance(row.proposal, dict) else {}
+    if row.kind != isbndb_subjects.KIND:
+        return None
+    try:
+        return uuid.UUID(str(p["source_id"])), uuid.UUID(str(p["tag_id"]))
+    except (KeyError, ValueError):
+        return None
+
+
+def _of_book(row: Suggestion) -> tuple | None:
+    """The book a title, author, edition or tag suggestion is of, first."""
+    return (
+        _title_target(row) or _author_target(row) or _edition_target(row) or _book_tag_target(row)
+    )
+
+
 def _joined(title: object, subtitle: object) -> str:
     return f"{title}: {subtitle}" if subtitle else str(title)
 
@@ -423,9 +465,7 @@ async def _visible(session, viewer: User, rows: list[Suggestion]) -> list[Sugges
         if tagged
         else set()
     )
-    titled = {
-        t[0] for r in rows if (t := _title_target(r) or _author_target(r) or _edition_target(r))
-    }
+    titled = {t[0] for r in rows if (t := _of_book(r))}
     # Not the moderator's own view of it: a private collection is hidden
     # from moderators already, and a book waiting for review isn't one
     # the rules read. Asked as someone signed out, both stay out.
@@ -456,10 +496,7 @@ async def _visible(session, viewer: User, rows: list[Suggestion]) -> list[Sugges
         for r in rows
         if not (hidden & set(_named(r)))
         and not ((t := _tag_target(r)) and t[0] in hidden_recipes)
-        and not (
-            (s := _title_target(r) or _author_target(r) or _edition_target(r))
-            and s[0] in hidden_sources
-        )
+        and not ((s := _of_book(r)) and s[0] in hidden_sources)
         and not ((e := _equipment_target(r)) and e[0] in hidden_needing)
     ]
 
@@ -614,6 +651,40 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
         if on_editions
         else set()
     )
+    on_tagged = {r.id: t for r in rows if (t := _book_tag_target(r))}
+    tagged_books = list({t[0] for t in on_tagged.values()} - set(books_now))
+    if tagged_books:
+        books_now.update(
+            {
+                i: title
+                for i, title in await session.execute(
+                    select(Source.id, Source.title).where(Source.id.in_(tagged_books))
+                )
+            }
+        )
+    book_tags_now = (
+        {
+            t.id: t
+            for t in await session.scalars(
+                select(Tag).where(Tag.id.in_({t[1] for t in on_tagged.values()}))
+            )
+        }
+        if on_tagged
+        else {}
+    )
+    tagged_now = (
+        set(
+            (
+                await session.execute(
+                    select(SourceTag.source_id, SourceTag.tag_id).where(
+                        SourceTag.source_id.in_({t[0] for t in on_tagged.values()})
+                    )
+                )
+            ).all()
+        )
+        if on_tagged
+        else set()
+    )
     out = []
     for r in rows:
         p = r.proposal if isinstance(r.proposal, dict) else {}
@@ -731,6 +802,22 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 exists=source_id in books_now,
                 missing=isbn13 not in isbns_here,
             )
+        book_tag_ref = None
+        if r.id in on_tagged:
+            source_id, tag_id = on_tagged[r.id]
+            tag = book_tags_now.get(tag_id)
+            subjects = [str(x) for x in p.get("subjects") or []]
+            book_tag_ref = BookTagRef(
+                source_id=source_id,
+                book=books_now.get(source_id),
+                exists=source_id in books_now and tag is not None,
+                tag_id=tag_id,
+                kind=str(tag.kind) if tag else None,
+                name=tag.name if tag else None,
+                # ISBNdb's, to the site's own pages only (isbndb.py).
+                subjects=subjects if isbndb.shown_to_site.get() else [WITHHELD_SUBJECT],
+                missing=(source_id, tag_id) not in tagged_now,
+            )
         out.append(
             SuggestionOut(
                 id=r.id,
@@ -754,6 +841,7 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                 title=title_ref,
                 author=author_ref,
                 edition=edition_ref,
+                book_tag=book_tag_ref,
                 equipment=equipment_ref,
                 family=FamilyRef(
                     id=families[r.id],
@@ -773,6 +861,8 @@ async def _out(session, viewer: User, rows: list[Suggestion]) -> list[Suggestion
                     if r.kind == isbndb_authors.KIND
                     else bool(edition_ref and edition_ref.exists and edition_ref.missing)
                     if r.kind == isbndb_editions.KIND
+                    else bool(book_tag_ref and book_tag_ref.exists and book_tag_ref.missing)
+                    if r.kind == isbndb_subjects.KIND
                     else bool(
                         recipe_ref and equipment_ref and recipe_ref.exists and equipment_ref.exists
                     )
@@ -963,6 +1053,32 @@ async def _add_isbndb_edition(session, row: Suggestion, hc: Hardcover) -> None:
     )
 
 
+async def _tag_isbndb_book(session, row: Suggestion) -> None:
+    """Tag the book with the cuisine or diet ISBNdb's subjects name
+    (isbndb_subjects.py), as Edit tags on its page would; nothing to add if
+    it has it now. 409 if the book or the tag has gone, or the book has
+    as many tags as it may."""
+    target = _book_tag_target(row)
+    source = await session.get(Source, target[0], with_for_update=True) if target else None
+    tag = await session.get(Tag, target[1]) if target else None
+    if source is None or tag is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This can't be accepted: its book or its tag has gone. Dismiss it.",
+        )
+    has = set(
+        await session.scalars(select(SourceTag.tag_id).where(SourceTag.source_id == source.id))
+    )
+    if tag.id in has:
+        return
+    if len(has) >= tagging.MAX_TAGS:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"This can't be accepted: the book has {tagging.MAX_TAGS} tags, as many as it may.",
+        )
+    session.add(SourceTag(source_id=source.id, tag_id=tag.id))
+
+
 async def _decide(session, admin: User, row: Suggestion, outcome: str) -> SuggestionOut:
     row.status = outcome
     row.decided_by = admin.id
@@ -1067,6 +1183,9 @@ async def accept(
         return await _decide(session, admin, row, "accepted")
     if row.kind == isbndb_editions.KIND:
         await _add_isbndb_edition(session, row, hc)
+        return await _decide(session, admin, row, "accepted")
+    if row.kind == isbndb_subjects.KIND:
+        await _tag_isbndb_book(session, row)
         return await _decide(session, admin, row, "accepted")
     if row.kind == isbndb_authors.KIND:
         await _show_isbndb_author(session, row)
@@ -1341,13 +1460,15 @@ async def suggest_titles(admin: AdminUser, session: Session) -> Suggested:
     """Suggest fixes to books' titles: capitals, and a lost apostrophe
     (title_rules.py); ISBNdb's titles that aren't plainly ours
     (isbndb_titles.py); authors ISBNdb names that ours don't
-    (isbndb_authors.py); and printed editions it lists that we don't have
-    (isbndb_editions.py)."""
+    (isbndb_authors.py); printed editions it lists that we don't have
+    (isbndb_editions.py); and cuisines and diets its subjects name
+    (isbndb_subjects.py)."""
     new = (
         await title_rules.sweep(session)
         + await isbndb_titles.sweep(session)
         + await isbndb_authors.sweep(session)
         + await isbndb_editions.sweep(session)
+        + await isbndb_subjects.sweep(session)
     )
     await session.commit()
     return Suggested(suggested=new)

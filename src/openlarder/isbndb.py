@@ -18,7 +18,9 @@ the duration of the subscription". So:
 - its records are kept apart, in isbndb_records (models/isbndb.py), and
   nothing of them is copied into a book's own fields, but for one thing a
   moderator decides: an ISBN it lists, accepted as an edition of ours
-  (isbndb_editions.py; *Ray, 2026-12-08: "only the ISBN"*);
+  (isbndb_editions.py; *Ray, 2026-12-08: "only the ISBN"*). A cuisine or
+  diet its subjects suggest (isbndb_subjects.py) is one of our own tags,
+  and a moderator accepting it copies nothing of ISBNdb's;
 - they are in no data dump, and no answer to a program reading the public
   API: only the site's own pages are given them (shown_to_site, set by
   ratelimit.py). What tells a page from a program is a header a program
@@ -91,6 +93,9 @@ class Record:
     language: str | None = None
     # The other printed editions' ISBN-13s it lists (print_isbns).
     other_isbns: list[str] = field(default_factory=list)
+    # The subjects it files the book under ("Cooking, Thai", "Gluten-free
+    # diet"), each once (isbndb_subjects.py).
+    subjects: list[str] = field(default_factory=list)
 
 
 def _text(value) -> str | None:
@@ -121,7 +126,17 @@ def record(book: dict) -> Record:
         synopsis=synopsis(book.get("synopsis")),
         language=_text(book.get("language")),
         other_isbns=print_isbns(book.get("other_isbns"), book.get("isbn13")),
+        subjects=subjects(book.get("subjects")),
     )
+
+
+def subjects(given) -> list[str]:
+    """Its subjects as text, each once whatever its capitals."""
+    out: dict[str, str] = {}
+    for s in given if isinstance(given, list) else []:
+        if (t := _text(s)) and t.casefold() not in out:
+            out[t.casefold()] = t
+    return list(out.values())
 
 
 # Bindings that aren't print: an edition here is what a recipe's page
@@ -304,14 +319,15 @@ async def fetch_cover(
 
 async def forget(session) -> int:
     """Every record deleted (and with them the authors accepted from them),
-    every suggestion of its titles, authors and editions (decided or not,
-    since they hold them; an edition added from one is ours, and stays),
+    every suggestion of its titles, authors, editions and tags (decided or
+    not, since they hold them; an edition or a tag added from one is ours,
+    and stays),
     and every cover chosen as ISBNdb's back to the usual: for when the
     subscription ends. How many records went."""
     gone = (await session.execute(delete(IsbndbRecord))).rowcount
     await session.execute(
         delete(Suggestion).where(
-            Suggestion.kind.in_(("isbndb_title", "isbndb_author", "isbndb_edition"))
+            Suggestion.kind.in_(("isbndb_title", "isbndb_author", "isbndb_edition", "isbndb_tag"))
         )
     )
     await session.execute(

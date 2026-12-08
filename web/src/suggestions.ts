@@ -21,6 +21,7 @@ export interface Suggestion {
     | "isbndb_title"
     | "isbndb_author"
     | "isbndb_edition"
+    | "isbndb_tag"
     | "equipment";
   decision: string | null;
   keep: "a" | "b" | null;
@@ -76,6 +77,19 @@ export interface Suggestion {
     exists: boolean;
     missing: boolean;
   } | null;
+  // isbndb_tag: the book, and a cuisine or diet ISBNdb's subjects name
+  // (isbndb_subjects.py), with the subjects that name it. exists: the book
+  // and the tag are still here; missing: the book isn't tagged with it yet.
+  book_tag?: {
+    source_id: string;
+    book: string | null;
+    exists: boolean;
+    tag_id: string;
+    kind: string | null;
+    name: string | null;
+    subjects: string[];
+    missing: boolean;
+  } | null;
   // equipment: the recipe (as recipe), and the piece of equipment it
   // probably needs (equipment_rules.py). exists: still in the list, and
   // not marked as any kitchen's; already: the recipe needs it, or
@@ -122,6 +136,7 @@ export const KIND_LABELS: Record<string, string> = {
   isbndb_title: "ISBNdb's title",
   isbndb_author: "ISBNdb's author",
   isbndb_edition: "ISBNdb's edition",
+  isbndb_tag: "ISBNdb's subject",
   equipment: "Equipment for a recipe",
   line_fix: "Line fix",
 };
