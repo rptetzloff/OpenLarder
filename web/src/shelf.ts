@@ -28,6 +28,8 @@ export interface ShelfBook {
   isbndb_title?: string | null;
   isbndb_subtitle?: string | null;
   authors: string[];
+  // From ISBNdb, accepted by a moderator (isbndb_authors.py).
+  isbndb_authors?: string[];
   cover_url: string | null;
   editions: number;
   recipes: number;

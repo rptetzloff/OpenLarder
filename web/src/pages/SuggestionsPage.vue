@@ -359,6 +359,15 @@ watch(allowed, (yes) => {
           downloads have. Dismissed, it isn't suggested again while ISBNdb says the same.
         </p>
         <p>
+          An author ISBNdb names that a book's credits don't is suggested here too, from
+          “Suggest title fixes” and whenever ISBNdb is asked about a book. A name that's one of
+          ours written another way (a middle initial, letters after it) isn't. Accepting shows the
+          name after ours on the book's pages, as ISBNdb gives it, with no role; the credits stay
+          as they are, and are what the API and the data downloads have. Dismissed, it isn't
+          suggested for that book again. A moderator can stop showing one from the book's edit
+          form.
+        </p>
+        <p>
           Equipment is suggested for a recipe with none recorded, from its title (“gelato”: an ice
           cream maker), its tags and its book. Accepting adds it to what the recipe needs, and
           leaves the recipe saying that may not be all. Check each: a grilled cheese needs no grill.

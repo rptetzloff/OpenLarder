@@ -16,7 +16,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import aliased
 
-from openlarder import agreement, equipment_rules, isbndb_titles, title_rules, trust, visibility
+from openlarder import (
+    agreement,
+    equipment_rules,
+    isbndb_authors,
+    isbndb_titles,
+    title_rules,
+    trust,
+    visibility,
+)
 from openlarder.auth import CurrentUser, ModeratorUser, SameOrigin
 from openlarder.db import Session
 from openlarder.models import (
@@ -255,6 +263,7 @@ async def decide_source(
         await session.flush()
         await title_rules.sweep(session, only=[source.id])
         await isbndb_titles.sweep(session, only=[source.id])
+        await isbndb_authors.sweep(session, only=[source.id])
         await equipment_rules.sweep(session, sources=[source.id])
     await session.commit()
     await session.refresh(source)
@@ -324,6 +333,7 @@ async def approve_all(
     if published_source:
         await title_rules.sweep(session, only=[source.id])
         await isbndb_titles.sweep(session, only=[source.id])
+        await isbndb_authors.sweep(session, only=[source.id])
     # Its recipes are published now, whether or not the source just was.
     await equipment_rules.sweep(session, sources=[source.id])
     await session.commit()

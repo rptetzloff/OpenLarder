@@ -17,7 +17,7 @@ from typing import Annotated, Literal
 import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, exists, func, select
+from sqlalchemy import any_, delete, exists, func, select
 
 from openlarder import (
     book_merge,
@@ -27,6 +27,7 @@ from openlarder import (
     history,
     isbn,
     isbndb,
+    isbndb_authors,
     isbndb_titles,
     linking,
     openlibrary,
@@ -53,6 +54,7 @@ from openlarder.models import (
     GroupMember,
     Ingredient,
     IngredientOption,
+    IsbndbRecord,
     Issue,
     Recipe,
     RecipeIngredient,
@@ -94,6 +96,9 @@ class BookSummary(BaseModel):
     isbndb_title: str | None = None
     isbndb_subtitle: str | None = None
     authors: list[str]
+    # Names from ISBNdb a moderator accepted, shown after ours on the
+    # site's pages (isbndb_authors.py); none for a program.
+    isbndb_authors: list[str] = []
     cover_url: str | None
     editions: int
     recipes: int = 0
@@ -217,6 +222,10 @@ class Book(BaseModel):
     isbndb_held_back: str | None = None
     open_library_url: str | None
     credits: list[Credit]
+    # Names from ISBNdb a moderator accepted, shown after ours on the
+    # site's pages (isbndb_authors.py); none for a program, and never in
+    # credits, which are what the API and the dumps have.
+    isbndb_authors: list[str] = []
     editions: list[EditionOut]
     recipes: list[RecipeSummary]
     # The ingredients its recipes use most, for finding your way in by one.
@@ -530,6 +539,7 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
     shown = await isbndb_titles.titles(
         session, [(w.id, w.title, w.subtitle, w.title_by_person) for w in works if w.kind == "book"]
     )
+    also = await isbndb_authors.shown_authors(session, [w.id for w in works if w.kind == "book"])
     return [
         BookSummary(
             id=w.id,
@@ -540,6 +550,7 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
             isbndb_title=shown[w.id][0] if w.id in shown else None,
             isbndb_subtitle=shown[w.id][1] if w.id in shown else None,
             authors=names.get(w.id, []),
+            isbndb_authors=also.get(w.id, []),
             cover_url=covers.get(w.id),
             editions=counts.get(w.id, 0),
             recipes=recipe_counts.get(w.id, 0),
@@ -679,6 +690,11 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
     ).get(work.id)
     details = await isbndb_titles.details(session, editions)
     held = await isbndb_titles.held_back(session, work)
+    also = (
+        (await isbndb_authors.shown_authors(session, [work.id])).get(work.id, [])
+        if work.kind == "book"
+        else []
+    )
     return Book(
         id=work.id,
         kind=work.kind,
@@ -703,6 +719,7 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         isbndb_subtitle=shown[1] if shown else None,
         title_kept=work.title_by_person,
         isbndb_held_back=": ".join(p for p in held if p) if held else None,
+        isbndb_authors=also,
         tags=await source_tags(session, work.id),
         open_library_url=(
             openlibrary.work_url(work.open_library_work_id) if work.open_library_work_id else None
@@ -894,6 +911,7 @@ async def _check_title(session, source_id: uuid.UUID) -> None:
     await session.flush()
     await title_rules.sweep(session, only=[source_id])
     await isbndb_titles.sweep(session, only=[source_id])
+    await isbndb_authors.sweep(session, only=[source_id])
 
 
 async def _mark_new(session, user: User, source_id: uuid.UUID) -> None:
@@ -1141,6 +1159,10 @@ async def apply_book_edit(session, work: Source, body: BookIn) -> None:
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Only a website is behind a subscription."
             )
         work.paywalled = body.paywalled
+    # A name from ISBNdb waiting for a moderator that the credits have now
+    # goes from Suggestions (isbndb_authors.py).
+    await session.flush()
+    await isbndb_authors.sweep(session, only=[work.id])
 
 
 def _may_change_book(user: User, work: Source) -> bool:
@@ -1174,6 +1196,33 @@ async def keep_title(
     await isbndb_titles.sweep(session, only=[work.id])
     await session.commit()
     log.info("%s %s book %s's title", admin.id, "kept" if body.kept else "released", source_id)
+
+
+class IsbndbName(BaseModel):
+    name: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/{source_id}/isbndb-authors/hidden", status_code=204, dependencies=[SameOrigin])
+async def hide_isbndb_author(
+    source_id: uuid.UUID, body: IsbndbName, admin: Agreed, session: Session
+) -> None:
+    """Stop showing a name from ISBNdb a moderator accepted
+    (isbndb_authors.py). It isn't suggested again: its suggestion stays
+    decided. Whoever may change the book's details."""
+    work = await session.get(Source, source_id)
+    if work is None or not await visibility.can_see(session, admin, work):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such book.")
+    if not _may_change_book(admin, work):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a moderator can change that.")
+    for record in await session.scalars(
+        select(IsbndbRecord)
+        .join(Edition, Edition.id == IsbndbRecord.edition_id)
+        .where(Edition.source_id == work.id, body.name == any_(IsbndbRecord.authors_accepted))
+        .with_for_update(of=IsbndbRecord)
+    ):
+        record.authors_accepted = [n for n in record.authors_accepted if n != body.name]
+    await session.commit()
+    log.info("%s stopped showing an ISBNdb name on book %s", admin.id, source_id)
 
 
 @router.put("/{source_id}", response_model=Added, dependencies=[SameOrigin])

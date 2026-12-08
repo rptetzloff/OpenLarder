@@ -4,7 +4,7 @@ import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
 import SourceCover from "../components/SourceCover.vue";
 import type { Me } from "../me";
-import { type CuisineCount, listSources, shownTitle } from "../books";
+import { type CuisineCount, listSources, shownAuthors, shownTitle } from "../books";
 import {
   type Shelf,
   type ShelfBook,
@@ -351,11 +351,11 @@ watch(
                     <SourceCover
                       :src="b.cover_url"
                       :title="shownTitle(b).title"
-                      :byline="b.authors.join(', ')"
+                      :byline="shownAuthors(b).join(', ')"
                       :kind="b.kind"
                     />
                     <strong>{{ shownTitle(b).title }}</strong>
-                    <span v-if="b.authors.length" class="byline">{{ b.authors.join(", ") }}</span>
+                    <span v-if="shownAuthors(b).length" class="byline">{{ shownAuthors(b).join(", ") }}</span>
                     <span v-if="b.editions > 1 && editionLabel(b)" class="byline"
                       >{{ s.mine ? "Yours" : "Theirs" }}: {{ editionLabel(b) }}</span
                     >

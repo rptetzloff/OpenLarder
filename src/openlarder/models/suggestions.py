@@ -52,7 +52,8 @@ class Suggestion(Base):
     __table_args__ = (
         CheckConstraint(
             "kind IN ('merge', 'parent', 'line_fix', 'tag', 'allergen',"
-            " 'title_case', 'title_apostrophe', 'equipment', 'subtitle_case', 'isbndb_title')",
+            " 'title_case', 'title_apostrophe', 'equipment', 'subtitle_case', 'isbndb_title',"
+            " 'isbndb_author')",
             name="kind_known",
         ),
         CheckConstraint("status IN ('open', 'accepted', 'dismissed')", name="status_known"),
@@ -78,7 +79,8 @@ class Suggestion(Base):
     # an allergen's key (0060); title_case or title_apostrophe: a source's
     # id (0071); equipment: a recipe's id and a piece of equipment's (0085);
     # subtitle_case: a source's id (0093); isbndb_title: a source's id
-    # (0096, isbndb_titles.py).
+    # (0096, isbndb_titles.py); isbndb_author: a source's id and a name
+    # (0097, isbndb_authors.py).
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     target: Mapped[object] = mapped_column(JSONB, nullable=False)
     proposal: Mapped[object] = mapped_column(JSONB, nullable=False)

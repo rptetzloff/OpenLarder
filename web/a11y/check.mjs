@@ -1018,6 +1018,11 @@ const ISBNDB_SHOWN = `(() => {
   if (!facts.includes("Publisher Harbour Press") || !facts.includes("Published 2021")) return "The edition says “" + facts.join(" | ") + "”, not ISBNdb's publisher and year";
   const credit = words(document.querySelector(".credit-line"));
   if (!credit.includes("from ISBNdb and Open Library")) return "The credit line reads “" + credit + "”";
+  // An author from ISBNdb a moderator accepted: named, with no author's
+  // page to link to (isbndb_authors.py).
+  const credits = document.querySelector(".source-about .credits");
+  if (words(credits) !== "Tess Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph") return "The credits read “" + words(credits) + "”, not ISBNdb's author";
+  if (credits.querySelector("a")) return "ISBNdb's author links to an author's page";
 })()`;
 const ISBNDB_EXPLAINED = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
@@ -1031,6 +1036,10 @@ const ISBNDB_EXPLAINED = `(() => {
   if (document.getElementById("edition-publisher-0")?.getAttribute("aria-describedby") !== "edition-isbndb-0") return "The edition's publisher doesn't point to its note";
   const keep = [...document.querySelectorAll("form button")].find((b) => words(b) === "Keep our title");
   if (!keep || keep.getAttribute("type") !== "button") return "There's no “Keep our title” beside ISBNdb's, or it would send the form";
+  const names = document.getElementById("book-isbndb-authors");
+  if (!words(names).startsWith("The book's page also names, from ISBNdb: Tess Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph.")) return "The note on ISBNdb's authors reads “" + words(names) + "”";
+  const hide = [...document.querySelectorAll("form button")].find((b) => words(b) === "Don't show Tess Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph");
+  if (!hide || hide.getAttribute("type") !== "button") return "There's no “Don't show” for ISBNdb's author, or it would send the form";
 })()`;
 // Ours kept by a moderator: the form says the page shows ours, names
 // ISBNdb's, and offers it back (Ray, 2026-12-08: "sounds good").
@@ -1056,6 +1065,15 @@ const SUGGESTED_ISBNDB_TITLE = `(() => {
   if (cards.length !== 1 || words(cards[0].querySelector("h2")) !== "Show ISBNdb's title on this book's pages?") return "Kept to ISBNdb's titles, the list shows: " + cards.map((c) => words(c.querySelector("h2"))).join(" | ");
   const rows = [...cards[0].querySelectorAll(".title-change > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));
   if (rows.join(" | ") !== "Ours Asked About Its Title | ISBNdb's Another Almanac Entirely") return "ISBNdb's suggestion reads “" + rows.join(" | ") + "”";
+})()`;
+const PICK_ISBNDB_AUTHORS = `(() => { const s = document.querySelector("#suggestion-kind"); s.value = "isbndb_author"; s.dispatchEvent(new Event("change")); })()`;
+const SUGGESTED_ISBNDB_AUTHOR = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const cards = [...document.querySelectorAll(".suggestion-cards > li")];
+  if (cards.length !== 1 || words(cards[0].querySelector("h2")) !== "Show ISBNdb's author on this book's pages?") return "Kept to ISBNdb's authors, the list shows: " + cards.map((c) => words(c.querySelector("h2"))).join(" | ");
+  const rows = [...cards[0].querySelectorAll(".title-change > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));
+  if (rows.join(" | ") !== "Book Asked About Its Title | ISBNdb names Oli Other") return "ISBNdb's author suggestion reads “" + rows.join(" | ") + "”";
+  if (![...cards[0].querySelectorAll("button")].some((b) => words(b) === "Accept")) return "ISBNdb's author can't be accepted";
 })()`;
 
 const SUGGESTED_FAMILY = `(() => {
@@ -2724,6 +2742,7 @@ function pages(s) {
     [`/sources/${s.keptBack}/edit`, "admin", { phone: true, expect: TITLE_KEPT }],
     [`/recipes/${s.isbndbRecipe}`, null, { phone: true, expect: NAMED_AS_SHOWN }],
     ["/admin/suggestions", "admin", { phone: true, then: PICK_ISBNDB_TITLES, expect: onPhone(SUGGESTED_ISBNDB_TITLE) }],
+    ["/admin/suggestions", "admin", { phone: true, then: PICK_ISBNDB_AUTHORS, expect: onPhone(SUGGESTED_ISBNDB_AUTHOR) }],
     [`/sources/${s.book.id}/recipes/new`, "admin"],
     [`/sources/${s.show.id}/recipes/new`, "admin"],
     [`/sources/${s.box.id}/recipes/new`, "cook"],

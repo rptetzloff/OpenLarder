@@ -238,10 +238,11 @@ const coversFromHardcover = computed(
 const coversFromIsbndb = computed(
   () => book.value?.editions.some((e) => e.cover_url && e.cover_url === e.isbndb_cover_url) ?? false,
 );
-// Whether a title, publisher or year shown is ISBNdb's.
+// Whether a title, author, publisher or year shown is ISBNdb's.
 const detailsFromIsbndb = computed(
   () =>
     !!book.value?.isbndb_title ||
+    !!book.value?.isbndb_authors?.length ||
     (book.value?.editions.some((e) => e.shown_publisher != null || e.shown_published_year != null) ??
       false),
 );
@@ -322,7 +323,7 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
           v-else
           class="source-cover"
           :title="heading.title"
-          :byline="credits.map((c) => c.name).join(', ')"
+          :byline="[...credits.map((c) => c.name), ...(book.isbndb_authors ?? [])].join(', ')"
         />
         <div class="source-about">
           <p class="kind">{{ KIND_NAMES[book.kind] }}</p>
@@ -332,10 +333,13 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
           <p v-if="proposed" class="status" role="status">
             Thanks: your suggestion is with the moderators.
           </p>
-          <p v-if="credits.length" class="credits">
+          <p v-if="credits.length || book.isbndb_authors?.length" class="credits">
             <template v-for="(c, i) in credits" :key="i"
               ><template v-if="i > 0">, </template
               ><a :href="`/authors/${c.author_id}`">{{ c.name }}</a>{{ c.role }}</template
+            ><!-- ISBNdb's, accepted by a moderator: no author's page to link to
+            (isbndb_authors.py). --><template v-for="(n, i) in book.isbndb_authors ?? []" :key="n"
+              ><template v-if="i > 0 || credits.length">, </template>{{ n }}</template
             >
           </p>
           <p v-if="book.private && book.manageable" class="byline">

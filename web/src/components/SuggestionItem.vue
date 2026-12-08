@@ -27,7 +27,8 @@ const gone = computed(
     (s.value.kind === "tag" && !(s.value.recipe?.exists && s.value.tag?.exists)) ||
     (s.value.kind === "equipment" && !(s.value.recipe?.exists && s.value.equipment?.exists)) ||
     (s.value.kind === "allergen" && !s.value.allergen?.exists) ||
-    (!!s.value.title && !(s.value.title.exists && s.value.title.unchanged)),
+    (!!s.value.title && !(s.value.title.exists && s.value.title.unchanged)) ||
+    (!!s.value.author && !(s.value.author.exists && s.value.author.missing)),
 );
 
 function uses(side: Side) {
@@ -206,6 +207,24 @@ async function act(action: "accept" | "dismiss") {
         </div>
       </dl>
     </template>
+    <template v-else-if="s.author">
+      <h2>Show ISBNdb's author on this book's pages?</h2>
+      <dl class="title-change">
+        <div>
+          <dt>Book</dt>
+          <dd>
+            <a v-if="s.author.exists" :href="`/sources/${s.author.source_id}`">{{
+              s.author.book
+            }}</a>
+            <span v-else>(gone)</span>
+          </dd>
+        </div>
+        <div>
+          <dt>ISBNdb names</dt>
+          <dd>{{ s.author.name }}</dd>
+        </div>
+      </dl>
+    </template>
     <h2 v-else>{{ s.kind }}</h2>
     <p v-if="s.reason" class="suggestion-reason">{{ s.reason }}</p>
     <p class="byline">
@@ -224,6 +243,10 @@ async function act(action: "accept" | "dismiss") {
           s.title
             ? s.title.exists
               ? "The title has been changed since, so this can only be dismissed."
+              : "The book has been deleted since, so this can only be dismissed."
+            : s.author
+            ? s.author.exists
+              ? "The book's credits name them now, or ISBNdb no longer does, so this can only be dismissed."
               : "The book has been deleted since, so this can only be dismissed."
             : s.kind === "tag"
             ? "Its recipe or its tag has been deleted since, so it can only be dismissed."

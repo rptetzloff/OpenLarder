@@ -19,6 +19,7 @@ export interface Suggestion {
     | "title_apostrophe"
     | "subtitle_case"
     | "isbndb_title"
+    | "isbndb_author"
     | "equipment";
   decision: string | null;
   keep: "a" | "b" | null;
@@ -54,6 +55,16 @@ export interface Suggestion {
     exists: boolean;
     unchanged: boolean;
     book: string | null;
+  } | null;
+  // isbndb_author: the book, and a name ISBNdb gives it that its credits
+  // don't (isbndb_authors.py). missing: ISBNdb still names them, and the
+  // credits still don't.
+  author?: {
+    source_id: string;
+    name: string;
+    book: string | null;
+    exists: boolean;
+    missing: boolean;
   } | null;
   // equipment: the recipe (as recipe), and the piece of equipment it
   // probably needs (equipment_rules.py). exists: still in the list, and
@@ -99,6 +110,7 @@ export const KIND_LABELS: Record<string, string> = {
   title_apostrophe: "Title apostrophe",
   subtitle_case: "Subtitle capitals",
   isbndb_title: "ISBNdb's title",
+  isbndb_author: "ISBNdb's author",
   equipment: "Equipment for a recipe",
   line_fix: "Line fix",
 };

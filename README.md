@@ -230,13 +230,15 @@ Its title, subtitle, publisher and year are shown in place of ours where a
 person hasn't set ours by hand or kept it (the edit form's "Keep our
 title"), and a title that isn't plainly ours waits in Suggestions
 (`isbndb_titles.py`); ours is what the edit form, the API and the
-dumps have. A book is looked up as it's added; Admin › Details and covers from ISBNdb
+dumps have. An author it names that our credits don't waits in
+Suggestions; accepted, the name is shown after ours on the book's pages
+and in the lists, never added to the credits (`isbndb_authors.py`). A book is looked up as it's added; Admin › Details and covers from ISBNdb
 looks up the rest, 500 editions a press, 100 ISBNs a request. Without a
 key nothing is asked or shown.
 
 **If the subscription ends**, its licence asks for everything taken from it
 to be deleted: run `python -m openlarder.isbndb --forget` in the app's
-container. It takes the suggestions of its titles too. Pages fall back to Hardcover and Open Library. Cloudflare may
+container. It takes the suggestions of its titles and authors too, and the authors accepted. Pages fall back to Hardcover and Open Library. Cloudflare may
 keep showing an ISBNdb cover it had stored until it drops it; purge its
 cache to be sure.
 
