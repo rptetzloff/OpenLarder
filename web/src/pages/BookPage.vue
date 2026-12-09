@@ -1134,8 +1134,12 @@ const hasAside = computed(() => {
 /* A chapter at a time, in two columns where there's room: down the first,
    then the second, as a book's index reads. A chapter's name stays with
    its first recipe, and a recipe is never cut between columns. */
+/* The space over the first chapter's name is the list's own, not the
+   name's: a name at the top of the second column loses its margin to the
+   break, and sat 12px higher than the first column's. */
 .recipe-groups {
   margin-top: 0.25rem;
+  padding-top: 0.75rem;
 }
 @media (min-width: 56rem) {
   .recipe-groups {
@@ -1150,7 +1154,7 @@ const hasAside = computed(() => {
   overflow-wrap: anywhere;
 }
 .recipe-group:first-child .chapter-name {
-  margin-top: 0.75rem;
+  margin-top: 0;
 }
 .chapter-rows {
   margin: 0;
