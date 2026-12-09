@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import SignInLink from "../components/SignInLink.vue";
 
 // Where a sign-in that didn't work lands (routers/auth.py). It says only
@@ -9,7 +10,7 @@ document.title = "Sign-in didn't work · OpenLarder";
 
 <template>
   <article>
-    <h1>Sign-in didn't work</h1>
+    <PageBand><h1>Sign-in didn't work</h1></PageBand>
     <p>Nothing was changed. Please try again.</p>
     <p class="choices">
       <SignInLink class="primary">Try again</SignInLink>

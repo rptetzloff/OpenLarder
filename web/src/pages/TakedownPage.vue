@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 // Asking for something to be taken down, or put back: what the Terms'
 // Copyright section asks for, as a form (routers/takedowns.py). *Ray,
 // 2026-12-06: "just have an admin page/form for it".* Only administrators
@@ -58,7 +59,7 @@ async function submit() {
 
 <template>
   <article>
-    <h1>Ask for something to be taken down</h1>
+    <PageBand><h1>Ask for something to be taken down</h1></PageBand>
     <p>
       If something on OpenLarder, a cover or anything else, copies your work without permission,
       say so here. If something you added was taken down and you believe that was a mistake, say

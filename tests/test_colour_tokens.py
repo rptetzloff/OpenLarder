@@ -14,6 +14,9 @@ import pytest
 APP = Path(__file__).resolve().parents[1] / "web" / "src" / "App.vue"
 
 TEXT, BOUNDARY = 4.5, 3.0
+# Not a WCAG number: a floor for decoration, 1.5 so the index row's dots
+# (1.65 light) can't fade into the page unnoticed.
+VISIBLE = 1.5
 PAIRS = [
     ("fg", "bg", TEXT),
     ("muted", "bg", TEXT),
@@ -40,6 +43,23 @@ PAIRS = [
     ("map-some", "map-land", BOUNDARY),
     ("map-many", "map-land", BOUNDARY),
     ("map-disputed", "map-land", BOUNDARY),
+    # The band at the top of every page (PageBand.vue, SiteHeader.vue).
+    ("on-band", "band", TEXT),
+    ("on-band-muted", "band", TEXT),  # the link back, the line under a title
+    ("band-accent", "band", TEXT),  # a link on the band
+    ("band-accent", "band", BOUNDARY),  # the focus ring on the band
+    ("on-band-muted", "band", BOUNDARY),  # an edge on the band
+    ("on-band-accent", "band-accent", TEXT),  # the main button on the band
+    ("on-band-accent", "band-accent-hover", TEXT),
+    ("fg", "field-on-band", TEXT),  # a box on the band
+    ("muted", "field-on-band", TEXT),
+    # The index row: a page number, and the letters a search matched.
+    ("page-number", "bg", TEXT),
+    ("page-number", "surface", TEXT),
+    ("fg", "mark", TEXT),
+    ("bar-on", "bar-off", BOUNDARY),  # a have-bar's filled part
+    # The dots are decoration, which WCAG exempts, but must still be seen.
+    ("leader", "bg", VISIBLE),
 ]
 
 

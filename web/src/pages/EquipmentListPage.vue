@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { addEquipment, type EquipmentSummary, listEquipment, Taken } from "../equipment";
 import type { Me } from "../me";
@@ -98,13 +99,13 @@ onMounted(() => load());
 
 <template>
   <article class="wide equipment-list-page">
-    <div class="list-head">
+    <PageBand>
       <h1>Equipment</h1>
       <p class="muted">
         What some recipes can't be made without, from a stand mixer to a springform pan. A knife
         or a mixing bowl isn't listed on a recipe: any kitchen has one.
       </p>
-    </div>
+    </PageBand>
 
     <div v-if="user?.may_edit" class="add-panels">
       <details class="add-panel">

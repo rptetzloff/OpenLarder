@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
@@ -77,19 +77,18 @@ watch(allowed, (yes) => {
 <template>
   <AdminBar v-if="scope === 'all' && user?.may_edit" :user="user" current="/admin/flags" />
   <article class="wide">
-    <Crumbs
+    <PageBand
       :trail="[
         scope === 'all'
           ? { href: '/admin', label: 'Admin' }
           : { href: '/account', label: 'Your account' },
       ]"
-    />
-    <div class="list-head">
+    >
       <h1>{{ heading }}</h1>
       <p class="muted">
         A flag means something about a recipe looked wrong when it was entered or imported.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!user" class="status"><SignInLink /> to see flags.</p>
     <p v-else-if="!allowed" class="status">This is for moderators.</p>
     <template v-else>

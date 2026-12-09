@@ -1961,6 +1961,36 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
 
 ## Planned features
 
+- [ ] **The new look.** *Ray, 2026-12-08: keep the brand (logo, colors,
+      Outfit) and rework the layouts, which looked plain and generic. Three
+      things carry it: a green band at the top of every page, index rows
+      (a name, dots, a page number) for every list of recipes, and books as
+      spines on a shelf. Asked the spec's open questions: on a phone a
+      spine is selected by a first tap and opened by a second; search
+      results show a cover's color bar only; both "most often with" lists
+      are built; whether covers are dimmed in dark mode is decided after
+      seeing dark renders with real covers.* In the spec's order:
+      - [x] **Tokens, contrast and type (#270).** The band's colors, the
+        page number's, the dots', the have-bars' and the highlight's, in
+        both themes, with each pair measured beside them and checked by
+        test_colour_tokens. Three of the spec's pairs fell short and the
+        band uses others: the focus ring on the band is the mustard, and an
+        edge on it, a dark theme's box included, is the band's light grey.
+      - [x] **The band on every page (#270).** The header is on the band's
+        green in both themes, with the ivory-disc logo, and each page's
+        title, the line under it and a link back to its parent are on the
+        band under it. The link back replaces the breadcrumb on screen; the
+        whole trail is still in the pages' structured data. Not yet: home,
+        whose top is redone with its shelf (step 4), and Search, whose box
+        moves onto the band with its results (step 3).
+      - [ ] Index rows and have-bars; search results.
+      - [ ] Cover color; spines and the shelf; home without the live index.
+      - [ ] The recipe page.
+      - [ ] The book page.
+      - [ ] The live index and `GET /api/search/index`, on home and search.
+      - [ ] Ingredient, equipment, author, saved and shelves; "Most often
+        with" and "Cooks most with".
+      - [ ] The admin overview; a sweep of every other page.
 - [ ] **Cookbook themes: year and country.** *Ray, 2026-12-06: "two
       different features for people to track cookbook themes: year and
       country". Asked what each means: year is when it was published;

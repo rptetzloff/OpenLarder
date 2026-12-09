@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import FilterChoice from "../components/FilterChoice.vue";
@@ -82,10 +82,9 @@ watch(allowed, (yes) => yes && !people.value && load(), { immediate: true });
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/people" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>People and roles</h1>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_edit" class="status">This is for moderators.</p>
     <template v-else>
       <form class="inline-form" role="search" @submit.prevent="load">

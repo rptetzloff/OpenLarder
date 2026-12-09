@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import type { Me } from "../me";
@@ -67,14 +67,13 @@ watch(allowed, (yes) => yes && !requests.value && load(), { immediate: true });
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/takedowns" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Takedown requests</h1>
       <p class="muted">
         Sent from <a href="/takedown">the takedown form</a>: something that copies someone's work,
         or something taken down by mistake. Oldest first.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_run" class="status">This is for administrators.</p>
     <template v-else>
       <div class="kind-filter" role="group" aria-label="Show">

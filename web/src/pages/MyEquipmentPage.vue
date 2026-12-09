@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
 import EquipmentPicker from "../components/EquipmentPicker.vue";
@@ -121,13 +122,13 @@ watch(
 
 <template>
   <article class="wide larder-page equipment-lists-page">
-    <div class="list-head">
+    <PageBand>
       <h1>Your equipment</h1>
       <p class="muted">
         Only you see your equipment, and the household <a href="/groups">groups</a> you share a
         list with.
       </p>
-    </div>
+    </PageBand>
     <!-- As the larder's page: one sentence under the heading, and the rest
          here, closed unless there's nothing on the page. -->
     <details class="how" :open="empty">

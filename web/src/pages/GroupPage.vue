@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, onMounted, ref } from "vue";
 import {
   cancelInvite,
@@ -97,29 +97,28 @@ function destroy() {
 
 <template>
   <article class="wide">
-    <Crumbs :trail="[{ href: '/groups', label: 'Groups' }]" />
+    <PageBand :trail="[{ href: '/groups', label: 'Groups' }]">
+      <template v-if="group">
+        <h1>{{ group.name }}</h1>
+        <p class="muted">You: {{ ROLE_NAMES[group.role] }}</p>
+      </template>
+      <template v-if="group && isAdmin && !renaming" #actions>
+        <button
+          type="button"
+          class="secondary small"
+          @click="
+            newName = group.name;
+            renaming = true;
+          "
+        >
+          Rename
+        </button>
+        <button type="button" class="secondary small" @click="destroy">Delete the group</button>
+      </template>
+    </PageBand>
     <p v-if="missing">There's no group here, or you aren't in it.</p>
     <p v-else-if="!group" class="status">Loading…</p>
     <template v-else>
-      <div class="list-head group-head">
-        <div>
-          <h1>{{ group.name }}</h1>
-          <p class="muted">You: {{ ROLE_NAMES[group.role] }}</p>
-        </div>
-        <div v-if="isAdmin && !renaming" class="row-actions">
-          <button
-            type="button"
-            class="secondary small"
-            @click="
-              newName = group.name;
-              renaming = true;
-            "
-          >
-            Rename
-          </button>
-          <button type="button" class="secondary small" @click="destroy">Delete the group</button>
-        </div>
-      </div>
       <form v-if="isAdmin && renaming" class="inline-form" @submit.prevent="rename">
         <label for="group-rename" class="visually-hidden">New name</label>
         <input id="group-rename" v-model="newName" required maxlength="100" />

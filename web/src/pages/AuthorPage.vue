@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import AdminBand from "../components/AdminBand.vue";
-import Crumbs from "../components/Crumbs.vue";
 import SourceCover from "../components/SourceCover.vue";
 import OptionList from "../components/OptionList.vue";
 import { computed, onMounted, ref, watch } from "vue";
@@ -169,12 +169,13 @@ onMounted(load);
         </span>
       </AdminBand>
 
-      <Crumbs :trail="[{ href: '/authors', label: 'Authors' }]" />
-
-      <div class="author-head">
+      <PageBand :trail="[{ href: '/authors', label: 'Authors' }]">
         <p class="kind">{{ author.kind === "organisation" ? "Organization" : "Person" }}</p>
         <h1>{{ author.name }}</h1>
         <p v-if="facts.length" class="author-facts">{{ facts.join(" · ") }}</p>
+      </PageBand>
+
+      <div class="author-head">
         <ul
           v-if="author.links.length || author.open_library_url || author.wikidata_url"
           class="author-links"

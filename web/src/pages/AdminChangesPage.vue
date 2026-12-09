@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import ChangeList from "../components/ChangeList.vue";
@@ -31,13 +31,12 @@ watch(allowed, (yes) => yes && !changes.value && load(), { immediate: true });
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/changes" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Recent changes</h1>
       <p class="muted">
         Everything added, changed or removed in the catalog, newest first, by whom.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_edit" class="status">This is for moderators.</p>
     <template v-else>
       <form class="inline-form" role="search" @submit.prevent="load">

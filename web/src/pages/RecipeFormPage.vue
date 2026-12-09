@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AgreementPanel from "../components/AgreementPanel.vue";
 import { type Book, issueName, KIND_NAMES, SHOWS } from "../books";
@@ -500,16 +500,20 @@ async function save(another = false) {
 
 <template>
   <article class="wide add-recipe">
-    <Crumbs
-      v-if="book"
-      :trail="[
-        { href: '/sources', label: 'Sources' },
-        { href: `/sources/${book.id}`, label: book.title },
-        ...(recipeId ? [{ href: `/recipes/${recipeId}`, label: savedTitle }] : []),
-      ]"
-    />
-    <h1>{{ heading }}</h1>
-    <p class="muted">Where it is and what goes in it. No amounts, method or headnotes.</p>
+    <PageBand
+      :trail="
+        book
+          ? [
+              { href: '/sources', label: 'Sources' },
+              { href: `/sources/${book.id}`, label: book.title },
+              ...(recipeId ? [{ href: `/recipes/${recipeId}`, label: savedTitle }] : []),
+            ]
+          : undefined
+      "
+    >
+      <h1>{{ heading }}</h1>
+      <p class="muted">Where it is and what goes in it. No amounts, method or headnotes.</p>
+    </PageBand>
     <p v-if="loadFailed" role="alert">This couldn't be loaded. Try reloading the page.</p>
     <!-- Outside a family collection, adding to the catalog needs the agreement. -->
     <AgreementPanel

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import AdminBand from "../components/AdminBand.vue";
-import Crumbs from "../components/Crumbs.vue";
 import { computed, onMounted, ref } from "vue";
 import IngredientAllergens from "../components/IngredientAllergens.vue";
 import IngredientPicker from "../components/IngredientPicker.vue";
@@ -198,17 +198,16 @@ onMounted(() => {
         <span v-else class="muted">Delete (only when nothing uses it)</span>
       </AdminBand>
 
-      <Crumbs :trail="[{ href: '/ingredients', label: 'Ingredients' }]" />
+      <PageBand :trail="[{ href: '/ingredients', label: 'Ingredients' }]">
+        <h1>{{ ingredient.name }}</h1>
+        <p class="status">
+          Used in {{ ingredient.family_total.toLocaleString() }}
+          {{ ingredient.family_total === 1 ? "recipe" : "recipes"
+          }}{{ hasChildren ? ", including everything it includes" : "" }}
+        </p>
+      </PageBand>
 
       <div class="ingredient-head">
-        <div>
-          <h1>{{ ingredient.name }}</h1>
-          <p class="status">
-            Used in {{ ingredient.family_total.toLocaleString() }}
-            {{ ingredient.family_total === 1 ? "recipe" : "recipes"
-            }}{{ hasChildren ? ", including everything it includes" : "" }}
-          </p>
-        </div>
         <div class="ingredient-actions">
           <a :href="`/search?i=${ingredient.id}`" class="primary"
             >Search with {{ ingredient.name.toLowerCase() }}</a

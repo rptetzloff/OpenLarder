@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 // Producers (Ray's round 4 list, part D4, 2026-11-13): farms, mills and
 // makers that sell ingredients themselves. One card each, in the order an
 // administrator put them in; where each ships is said, and nobody's place
@@ -22,13 +23,13 @@ onMounted(async () => {
 
 <template>
   <article class="wide">
-    <div class="list-head">
+    <PageBand>
       <h1>Producers</h1>
       <p class="muted">
         Farms, mills and makers that sell ingredients themselves. What following a link earns, and
         for whom, is said beside it.
       </p>
-    </div>
+    </PageBand>
     <p v-if="failed" role="alert">The producers couldn't be loaded. Try reloading the page.</p>
     <p v-else-if="!producers" class="status">Loading…</p>
     <p v-else-if="!producers.length" class="status">No producers are listed yet.</p>

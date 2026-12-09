@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { onMounted, ref } from "vue";
 import { signInHref } from "../auth";
 import { acceptInvite, readInvite, type Role, ROLE_NAMES } from "../groups";
@@ -39,9 +40,9 @@ async function join() {
 
 <template>
   <article class="wide">
-    <div class="list-head">
+    <PageBand>
       <h1>An invite</h1>
-    </div>
+    </PageBand>
     <p v-if="problem" role="alert">{{ problem }}</p>
     <p v-else-if="!invite" class="status">Loading…</p>
     <section v-else class="tool-panel invite-panel" aria-label="The invite">

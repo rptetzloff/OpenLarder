@@ -70,10 +70,9 @@ const installShown = ref(false);
   <header class="site-header">
     <div class="bar">
       <a href="/" class="brand">
-        <!-- The full logo, in the version for the page's light or dark; CSS
-             shows the one that matches data-theme. -->
-        <img class="for-light" src="/logo-light.svg" alt="OpenLarder" width="150" height="44" />
-        <img class="for-dark" src="/logo-dark.svg" alt="OpenLarder" width="150" height="44" />
+        <!-- The logo with its ivory disc, the one for a dark ground: the
+             header is on the band's green in either theme. -->
+        <img src="/logo-dark.svg" alt="OpenLarder" width="150" height="44" />
       </a>
 
       <!-- Where there's room for the row: the sections, then the menus. -->
@@ -168,8 +167,36 @@ const installShown = ref(false);
 </template>
 
 <style scoped>
+/* On the band's green in both themes (Ray's redesign spec, 2026-12-08),
+   which the page's own band continues below it. Its menus' panels keep the
+   page's colors: these rules name the header's own links and buttons. */
 .site-header {
-  border-bottom: 1px solid var(--line);
+  background: var(--band);
+  color: var(--on-band);
+}
+.bar > :not(.menus) :focus-visible,
+.bar > .brand:focus-visible,
+.menus > :focus-visible,
+.menus :deep(.menu > button:focus-visible) {
+  outline-color: var(--band-accent);
+}
+.menus :deep(.menu > button) {
+  color: var(--on-band);
+}
+.menus :deep(.menu > button.outlined) {
+  border-color: var(--on-band-muted);
+}
+.menus :deep(.menu > button:hover),
+.menus :deep(.menu > button[aria-expanded="true"]) {
+  border-color: var(--on-band);
+}
+.menus > :deep(.secondary) {
+  border-color: var(--on-band-muted);
+  background: transparent;
+  color: var(--on-band);
+}
+.menus > :deep(.secondary:hover) {
+  border-color: var(--on-band);
 }
 .bar {
   position: relative;
@@ -194,7 +221,7 @@ const installShown = ref(false);
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  color: var(--fg);
+  color: var(--on-band);
   font-weight: 500;
   text-decoration: none;
 }

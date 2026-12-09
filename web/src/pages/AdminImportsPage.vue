@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { onMounted, ref } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import type { Me } from "../me";
@@ -43,11 +43,10 @@ onMounted(async () => {
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/imports" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Import history</h1>
       <p class="muted">Every bulk import, newest first, with what it added and its report.</p>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_run" class="status">This is for administrators.</p>
     <p v-else-if="failed" role="alert">The history couldn't be loaded. Try reloading the page.</p>
     <p v-else-if="runs === null" class="status">Loading…</p>

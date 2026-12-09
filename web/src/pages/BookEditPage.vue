@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { onMounted, ref } from "vue";
 import {
   type Book,
@@ -130,11 +131,12 @@ async function save() {
 
 <template>
   <article>
-    <p><a :href="`/sources/${id}`">← {{ book ? shownTitle(book).title : "Back to the book" }}</a></p>
-    <h1>{{ propose ? "Suggest a change to the" : "Edit" }} {{ KIND_NAMES[book?.kind ?? "book"] }}</h1>
-    <p v-if="propose" class="muted">
-      A moderator sees what you'd change beside how it reads now, and applies it or says why not.
-    </p>
+    <PageBand :trail="[{ href: `/sources/${id}`, label: book ? shownTitle(book).title : 'Back to the book' }]">
+      <h1>{{ propose ? "Suggest a change to the" : "Edit" }} {{ KIND_NAMES[book?.kind ?? "book"] }}</h1>
+      <p v-if="propose" class="muted">
+        A moderator sees what you'd change beside how it reads now, and applies it or says why not.
+      </p>
+    </PageBand>
     <p v-if="loadFailed" role="alert">This couldn't be loaded. Try reloading the page.</p>
     <form v-else-if="form && book" class="recipe-form" @submit.prevent="save">
       <label for="book-title">Title</label>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import CoverThumb from "../components/CoverThumb.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
@@ -228,12 +229,12 @@ watch(
 
 <template>
   <article ref="page" class="wide saved-page">
-    <div class="list-head">
+    <PageBand>
       <h1>Saved recipes</h1>
       <p class="muted">
         Only you see them, and the household <a href="/groups">groups</a> you share them with.
       </p>
-    </div>
+    </PageBand>
     <!-- One sentence under the heading, who can see it, and the rest here,
          closed (Ray's round 5 list, item 8, 2026-11-15: four lines on a phone, and
          the first recipe 459px down). Open when there's nothing on

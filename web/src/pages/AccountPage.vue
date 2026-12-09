@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { ref, watch } from "vue";
 import AgreementPanel from "../components/AgreementPanel.vue";
@@ -48,10 +49,10 @@ const n = (v: number | null, one: string, many: string) =>
 
 <template>
   <article class="wide">
-    <div class="list-head">
+    <PageBand>
       <h1>Your account</h1>
       <p v-if="user?.display_name" class="muted">Signed in as {{ user.display_name }}.</p>
-    </div>
+    </PageBand>
     <p v-if="user === null" class="status">
       <SignInLink /> to see your account.
     </p>

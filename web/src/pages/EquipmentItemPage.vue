@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { computed, onMounted, ref } from "vue";
 import AdminBand from "../components/AdminBand.vue";
-import Crumbs from "../components/Crumbs.vue";
 import EquipmentPicker from "../components/EquipmentPicker.vue";
 import HistoryPanel from "../components/HistoryPanel.vue";
 import ReportButton from "../components/ReportButton.vue";
@@ -187,21 +187,20 @@ onMounted(() => {
         <span v-else class="muted">Delete (only when nothing uses it)</span>
       </AdminBand>
 
-      <Crumbs :trail="[{ href: '/equipment', label: 'Equipment' }]" />
+      <PageBand :trail="[{ href: '/equipment', label: 'Equipment' }]">
+        <h1>{{ equipment.name }}</h1>
+        <p v-if="equipment.assumed" class="status">
+          Expected in any kitchen, so recipes don't list it.
+        </p>
+        <p v-else-if="equipment.family_total" class="status">
+          Needed for {{ equipment.family_total.toLocaleString() }}
+          {{ equipment.family_total === 1 ? "recipe" : "recipes"
+          }}{{ equipment.includes.length ? ", including everything it includes" : "" }}
+        </p>
+        <p v-else class="status">No recipe lists it yet.</p>
+      </PageBand>
 
       <div class="ingredient-head">
-        <div>
-          <h1>{{ equipment.name }}</h1>
-          <p v-if="equipment.assumed" class="status">
-            Expected in any kitchen, so recipes don't list it.
-          </p>
-          <p v-else-if="equipment.family_total" class="status">
-            Needed for {{ equipment.family_total.toLocaleString() }}
-            {{ equipment.family_total === 1 ? "recipe" : "recipes"
-            }}{{ equipment.includes.length ? ", including everything it includes" : "" }}
-          </p>
-          <p v-else class="status">No recipe lists it yet.</p>
-        </div>
         <!-- As an ingredient's page has (Ray's equipment spec, 2026-11-15:
              "Search with this", to /search?needs=). Not for what any
              kitchen has: no recipe lists it, so there's nothing to find. -->

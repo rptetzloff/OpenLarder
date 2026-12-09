@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import ShelfIsbnAdd from "../components/ShelfIsbnAdd.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
@@ -210,13 +211,13 @@ watch(
 
 <template>
   <article class="wide shelf-page">
-    <div class="list-head">
+    <PageBand>
       <h1>Your shelves</h1>
       <p class="muted">
         Only you see your shelves, and the household <a href="/groups">groups</a> you share each
         with.
       </p>
-    </div>
+    </PageBand>
     <!-- One sentence under the heading, who can see it, and the rest here,
          closed (Ray's round 5 list, item 8, 2026-11-15: seven lines on a phone, and
          the first book 476px down). Open when there's nothing on

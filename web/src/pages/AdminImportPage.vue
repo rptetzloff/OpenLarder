@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, ref } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import { KIND_LABELS } from "../flags";
@@ -166,14 +166,13 @@ function download() {
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/import" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Bulk import</h1>
       <p class="muted">
         Books and recipes from a book list and a recipe list.
         <a href="/admin/imports">Import history</a>
       </p>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_run" class="status">Only an administrator can import.</p>
 
     <template v-else-if="stage === 'pick'">

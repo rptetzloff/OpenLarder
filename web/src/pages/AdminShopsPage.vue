@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 // Shops, for administrators (Ray's round 4 list, part D, 2026-11-13): the
 // booksellers on a book's page and the grocers on an ingredient's, switched
 // on and off, put in order, changed and added from here, with no redeploy.
@@ -120,14 +120,13 @@ watch(allowed, (yes) => yes && !groups.value && load(), { immediate: true });
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/shops" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Shops</h1>
       <p class="muted">
         The booksellers on a book's page, the grocers on an ingredient's, the producers, and the
         kitchen shops on a piece of equipment's, in the order shown.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!allowed" class="status">This is for administrators.</p>
     <template v-else>
       <details class="how">

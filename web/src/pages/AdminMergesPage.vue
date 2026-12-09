@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import type { Me } from "../me";
@@ -75,11 +75,10 @@ watch(
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/merges" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Merged books</h1>
       <p class="muted">Every merge of two books, newest first, by whom.</p>
-    </div>
+    </PageBand>
     <details v-if="user?.may_run" class="how">
       <summary>How this works</summary>
       <p>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import type { Book } from "../books";
 import { type CellRead, checkCell, needNamed } from "../equipment";
@@ -541,16 +541,15 @@ const unsaved = computed(() => rows.value.filter((r) => dirty(r) && r.status !==
     <p v-if="loadFailed" role="alert">This couldn't be loaded. Try reloading the page.</p>
     <p v-else-if="!book" class="status">Loading…</p>
     <template v-else>
-      <Crumbs :trail="[{ href: '/sources', label: 'Sources' }, { href: `/sources/${book.id}`, label: book.title }]" />
+      <PageBand :trail="[{ href: '/sources', label: 'Sources' }, { href: `/sources/${book.id}`, label: book.title }]">
+        <h1>Enter a whole book</h1>
+        <p class="muted">
+          {{ book.title }}<template v-for="c in book.credits" :key="c.author_id">
+            · <a :href="`/authors/${c.author_id}`">{{ c.name }}</a></template
+          >
+        </p>
+      </PageBand>
       <div class="bulk-head">
-        <div>
-          <h1>Enter a whole book</h1>
-          <p class="muted">
-            {{ book.title }}<template v-for="c in book.credits" :key="c.author_id">
-              · <a :href="`/authors/${c.author_id}`">{{ c.name }}</a></template
-            >
-          </p>
-        </div>
         <div v-if="book.kind === 'book' && book.editable && book.editions.length" class="bulk-edition">
           <label for="bulk-edition">Pages are for</label>
           <select
