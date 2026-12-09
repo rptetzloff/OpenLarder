@@ -209,24 +209,28 @@ onMounted(async () => {
 
 /* The largest control on the page: 60px tall, up to 760px wide. */
 .home-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 1.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.375rem;
   max-width: 47.5rem;
   margin-top: 1.75rem;
 }
 .home-search label {
-  flex: 0 0 100%;
   font-weight: 600;
 }
 .home-search-row {
-  display: flex;
-  flex: 1 1 100%;
+  /* A grid, not a flex row: the box's column can't be wider than what's
+     left beside the button, whatever width a browser gives a search box
+     of its own. As flex rows, the form and this put the button 20px (the
+     form's gap) past a 360px screen in CI's Chrome, and not in Windows'. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-self: stretch;
   gap: 0.5rem;
 }
 .home-search input {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   height: 3.75rem;
   box-sizing: border-box;
