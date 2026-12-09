@@ -171,6 +171,33 @@ const COLOR_BARS = `(() => {
   }
   return "";
 })()`;
+// The home page (HomePage.vue): a shelf of spines, each a link named
+// "Title, by …", the search a plain form to /search, and the day's example
+// recipe as an index row.
+const HOME_EXAMPLE = `(() => {
+  const spines = [...document.querySelectorAll(".shelf a.spine")];
+  if (!spines.length) return "The home page has no shelf of spines";
+  const unnamed = spines.find((a) => !a.getAttribute("aria-label")?.startsWith(a.textContent.trim()));
+  if (unnamed) return "A spine's name doesn't start with its title: " + unnamed.getAttribute("aria-label");
+  const form = document.querySelector("form.home-search");
+  if (form?.getAttribute("action") !== "/search" || !form.querySelector("input[name=q]"))
+    return "The home page's search isn't a form to /search";
+  if (!document.querySelector(".get-back .index-list .index-row")) return "No example recipe under What you get back";
+  return "";
+})()`;
+// Choosing the first spine selects it (Shelf.vue): the first press doesn't
+// open it.
+const CHOOSE_SPINE = `document.querySelector(".shelf a.spine")?.click()`;
+const SPINE_CHOSEN = `(() => {
+  if (location.pathname !== "/") return "Choosing a spine opened it at once: " + location.pathname;
+  const spine = document.querySelector(".shelf a.spine");
+  if (!spine?.classList.contains("selected")) return "The spine chosen isn't selected";
+  const card = document.querySelector(".shelf-card");
+  if (!card?.querySelector("a.shelf-card-open")) return "No card for the chosen book";
+  if (card.getBoundingClientRect().top < document.querySelector(".shelf .board").getBoundingClientRect().bottom - 1)
+    return "On a phone the card isn't under the shelf";
+  return "";
+})()`;
 // An index row (IndexRow.vue): its title, dots and page number one link,
 // the number on the title's last line however many lines it wraps to, and
 // read as "page 142"; with no page, no dots and no number.
@@ -2308,6 +2335,12 @@ async function seed() {
   // is said to need nothing special, the biscuits have needs (one with a
   // choice, one with a size), and the rest aren't recorded.
   const blend = await recipe("Biscuit Blend", "14", ["Glutinous rice flour", "Cornstarch"], { nothing_special: true });
+  // Indexed well enough to be the home page's example (routers/recipes.py:
+  // a page, six lines and its equipment recorded), so "What you get back"
+  // is there to look at.
+  await recipe("Harvest Soup", "31", ["Leeks", "Potatoes", "Carrots", "Celery", "Bay leaves", "Thyme", "Stock"], {
+    nothing_special: true,
+  });
   const biscuits = await recipe(
     "Cheddar Biscuits",
     "22",
@@ -2752,8 +2785,10 @@ function pages(s) {
   // first, having kept one; how.closed: as if the API and the dumps were
   // switched off (SWITCHED_OFF).
   return [
-    ["/", null],
+    ["/", null, { expect: HOME_EXAMPLE }],
     ["/", "admin"],
+    // A spine chosen on a phone: lifted, with its card under the shelf.
+    ["/", null, { phone: true, then: CHOOSE_SPINE, expect: onPhone(SPINE_CHOSEN) }],
     ["/", null, { phone: true, installable: true, then: OFFER_INSTALL, expect: onPhone(INSTALL_OFFERED) }],
     ["/", null, { phone: true, ua: IPHONE, expect: INSTALL_HOW(true) }],
     ["/", null, { phone: true, then: OFFER_INSTALL, expect: onPhone(MENU_INSTALL("offer")) }],
@@ -3306,6 +3341,25 @@ async function runAxe(b) {
 // browser widens its layout viewport to fit what's too wide, so innerWidth
 // grows with the overflow and hides anything short of extreme.
 const overflowOf = (b, width) => b.evaluate(`document.documentElement.scrollWidth - ${width}`);
+// Which elements reach past the screen's right edge: the innermost of
+// them, so the one to fix is named rather than guessed at (a CI-only
+// overflow on the home page, 2026-12-09, gave only its 20px).
+const widest = (b, width) =>
+  b.evaluate(`(() => {
+    // Not what a box scrolls or clips: that doesn't widen the page.
+    const clipped = (e) => {
+      for (let p = e.parentElement; p && p !== document.body; p = p.parentElement)
+        if (getComputedStyle(p).overflowX !== "visible") return true;
+      return false;
+    };
+    const over = [...document.querySelectorAll("body *")].filter(
+      (e) => e.getBoundingClientRect().right > ${width} + 0.5 && !clipped(e),
+    );
+    const inner = over.filter((e) => !over.some((o) => o !== e && e.contains(o)));
+    const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + [...e.classList].map((c) => "." + c).join("");
+    const said = inner.slice(0, 4).map((e) => name(e) + " to " + Math.round(e.getBoundingClientRect().right) + "px");
+    return said.length ? ": " + said.join(", ") : "";
+  })()`);
 
 // The control: a page with problems planted in it must fail, or a clean run
 // means nothing (the checker isn't running, or isn't looking).
@@ -3436,7 +3490,7 @@ async function look(b, path, theme, width, how) {
       problems.push(`Chrome won't offer to install the site: ${e.errorId}`);
   }
   const overflow = await overflowOf(b, width);
-  if (overflow > 0) problems.push(`scrolls sideways by ${overflow}px at ${width}px wide`);
+  if (overflow > 0) problems.push(`scrolls sideways by ${overflow}px at ${width}px wide${await widest(b, width)}`);
   for (const word of await b.evaluate(BROKEN_WORDS)) problems.push(`breaks ${word} in two`);
   for (const cell of await b.evaluate(SQUEEZED_CELLS)) problems.push(`squeezes a table: ${cell}`);
   // axe once per theme and page, at desktop width; the phone pass is for

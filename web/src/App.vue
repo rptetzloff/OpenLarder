@@ -392,6 +392,11 @@ onMounted(async () => {
   --page-number: #b5532c;
   --leader: #c9c2ae;
   --shelf: #e8b866;
+  /* A spine's title, on its cover's color in either theme: whichever of the
+     two reads better (spine.ts, which shifts the color until one reaches
+     4.5:1). The same in dark, since a cover's colors don't change. */
+  --spine-ink-dark: #1f3329;
+  --spine-ink-light: #faf6ec;
   --bar-on: #2e4a3b;
   --bar-off: #d8d1be;
   --field-on-band: #faf6ec;
@@ -449,6 +454,8 @@ onMounted(async () => {
   --page-number: #e58b63;
   --leader: #4a6455;
   --shelf: #e8b866;
+  --spine-ink-dark: #1f3329;
+  --spine-ink-light: #faf6ec;
   --bar-on: #f2ede0;
   --bar-off: #3a5044;
   --field-on-band: #14201a;
@@ -1754,76 +1761,6 @@ main > :is(article, section):has(> .page-band) {
   margin: 0;
 }
 
-/* The front page. */
-.hero {
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-}
-.hero-inner {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 3.5rem 1.5rem 2.5rem;
-}
-.hero h1 {
-  margin: 0 0 0.75rem;
-  font-size: clamp(1.75rem, 5vw, 2.5rem);
-  line-height: 1.15;
-}
-.lede {
-  margin: 0 0 1.5rem;
-  color: var(--muted);
-  font-size: 1.0625rem;
-}
-.hero-search {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
-}
-.hero-search input {
-  flex: 1;
-  min-width: 0;
-  font: inherit;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
-}
-.hero-search button.primary {
-  align-self: stretch;
-}
-.hero-have .isbn-form {
-  margin-bottom: 0.75rem;
-}
-.hero-have .chosen {
-  margin-bottom: 0.75rem;
-}
-.hero-have .chosen li {
-  background: var(--chip);
-  border-color: transparent;
-}
-.hero-have .help {
-  margin: 0.5rem 0 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.home-section {
-  max-width: var(--page);
-  margin: 2.5rem auto 0;
-  padding: 0 1.5rem;
-  box-sizing: border-box;
-}
-.section-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem 1rem;
-}
-.section-head h2 {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
-}
 /* The list pages: Sources, Ingredients, Authors. */
 .add-panels {
   display: flex;
@@ -2080,25 +2017,6 @@ main > :is(article, section):has(> .page-band) {
   height: 1.25rem;
   margin: 0;
   flex: none;
-}
-.value-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem;
-}
-.value-cards > div {
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.value-cards h3 {
-  margin: 0 0 0.375rem;
-  font-size: 1rem;
-}
-.value-cards p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9375rem;
 }
 .status,
 .updated {

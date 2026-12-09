@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 import httpx2
 from sqlalchemy import delete, update
 
-from openlarder import isbn
+from openlarder import cover_colors, isbn
 from openlarder.models import Edition, IsbndbRecord, Suggestion
 
 log = logging.getLogger(__name__)
@@ -322,8 +322,8 @@ async def forget(session) -> int:
     every suggestion of its titles, authors, editions and tags (decided or
     not, since they hold them; an edition or a tag added from one is ours,
     and stays),
-    and every cover chosen as ISBNdb's back to the usual: for when the
-    subscription ends. How many records went."""
+    every cover chosen as ISBNdb's back to the usual, and the colors taken
+    from its covers: for when the subscription ends. How many records went."""
     gone = (await session.execute(delete(IsbndbRecord))).rowcount
     await session.execute(
         delete(Suggestion).where(
@@ -333,6 +333,8 @@ async def forget(session) -> int:
     await session.execute(
         update(Edition).where(Edition.cover_choice == "isbndb").values(cover_choice=None)
     )
+    # The colors taken from its covers (cover_colors.py) are of its images.
+    await cover_colors.forget_isbndb(session)
     await session.commit()
     return gone
 

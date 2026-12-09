@@ -140,6 +140,9 @@ async def test_an_administrator_asks_for_the_rest(people, adb, openlib, hc) -> N
         "isbndb_configured": False,
         "isbndb_asked": 0,
         "isbndb_found": 0,
+        # Open Library's cover of one of them (test_cover_colors.py).
+        "covers_shown": 1,
+        "colors_taken": 0,
     }
     assert (await mo.post("/api/covers/hardcover")).status_code == 403
     after = (await ad.post("/api/covers/hardcover")).json()
@@ -151,6 +154,8 @@ async def test_an_administrator_asks_for_the_rest(people, adb, openlib, hc) -> N
         "isbndb_configured": False,
         "isbndb_asked": 0,
         "isbndb_found": 0,
+        "covers_shown": 2,
+        "colors_taken": 0,
     }
     assert sorted(hc.asked[-1]) == sorted([PINK_CAKE, UK])
 

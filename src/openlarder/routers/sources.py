@@ -23,6 +23,7 @@ from openlarder import (
     book_merge,
     book_split,
     buying,
+    cover_colors,
     edition_covers,
     history,
     isbn,
@@ -102,6 +103,9 @@ class BookSummary(BaseModel):
     # site's pages (isbndb_authors.py); none for a program.
     isbndb_authors: list[str] = []
     cover_url: str | None
+    # That cover's color (cover_colors.py), for its spine on a shelf; none
+    # where it hasn't been taken, and the page draws one of its own.
+    cover_color: str | None = None
     editions: int
     recipes: int = 0
     # A family collection only its owner sees.
@@ -548,6 +552,7 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
         # The newest edition with a cover stands for the book.
         if covers.get(source_id) is None:
             covers[source_id] = edition_covers.url(edition_id, ol_cover, hc_cover, choice, ib_cover)
+    colors = await cover_colors.of(session, covers.values())
     shown = await isbndb_titles.titles(
         session, [(w.id, w.title, w.subtitle, w.title_by_person) for w in works if w.kind == "book"]
     )
@@ -564,6 +569,7 @@ async def summaries(session: Session, works: Sequence[Source]) -> list[BookSumma
             authors=names.get(w.id, []),
             isbndb_authors=also.get(w.id, []),
             cover_url=covers.get(w.id),
+            cover_color=colors.get(covers.get(w.id) or ""),
             editions=counts.get(w.id, 0),
             recipes=recipe_counts.get(w.id, 0),
             private=w.private,

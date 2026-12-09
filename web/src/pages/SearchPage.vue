@@ -1217,7 +1217,7 @@ const anyBooks = computed(
               :href="`/recipes/${r.id}`"
               :title="r.title"
               :pages="r.pages"
-              :color="coverColor(r.source_title)"
+              :color="coverColor(r.source_title, r.cover_color)"
               :level="2"
             >
               <template #where>

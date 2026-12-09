@@ -11,12 +11,13 @@ from datetime import date, datetime
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 
 from openlarder import (
     agreement,
     archiving,
     buying,
+    cover_colors,
     detector,
     edition_covers,
     equipment_rules,
@@ -44,6 +45,7 @@ from openlarder.models import (
     IngredientOption,
     Issue,
     Recipe,
+    RecipeEquipment,
     RecipeIngredient,
     RecipeLocation,
     Source,
@@ -227,6 +229,9 @@ class PageOut(BaseModel):
     published_year: int | None
     page: str | None
     cover_url: str | None = None
+    # That cover's color (cover_colors.py), for the bar and spine; none
+    # where it hasn't been taken, and the page draws one of its own.
+    cover_color: str | None = None
     # Where to buy this edition, through /go/; none until an affiliate ID.
     buy: list[BuyLink] = []
 
@@ -575,6 +580,8 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
     credits = [(a, printed, shown_name(printed, name)) for a, printed, name in credits]
     adder = await session.get(User, recipe.created_by) if recipe.created_by else None
     isbndb_images = await edition_covers.isbndb_images(session, [e.id for _, e in pages])
+    covers = {e.id: edition_covers.of(e, isbndb_images.get(e.id)) for _, e in pages}
+    colors = await cover_colors.of(session, covers.values())
     # ISBNdb's title where the book's page shows it (isbndb_titles.py).
     named = await isbndb_titles.shown_titles(session, [work.id])
     # And the authors after ours, as its page shows them (isbndb_authors.py).
@@ -620,7 +627,8 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
                 isbn13=e.isbn13,
                 published_year=e.published_year,
                 page=page,
-                cover_url=edition_covers.of(e, isbndb_images.get(e.id)),
+                cover_url=covers[e.id],
+                cover_color=colors.get(covers[e.id] or ""),
                 buy=await buying.links(
                     session,
                     e.id,
@@ -683,6 +691,67 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
         review=recipe.review,
         review_note=recipe.review_note if recipe.review != "published" else None,
     )
+
+
+# The home page's "What you get back" (the redesign's section 3.1): one real
+# recipe shown as an entry, a different one each day. Well indexed means a
+# book's recipe with its page recorded, at least this many ingredient lines,
+# and its equipment recorded. Chosen from what someone signed out sees,
+# whoever asks, so a private collection or a recipe waiting for review is
+# never one, signed in or not.
+EXAMPLE_LINES = 6
+# Today's, per process: (day, recipe id). Asking the whole catalog once a
+# day is enough; a recipe removed since is found missing and chosen again.
+_example: tuple[date, uuid.UUID] | None = None
+
+
+async def _choose_example(session) -> uuid.UUID | None:
+    lines = (
+        select(func.count())
+        .where(RecipeIngredient.recipe_id == Recipe.id)
+        .correlate(Recipe)
+        .scalar_subquery()
+    )
+    paged = (
+        select(RecipeLocation.id)
+        .where(
+            RecipeLocation.recipe_id == Recipe.id,
+            RecipeLocation.edition_id.is_not(None),
+            RecipeLocation.page.is_not(None),
+        )
+        .exists()
+    )
+    needs_listed = select(RecipeEquipment.id).where(RecipeEquipment.recipe_id == Recipe.id).exists()
+    # The same order all day, a new one each day: the id hashed with the date.
+    order = func.md5(func.concat(Recipe.id, func.current_date()))
+    return await session.scalar(
+        select(Recipe.id)
+        .join(Source, Source.id == Recipe.source_id)
+        .where(
+            visibility.recipes_seen_by(None),
+            Source.kind == "book",
+            or_(Recipe.equipment_checked.is_(True), needs_listed),
+            paged,
+            lines >= EXAMPLE_LINES,
+        )
+        .order_by(order)
+        .limit(1)
+    )
+
+
+@router.get("/api/recipes/example", response_model=RecipeOut | None)
+async def example_recipe(session: Session) -> RecipeOut | None:
+    """Today's example recipe for the home page, as someone signed out gets
+    it, or null when no recipe is indexed that well yet."""
+    global _example
+    today = date.today()
+    if _example and _example[0] == today:
+        found = await as_signed_out(session, _example[1])
+        if found:
+            return found
+    chosen = await _choose_example(session)
+    _example = (today, chosen) if chosen else None
+    return await as_signed_out(session, chosen) if chosen else None
 
 
 @router.get("/api/recipes/{recipe_id}", response_model=RecipeOut)

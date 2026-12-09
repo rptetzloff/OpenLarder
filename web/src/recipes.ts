@@ -13,6 +13,8 @@ export interface RecipePage {
   published_year: number | null;
   page: string | null;
   cover_url: string | null;
+  // That cover's color (cover_colors.py), where it has been taken.
+  cover_color?: string | null;
   // Where to buy this edition; none until an affiliate ID is set.
   buy: BuyLink[];
 }
@@ -258,4 +260,12 @@ export async function archiveMissing(): Promise<number> {
 
 export async function markGone(pageId: string, gone: boolean): Promise<void> {
   await webPageCall(`${pageId}/gone`, "PUT", { gone });
+}
+
+// Today's example for the home page's "What you get back": a well-indexed
+// book's recipe as someone signed out sees it, or null when none is yet.
+export async function exampleRecipe(): Promise<Recipe | null> {
+  const res = await fetch("/api/recipes/example");
+  if (!res.ok) throw new Error("The example didn't load.");
+  return res.json();
 }

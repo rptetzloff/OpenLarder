@@ -63,6 +63,8 @@ CATALOG = (
     "editions",
     # ISBNdb's record of each edition (isbndb.py), which goes with it.
     "isbndb_records",
+    # The colors of the covers its editions showed (cover_colors.py).
+    "cover_colors",
     "purchase_links",
     "purchase_clicks",
     "grocery_clicks",

@@ -16,6 +16,7 @@ from sqlalchemy import ColumnElement, Row, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
 from openlarder import (
+    cover_colors,
     edition_covers,
     fdc,
     ingredients,
@@ -91,6 +92,9 @@ class UsedBy(BaseModel):
     # its episode and time, a website's or social account's its site.
     source_kind: str = "book"
     cover_url: str | None = None
+    # That cover's color (cover_colors.py), for the bar beside the recipe;
+    # none where it hasn't been taken, and the page draws one of its own.
+    cover_color: str | None = None
     authors: list[str] = []
     issue: str | None = None
     episode: str | None = None
@@ -274,6 +278,7 @@ async def with_pages(
         shown = edition_covers.url(*cover)
         if shown and source_id not in covers:
             covers[source_id] = shown
+    colors = await cover_colors.of(session, covers.values())
     # Here, not at the top: routers/ratings.py loads this module.
     from openlarder.routers.ratings import averages
 
@@ -289,6 +294,7 @@ async def with_pages(
             pages=pages.get(r, []),
             source_kind=kinds[b],
             cover_url=covers.get(b),
+            cover_color=colors.get(covers.get(b, "")),
             authors=credited.get(b, []),
             issue=issues.get(r),
             episode=episodes.get(r, (None, None))[0],

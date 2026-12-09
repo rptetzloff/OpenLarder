@@ -942,11 +942,11 @@ async def authors_list(session: AsyncSession) -> Page:
 # tests/test_pages.py reads both).
 FRONT_HEADING = "Find the recipe on your shelf."
 FRONT_LEDE = (
-    "A free, open reference to where recipes live: which cookbook, magazine or website,"
+    "A free reference to where recipes live: which cookbook, magazine or website,"
     " which page, and what goes in it."
 )
-# The newest sources the front page names: its row's worth.
-FRONT_ROW = 20
+# The newest sources the front page names: its shelf's worth.
+FRONT_ROW = 16
 # The site, and that it can be searched: a title's words go to /search as q.
 WEBSITE = {
     "@type": "WebSite",
@@ -963,7 +963,7 @@ WEBSITE = {
 
 async def front(session: AsyncSession) -> Page:
     """The front page: what the site is, the ways in, and the newest
-    sources with a recipe, as its row asks for them."""
+    sources with a recipe, as its shelf asks for them."""
     found = await sources.list_books(
         session,
         None,
