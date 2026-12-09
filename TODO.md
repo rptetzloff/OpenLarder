@@ -2068,8 +2068,37 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         table. The summary keeps "The publisher's description, from
         ISBNdb." beside it, so a publisher's words aren't read as the
         site's.
-      - [ ] The live index and `GET /api/search/index`, on home and search;
-        then home's box is labelled "Recipe, ingredient or book".
+      - [x] **The live index (#275).** The search box on the home page
+        and on Search answers as it's typed in, from two letters: an index
+        under it (`GET /api/search/index`) of head terms with the letters
+        typed marked, and under each up to six recipes, their book and
+        page, fourteen in all. A head term is an ingredient whose name has
+        the letters, the word of recipe titles they fall in, or a source
+        whose title has them; a word that is an ingredient's name goes
+        under the ingredient. A title that begins or ends with its term is
+        turned round it ("Lemon Curd" under Lemon is "Curd"). Only what the
+        viewer may see. The box is a combobox: Down and Up go through the
+        entries, Enter opens one or searches, Escape closes it and keeps
+        the text, and the count is said once the typing stops. A panel of
+        two columns, 760px at most, on a desktop; the whole screen on a
+        phone, the box at the top beside Cancel. Home's box is labelled
+        "Recipe, ingredient or book".
+        *Claude's choice:* an ingredient's or a source's group ends with an
+        entry for its own page ("Everything with it", "Everything in it"),
+        since a head term can't be reached by the keys. A label keeps its
+        title's capitals, where the drawing has them in lower case. A term
+        in the middle of a title isn't turned round ("Brown Butter Lemon
+        Bars" stays whole), by the spec's "start simple". Answers are kept
+        a minute, and typing is limited to 120 a minute an address.
+        *Limits:* the count is of recipes found by title, ingredient or
+        source, so "See them all", a search of titles, can show fewer. An
+        ingredient's other names aren't read. Timed on a made-up catalog of
+        the live one's size: three letters, 60 to 105 ms; two letters that
+        are in nearly every recipe, 120 to 155 ms, against the spec's 150.
+      - [ ] The search page's own search reads titles only: "See them all"
+        from the live index can show fewer than the index counted. Either
+        the search learns ingredients' and sources' names, or the count is
+        of titles.
       - [ ] Ingredient, equipment, author, saved and shelves; "Most often
         with" and "Cooks most with". Shelves is drawn as `Shelf`, with
         wanted and ordered books faded in a way that still passes contrast

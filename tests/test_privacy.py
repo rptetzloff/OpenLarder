@@ -488,6 +488,7 @@ def _fill(path: str, names: list[str], secret: dict) -> str:
 
 QUERIES = {
     "/api/search": {"q": "Secret", "ingredient": None, "source": None},
+    "/api/search/index": {"q": "Secret"},
     "/api/sources": {"q": "Secret"},
     "/api/ingredients": {"q": "Moonsalt"},
     "/api/authors": {"q": ""},
@@ -509,6 +510,9 @@ async def _sweep(c: httpx2.AsyncClient, secret: dict) -> str:
         response = await c.get(path, params=params)
         assert response.status_code < 500, (route, response.text)
         seen.append(response.text)
+        if route == "/api/search/index":
+            # And by the ingredient only the private recipe has.
+            seen.append((await c.get(path, params={"q": "Moonsalt"})).text)
         if route == "/api/ingredients":
             # And unfiltered, where a hidden ingredient would otherwise show.
             seen.append((await c.get(path)).text)

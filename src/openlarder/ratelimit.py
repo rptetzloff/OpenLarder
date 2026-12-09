@@ -112,6 +112,16 @@ def _address(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def take(name: str, per_minute: int) -> tuple[bool, int, float]:
+    """The same bucket, for a limit a route keeps of its own
+    (routers/search_index.py)."""
+    return _take(name, per_minute)
+
+
+def address(request: Request) -> str:
+    return _address(request)
+
+
 def _given_key(request: Request) -> str | None:
     header = request.headers.get("authorization", "")
     if header.lower().startswith("bearer "):

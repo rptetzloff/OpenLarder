@@ -810,7 +810,10 @@ def test_the_front_pages_words_are_the_ones_the_page_shows() -> None:
     assert f'<p class="home-lede"> {pages.FRONT_LEDE} </p>' in shown
     # And the search the structured data names is the one the page sends to.
     assert '<form class="home-search" role="search" action="/search" method="get">' in shown
-    assert '<input id="home-q" name="q"' in shown
+    # The box is LiveIndex's, which gives its input the name it's handed.
+    assert 'input-id="home-q" name="q"' in shown
+    box = (WEB / "src" / "components" / "LiveIndex.vue").read_text(encoding="utf-8")
+    assert ':id="inputId"' in box and ':name="name"' in box
 
 
 async def test_a_lists_summary_is_escaped(admin, adb, client) -> None:

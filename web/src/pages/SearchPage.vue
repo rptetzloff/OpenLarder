@@ -2,6 +2,7 @@
 import PageBand from "../components/PageBand.vue";
 import { dropLastOn } from "../chips";
 import IndexRow from "../components/IndexRow.vue";
+import LiveIndex from "../components/LiveIndex.vue";
 import HaveBars from "../components/HaveBars.vue";
 import { coverColor } from "../coverColor";
 import EquipmentListsPicker from "../components/EquipmentListsPicker.vue";
@@ -732,18 +733,17 @@ const anyBooks = computed(
     <PageBand>
       <h1 v-if="!counted" class="visually-hidden">Search</h1>
       <form id="search-form" class="search-form" role="search" @submit.prevent="submit">
-        <div class="search-bar">
-          <label for="search-title" class="visually-hidden">Search recipe titles</label>
-          <input
-            id="search-title"
-            v-model="title"
-            type="search"
-            autocomplete="off"
-            maxlength="200"
-            placeholder="Search recipe titles"
-          />
+        <label for="search-title" class="visually-hidden">Search recipe titles</label>
+        <!-- The index while typing is of recipes, ingredients and books
+             (LiveIndex.vue); the search this form makes is by title. -->
+        <LiveIndex
+          v-model="title"
+          class="search-bar"
+          input-id="search-title"
+          placeholder="Search recipe titles"
+        >
           <button type="submit" class="primary">Search</button>
-        </div>
+        </LiveIndex>
 
         <label for="search-ingredient">Cook with what you have</label>
         <div class="have-row">
@@ -1288,22 +1288,9 @@ const anyBooks = computed(
   font-weight: 600;
   font-size: 0.9375rem;
 }
+/* The box and its button are LiveIndex's row. */
 .search-bar {
-  display: flex;
-  gap: 0.5rem;
   margin-bottom: 0.5rem;
-}
-.search-bar input {
-  flex: 1;
-  min-width: 0;
-  min-height: 2.75rem;
-  box-sizing: border-box;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
 }
 /* The larder's tick beside the box while there's room, under it when not. */
 .have-row {
