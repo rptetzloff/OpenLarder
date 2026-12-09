@@ -4,6 +4,15 @@ Reading is public, like the rest of the catalog. The list is ordered by how
 many recipes use each ingredient, so the ones worth checking come first,
 and can be narrowed by name, or by another name, as someone types.
 Renaming, merging and deleting are for admins.
+
+An ingredient's page lists the recipes using it, the top rated first, A to
+Z or by book, and narrowed by a word of their titles; says how many sources
+those are in; and names the ingredients most often in a recipe with it
+(*Ray's redesign spec, 2026-12-08, its 3.5; asked whether to build "Most
+often with", which the spec calls unasked for: "Build both"*). Each of
+those is counted as a search counts a use: a recipe using butter or
+anything that counts as butter. What it leaves out is the ingredient's own
+family and what it counts as, which every one of its recipes has.
 """
 
 import uuid
@@ -12,7 +21,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import ColumnElement, Row, exists, func, or_, select
+from sqlalchemy import ColumnElement, Row, exists, func, or_, select, true
 from sqlalchemy.orm import aliased
 
 from openlarder import (
@@ -59,6 +68,13 @@ from openlarder.wikidata import WikidataTransport
 router = APIRouter(prefix="/api/ingredients", tags=["ingredients"])
 
 PAGE = 100
+# How many ingredients "Most often with" names. Five, not the drawing's
+# three: the first ones are what most recipes have (butter, garlic), and
+# the next two are where two ingredients' lists start to differ.
+MOST_WITH = 5
+
+# How an ingredient's or a piece of equipment's recipes are ordered.
+Order = Literal["rated", "title", "book"]
 
 
 class IngredientParent(BaseModel):
@@ -132,6 +148,14 @@ class WikidataLink(BaseModel):
     url: str
 
 
+class Counted(BaseModel):
+    """Something a list of recipes has, and how many of them have it."""
+
+    id: uuid.UUID
+    name: str
+    recipes: int
+
+
 class IngredientOut(BaseModel):
     id: uuid.UUID
     name: str
@@ -144,10 +168,18 @@ class IngredientOut(BaseModel):
     # Recipes using exactly this ingredient.
     total: int
     # How many the list holds in all: those using it, or with under, those
-    # using it or anything under it.
+    # using it or anything under it; of those, the ones whose title has
+    # the words asked for.
     listed_total: int = 0
     # Recipes using it or anything under it, as search counts them.
     family_total: int
+    # The sources those are in, and how many of them are books.
+    sources: int = 0
+    books: int = 0
+    # The ingredients most often in a recipe with it or anything under it,
+    # each with how many recipes use both: the ones a search with the two
+    # puts first. Not what is only its alternative on a line.
+    most_with: list[Counted] = []
     # What can stand in for it.
     swaps: list[SwapOut]
     # What a Shop link searches a grocer for, when it isn't the name.
@@ -177,12 +209,14 @@ async def recipes_where(
     offset: int,
     limit: int | None = None,
     by_rating: bool = False,
+    a_to_z: bool = False,
     title: tuple[Sequence[str], str] | None = None,
     last: Sequence[ColumnElement[bool]] = (),
 ) -> tuple[list[UsedBy], int]:
     """A page of the recipes meeting the conditions, by book then title,
     with their pages, and how many there are in all. by_rating: the rated
     ones first, best first (routers/ratings.py), then the rest that way.
+    a_to_z: by title, then book.
     title: the words of a title search and the search as typed; the
     closest titles first (title_rank.py), then by title. last: what puts a
     recipe after all the others, whatever else orders them."""
@@ -193,6 +227,8 @@ async def recipes_where(
         .where(*conditions)
     )
     order = [title_order.key(Source.title), title_order.key(Recipe.title), Recipe.id]
+    if a_to_z:
+        order = [title_order.key(Recipe.title), title_order.key(Source.title), Recipe.id]
     if by_rating or title:
         # Here, not at the top: routers/ratings.py loads this module.
         from openlarder.routers.ratings import best_first, rated
@@ -420,7 +456,9 @@ async def as_signed_out(session, ingredient_id: uuid.UUID) -> IngredientOut | No
     recipes that aren't everyone's use it, or it isn't there): what the
     server may write into a page before the browser does (pages.py)."""
     try:
-        return await get_ingredient(ingredient_id, session, None, offset=0, under=False)
+        return await get_ingredient(
+            ingredient_id, session, None, offset=0, under=False, order="rated", q="", limit=PAGE
+        )
     except HTTPException as refused:
         if refused.status_code != status.HTTP_404_NOT_FOUND:
             raise
@@ -436,6 +474,10 @@ async def get_ingredient(
     # List the recipes using anything under it too (Ray's wireframe:
     # "counting what's under it", with "Only this exact ingredient").
     under: bool = False,
+    order: Order = "rated",
+    # Only the recipes whose title has these words, as typed.
+    q: str = Query("", max_length=200),
+    limit: int = Query(PAGE, ge=1, le=PAGE),
 ) -> IngredientOut:
     ingredient = await session.scalar(
         select(Ingredient).where(
@@ -448,14 +490,19 @@ async def get_ingredient(
     named = (
         IngredientOption.ingredient_id.in_(ingredients.family(ingredient_id)) if under else exactly
     )
+    typed = " ".join(q.split())
     recipes, listed_total = await recipes_where(
         session,
         Recipe.id.in_(select(IngredientOption.recipe_id).where(named)),
         visibility.recipes_seen_by(viewer),
+        *titled(typed),
         offset=offset,
+        limit=limit,
+        by_rating=order == "rated",
+        a_to_z=order == "title",
     )
     total = listed_total
-    if under:
+    if under or typed:
         total = await session.scalar(
             select(func.count(func.distinct(IngredientOption.recipe_id))).where(
                 exactly, visibility.options_seen_by(viewer)
@@ -497,6 +544,13 @@ async def get_ingredient(
                 visibility.options_seen_by(viewer),
             )
         )
+    sources, books = await across(
+        session,
+        select(IngredientOption.recipe_id).where(
+            IngredientOption.ingredient_id.in_(ingredients.family(ingredient_id))
+        ),
+        viewer,
+    )
     food = await session.get(FdcFood, ingredient.fdc_id) if ingredient.fdc_id else None
     same = []
     linked = [
@@ -545,6 +599,9 @@ async def get_ingredient(
         total=total or 0,
         listed_total=listed_total,
         family_total=family_total or 0,
+        sources=sources,
+        books=books,
+        most_with=await _most_with(session, ingredient_id, viewer),
         swaps=[
             swap_out(s)
             for s in await substitutions.listed(
@@ -552,6 +609,75 @@ async def get_ingredient(
             )
         ],
     )
+
+
+def titled(typed: str) -> list[ColumnElement[bool]]:
+    """The condition that a recipe's title has the words typed, as they
+    were typed and whatever their case; none when nothing was."""
+    return [Recipe.title.ilike(contains_pattern(typed), escape="\\")] if typed else []
+
+
+async def across(session: Session, recipe_ids, viewer) -> tuple[int, int]:
+    """How many sources the recipes are in, of those the viewer can see,
+    and how many of those sources are books."""
+    row = (
+        await session.execute(
+            select(
+                func.count(func.distinct(Recipe.source_id)),
+                func.count(func.distinct(Recipe.source_id)).filter(Source.kind == "book"),
+            )
+            .join(Source, Source.id == Recipe.source_id)
+            .where(Recipe.id.in_(recipe_ids), visibility.recipes_seen_by(viewer))
+        )
+    ).one()
+    return row[0] or 0, row[1] or 0
+
+
+async def _most_with(session: Session, ingredient_id: uuid.UUID, viewer) -> list[Counted]:
+    """The ingredients most often in a recipe with this one or anything
+    under it, among the recipes the viewer can see. Each is counted with
+    what's under it, as a search for it counts (butter's count has unsalted
+    butter's recipes), so the number is how many a search with the two
+    says use both.
+    Left out: its own family and everything it counts as, which each of
+    its recipes has by having it; and what is only ever its alternative on
+    a line ("butter or margarine" doesn't put margarine with butter).
+
+    Limits: an ingredient and one that counts as it can both be named
+    (cheese, and cheddar under it), each with its own true count. And a
+    recipe whose only use of the other is as this one's alternative isn't
+    counted here, though a search with the two says it uses both.
+
+    Timed on a made-up catalog of the live one's size (20,000 recipes,
+    3,030 ingredients, 180,000 options), 2026-12-09: 33 to 57 ms for an
+    ingredient in a tenth of the recipes, 21 ms for one in forty of them,
+    most of that the list of what is under what. Not timed for one in half
+    the recipes, nor on the live server."""
+    own = ingredients.family(ingredient_id, name="with_own")
+    above = ingredients.rooted_ancestry(ingredient_id, name="with_above")
+    # Every ingredient with each one under it: (root, id).
+    under = ingredients.rooted_family(name="with_under", where=[true()])
+    it = aliased(IngredientOption)
+    n = func.count(func.distinct(IngredientOption.recipe_id))
+    rows = await session.execute(
+        select(Ingredient.id, Ingredient.name, n)
+        .join(under, under.c.root == Ingredient.id)
+        .join(IngredientOption, IngredientOption.ingredient_id == under.c.id)
+        .where(
+            IngredientOption.recipe_id.in_(select(it.recipe_id).where(it.ingredient_id.in_(own))),
+            IngredientOption.recipe_ingredient_id.not_in(
+                select(it.recipe_ingredient_id).where(it.ingredient_id.in_(own))
+            ),
+            visibility.options_seen_by(viewer),
+            # Its own family needs no leaving out: every line naming one of
+            # them is a line of its own, left out above.
+            Ingredient.id.not_in(select(above.c.id)),
+        )
+        .group_by(Ingredient.id, Ingredient.name)
+        .order_by(n.desc(), func.lower(Ingredient.name), Ingredient.id)
+        .limit(MOST_WITH)
+    )
+    return [Counted(id=i, name=name, recipes=count) for i, name, count in rows]
 
 
 # Fixing the list

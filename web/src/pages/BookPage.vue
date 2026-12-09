@@ -1019,21 +1019,6 @@ const hasAside = computed(() => {
   }
 }
 
-/* Under the band: the recipes, and what's beside them. */
-.source-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
-}
-@media (min-width: 56rem) {
-  .source-layout:not(.no-aside) {
-    grid-template-columns: minmax(0, 1fr) 19rem;
-    gap: 3.5rem;
-  }
-}
-.source-main {
-  min-width: 0;
-}
 .source-lede > :first-child {
   margin-top: 0;
 }
@@ -1094,42 +1079,9 @@ const hasAside = computed(() => {
   }
 }
 
-/* The recipes: a count, how they're ordered, and a rule under both. */
+/* The recipes, under what's said of the source (App.vue: .recipes-head). */
 .source-recipes {
   margin-top: 2rem;
-}
-.recipes-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 2px solid var(--fg);
-}
-.recipes-head h2 {
-  margin: 0;
-  font-size: var(--text-xl);
-}
-.recipes-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  min-width: 0;
-}
-.order-label {
-  color: var(--muted);
-}
-.recipes-controls :is(input, select) {
-  min-width: 0;
-  max-width: 100%;
-}
-@media (max-width: 40rem) {
-  .recipes-controls,
-  .recipes-controls input {
-    flex: 1 1 100%;
-  }
 }
 /* A chapter at a time, in two columns where there's room: down the first,
    then the second, as a book's index reads. A chapter's name stays with
@@ -1176,17 +1128,6 @@ const hasAside = computed(() => {
 .chapter-rows .badge:first-child {
   margin-left: 0;
 }
-.recipes-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-top: 1rem;
-}
-.recipes-foot p {
-  margin: 0;
-}
 .absent {
   margin: 0.75rem 0 0;
 }
@@ -1194,29 +1135,9 @@ const hasAside = computed(() => {
   min-height: 2.75rem;
 }
 
-/* Beside the recipes: its parts under one another, a rule between them. */
-.source-aside {
-  display: grid;
-  gap: 1.25rem;
-  align-content: start;
-  min-width: 0;
-}
-.source-aside > * {
-  margin: 0;
-  padding: 1.25rem 0 0;
-  border-top: 1px solid var(--line);
-}
-.source-aside > :first-child {
-  padding-top: 0;
-  border-top: none;
-}
-.source-aside h2,
 #source-buy-first h2 {
   margin: 0 0 0.5rem;
   font-size: var(--text-lg);
-}
-.source-aside section > p {
-  margin: 0.25rem 0 0;
 }
 .edition-pages {
   margin-top: 0.75rem !important;
@@ -1237,44 +1158,6 @@ const hasAside = computed(() => {
 .most-used .ingredient-chips a:hover,
 .most-used .ingredient-chips a:focus-visible {
   text-decoration: underline;
-}
-/* What it asks for: a row a thing, dots, and how many recipes. */
-.asks-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.asks-rows li {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2.75rem;
-}
-.asks-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.asks-rows a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--fg);
-  text-decoration: none;
-}
-.asks-rows a:hover,
-.asks-rows a:focus-visible {
-  text-decoration: underline;
-}
-.asks-dots {
-  flex: 1 1 1.5rem;
-  min-width: 1rem;
-  margin-top: 0.5em;
-  border-bottom: 2px dotted var(--leader);
-}
-.asks-count {
-  flex: none;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .source-elsewhere p a {
   display: inline-flex;

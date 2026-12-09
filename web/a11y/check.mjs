@@ -590,21 +590,27 @@ const ALLERGEN_NOTICE = `(() => {
   return "";
 })()`;
 // The ingredient hierarchy's words (Ray, 2026-11-15, for "Comes under"):
-// cheddar counts as cheese, and cheese includes cheddar. A card with nothing
-// to say isn't there, and nothing says "Nothing broader yet". The check
-// puts Aged cheddar under another ingredient, so one page has each card.
+// cheddar counts as cheese, and cheese includes cheddar. A part with nothing
+// to say isn't there, and nothing says "Nothing broader yet" (nor, since
+// the redesign's 3.5, that there is nothing to say at all). The check puts
+// Aged cheddar under another ingredient, so one page has each part. They
+// are beside the recipes, each thing a filled chip 44px to tap.
 const HIERARCHY = (has, hasnt, to = "/ingredients/") => `(() => {
   const main = document.querySelector("main");
-  const old = /comes under|nothing broader|nothing narrower|what's under/i.exec(main.textContent);
+  const old = /comes under|nothing broader|nothing narrower|what's under|nothing it counts as/i.exec(main.textContent);
   if (old) return 'The page still says "' + old[0] + '"';
-  const cards = [...document.querySelectorAll(".ingredient-cards > div")];
+  const cards = [...document.querySelectorAll(".source-aside > section")];
   const card = (words) => cards.find((c) => c.querySelector("h2")?.textContent.trim() === words);
   for (const words of ${JSON.stringify(has)}) {
-    if (!card(words)) return 'The page has no "' + words + '" card';
-    if (!card(words).querySelector('a[href^="${to}"]')) return 'The "' + words + '" card links nothing under ${to}';
+    if (!card(words)) return 'The page has no "' + words + '" beside its recipes';
+    const links = [...card(words).querySelectorAll('.band-chips a[href^="${to}"]')];
+    if (!links.length) return '"' + words + '" links nothing under ${to}';
+    const short = links.find((a) => a.getBoundingClientRect().height < 44);
+    if (short) return 'Under "' + words + '", “' + short.textContent.trim().slice(0, 30) + '” is ' + Math.round(short.getBoundingClientRect().height) + "px tall to tap";
+    if (getComputedStyle(links[0].querySelector(".band-chip")).backgroundColor === "rgba(0, 0, 0, 0)") return 'Under "' + words + '" a chip has no fill';
   }
   for (const words of ${JSON.stringify(hasnt)})
-    if (card(words)) return 'The page has a "' + words + '" card with nothing to say';
+    if (card(words)) return 'The page has "' + words + '" with nothing to say';
   return "";
 })()`;
 // How many the list of ingredients found, as a sentence: it read "10
@@ -783,8 +789,88 @@ const NEED_ASKED = (meant, taken) => `(async () => {
 // A piece of equipment's page lists the recipes that need it, each with
 // how the need reads there.
 const EQUIPMENT_RECIPES = (rows) => `(() => {
-  const found = [...document.querySelectorAll(".equipment-page .uses-table tbody tr")].map((tr) => tr.querySelector("a").textContent.trim() + ": " + tr.querySelector("td.lines").textContent.trim());
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const found = [...document.querySelectorAll(".equipment-page .item-recipes .index-row")].map((li) => words(li.querySelector(".index-title")) + ": " + words(li.querySelector(".as-written")).replace(/^· as listed: /, ""));
   return found.join(" | ") === ${JSON.stringify(rows.join(" | "))} ? "" : "The recipes needing it read “" + found.join(" | ") + "”";
+})()`;
+// An ingredient's page and a piece of equipment's, drawn alike (Ray's
+// redesign spec, 2026-12-08, its 3.5). The band says how many recipes and
+// across how many sources, and holds the search with it. The recipes are
+// an index, not a table: a color bar, the book, and the line as written.
+// They're put in another order and narrowed by a title's words where they
+// are, thirty at first. Beside them, what it's most often with, each a
+// search with the two; on a phone that's straight after the recipes,
+// before a moderator's tools.
+const ITEM_PAGE = ({ says, note, typed, by = "i" }) => `(async () => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const until = async (ok) => {
+    for (let i = 0; i < 80; i++) {
+      if (ok()) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return false;
+  };
+  const band = document.querySelector(".page-band");
+  const said = words(band.querySelector(".band-title .status"));
+  if (!${says}.test(said)) return "The band says “" + said + "”";
+  const search = band.querySelector(".band-actions a.primary");
+  if (!words(search).startsWith("Search with ")) return "The band's first button reads “" + words(search) + "”";
+  if (document.querySelector("main table.recipe-table")) return "The recipes are still a table";
+  const rows = () => [...document.querySelectorAll(".item-recipes .index-row")];
+  const titles = () => rows().map((li) => words(li.querySelector(".index-title")));
+  if (!rows().length) return "The recipes aren't index rows";
+  if (rows().some((li) => !li.querySelector(".index-bar"))) return "A recipe has no color bar";
+  if (rows().some((li) => !li.querySelector('.index-where a[href^="/sources/"]'))) return "A recipe doesn't say its source";
+  const noted = rows().map((li) => words(li.querySelector(".as-written"))).filter(Boolean);
+  if (!noted.length || noted.some((n) => !n.startsWith("· ${note}: "))) return "The lines read “" + noted.join(" | ") + "”";
+  const heading = () => words(document.getElementById("recipes-title"));
+  const whole = heading();
+  if (!/^\\d+ recipes?$/.test(whole)) return "The list's heading reads “" + whole + "”";
+  const all = Number(whole.split(" ")[0]);
+  const foot = () => words(document.querySelector(".item-recipes .recipes-foot"));
+  if (all > 30) {
+    if (rows().length !== 30 || !foot().startsWith("Showing 30 of " + all)) return "Of " + all + " recipes, " + rows().length + " are shown, over “" + foot() + "”";
+    [...document.querySelectorAll(".item-recipes .recipes-foot button")].find((b) => words(b) === "Show more").click();
+    if (!(await until(() => rows().length === all))) return "Show more leaves " + rows().length + " of " + all;
+    if (foot()) return "With every recipe shown the list still ends “" + foot() + "”";
+  }
+  const order = document.getElementById("recipe-order");
+  if (words(document.querySelector('label[for="recipe-order"]')) !== "Order" || [...order.options].map((o) => o.textContent.trim()).join(" | ") !== "Top rated first | A to Z | By book") return "The order's choices read “" + [...order.options].map((o) => o.textContent.trim()).join(" | ") + "”";
+  if (all > 1) {
+    const before = titles().join(" | ");
+    order.value = "title";
+    order.dispatchEvent(new Event("change"));
+    if (!(await until(() => titles().join(" | ") !== before))) return "A to Z leaves the recipes as they were";
+    const first = titles().slice(0, 2);
+    if (first[0].localeCompare(first[1], "en", { sensitivity: "base" }) > 0) return "A to Z begins “" + first.join("”, “") + "”";
+  }
+  const typed = ${JSON.stringify(typed ?? "")};
+  if (typed) {
+    const box = document.getElementById("recipe-filter");
+    if (words(document.querySelector('label[for="recipe-filter"]')) !== "Filter by title") return "The filter isn't labelled";
+    box.value = typed;
+    box.dispatchEvent(new Event("input"));
+    if (!(await until(() => /^\\d+ of \\d+ recipes$/.test(heading())))) return "With “" + typed + "” typed the heading reads “" + heading() + "”";
+    const other = titles().find((t) => !t.toLowerCase().includes(typed));
+    if (other) return "With “" + typed + "” typed, “" + other + "” is still listed";
+    box.value = "";
+    box.dispatchEvent(new Event("input"));
+    if (!(await until(() => heading() === whole))) return "With the filter emptied the heading reads “" + heading() + "”";
+  }
+  const most = [...document.querySelectorAll(".most-with .asks-rows li")];
+  if (!most.length || words(document.querySelector(".most-with h2")) !== "Most often with") return "The page doesn't say what it's most often with";
+  for (const li of most) {
+    const link = li.querySelector("a.asks-name");
+    if (!/^\\/search\\?${by}=[0-9a-f-]{36}&${by}=[0-9a-f-]{36}$/.test(link?.getAttribute("href") ?? "")) return "“" + words(li) + "” leads to " + link?.getAttribute("href");
+    if (!/^: \\d+ recipes?$/.test(words(li.querySelector(".asks-count")))) return "Its count reads “" + words(li.querySelector(".asks-count")) + "”";
+    if (link.getBoundingClientRect().height < 44) return "“" + words(link) + "” is " + Math.round(link.getBoundingClientRect().height) + "px tall to tap";
+  }
+  const list = document.querySelector(".item-recipes").getBoundingClientRect();
+  const aside = document.querySelector(".source-aside").getBoundingClientRect();
+  const more = document.querySelector(".item-more").getBoundingClientRect();
+  if (innerWidth >= 900 && (aside.left < list.right || aside.top > list.top + 40)) return "On a desktop what it's most often with isn't beside the recipes";
+  if (innerWidth < 600 && (aside.top < list.bottom || aside.bottom > more.top + 1)) return "On a phone what's beside the recipes isn't straight after them";
+  return "";
 })()`;
 // Entering a whole book: each row has its equipment in one cell under its
 // ingredients, named for a screen reader, with what was saved: the
@@ -995,7 +1081,7 @@ const EQUIPMENT_TOOLS = `(() => {
   if (lost) return "The admin bar's “" + lost.textContent.trim() + "” leads to nothing on the page";
   for (const id of ["equipment-name", "merge-into", "counts-as", "includes", "other-name", "any-kitchen"])
     if (!document.getElementById(id)) return "The tools have nothing with the id " + id;
-  const counted = [...document.querySelectorAll(".ingredient-cards > div")].find((c) => c.querySelector("h2")?.textContent.trim() === "Counts as");
+  const counted = [...document.querySelectorAll(".source-aside > section")].find((c) => c.querySelector("h2")?.textContent.trim() === "Counts as");
   const stops = [...document.querySelectorAll(".fix-ingredient button.remove")].map((b) => b.getAttribute("aria-label") ?? "");
   for (const a of counted?.querySelectorAll("a") ?? [])
     if (!stops.includes("Stop counting it as " + a.textContent.trim())) return "Nothing stops it counting as " + a.textContent.trim();
@@ -1085,7 +1171,7 @@ const OFFERED = (box, wanted) => `(() => {
 // commission under them (Ray's equipment spec, 2026-11-15, Part 8); what
 // any kitchen has leads nowhere, and has no notice.
 const SEARCH_WITH = (words) => `(() => {
-  const links = [...document.querySelectorAll(".ingredient-actions a")].map((a) => a.textContent.replace(/\\s+/g, " ").trim() + " " + a.getAttribute("href").replace(/[0-9a-f-]{36}/g, "ID"));
+  const links = [...document.querySelectorAll(".equipment-page .band-actions a")].map((a) => a.textContent.replace(/\\s+/g, " ").trim() + " " + a.getAttribute("href").replace(/[0-9a-f-]{36}/g, "ID"));
   const wanted = ${JSON.stringify(words ? `${words} /search?needs=ID | Shop at Amazon /go/equipment/amazon/ID?from=%2Fequipment%2FID` : "")};
   if (links.join(" | ") !== wanted) return "The page's search and shop links read “" + links.join(" | ") + "”";
   const notice = document.querySelector(".equipment-page .commission")?.textContent.replace(/\\s+/g, " ").trim() ?? "";
@@ -3109,6 +3195,7 @@ function pages(s) {
     [`/ingredients/${s.cheddar}`, null, { expect: `(${COUNTS_AS}) || (${CRUMBS})` }],
     [`/ingredients/${s.cheddar}`, "admin", { expect: `(${COUNTS_AS}) || (${ADMIN_BAR("This ingredient")}) || (${SHOP_TERM({ name: "Aged cheddar", term: "aged cheddar cheese" })})` }],
     [`/ingredients/${s.cheese}`, null, { expect: `(${INCLUDES}) || (${ALLERGEN_NOTICE})` }],
+    [`/ingredients/${s.cheese}`, null, { phone: true, expect: ITEM_PAGE({ says: /^In \d+ recipes across \d+ sources, including everything it includes$/, note: "as written", typed: "bake" }) }],
     ["/equipment", null, { phone: true, expect: `(${IN_HEADER("Equipment")}) || (${EQUIPMENT_LIST(false)}) || (${COUNT_SAID("/^\\d+ pieces of equipment\\.$/")})` }],
     ["/equipment?assumed=true&sort=name", null, { phone: true, expect: EQUIPMENT_LIST(true) }],
     ["/equipment?q=frying+pan", null, { expect: `(${EQUIPMENT_LIST(true, 1)}) || (${COUNT_SAID("/^1 piece of equipment matches “frying pan”\\.$/")})` }],
@@ -3124,8 +3211,9 @@ function pages(s) {
     [`/search?needs=${s.wok}`, null, { phone: true, then: TYPE_IN("search-needs", "mixer"), expect: onPhone(OFFERED("search-needs", ["Mixer 1 recipe", "Stand mixer 1 recipe", "Hand mixer 1 recipe"])) }],
     // 37 recipes name butter; 3 more use the aged cheddar put under it.
     ["/search", null, { phone: true, then: TYPE_IN("search-ingredient", "butter"), expect: onPhone(OFFERED("search-ingredient", ["Butter 40 recipes"])) }],
-    [`/equipment/${s.standMixer}`, null, { phone: true, expect: `(${EQUIPMENT_RECIPES(["Cheddar Biscuits: Stand mixer or Hand mixer"])}) || (${EQUIPMENT_SAYS("Needed for 1 recipe")})` }],
-    [`/equipment/${s.mixer}`, null, { expect: `(${EQUIPMENT_RECIPES(["Cheddar Biscuits: Stand mixer or Hand mixer"])}) || (${EQUIPMENT_SAYS("Needed for 1 recipe, including everything it includes")})` }],
+    [`/equipment/${s.standMixer}`, null, { phone: true, expect: `(${EQUIPMENT_RECIPES(["Cheddar Biscuits: Stand mixer or Hand mixer"])}) || (${EQUIPMENT_SAYS("Needed for 1 recipe in 1 book")})` }],
+    [`/equipment/${s.standMixer}`, "cook", { phone: true, expect: ITEM_PAGE({ says: /^Needed for 1 recipe in 1 book$/, note: "as listed", by: "needs" }) }],
+    [`/equipment/${s.mixer}`, null, { expect: `(${EQUIPMENT_RECIPES(["Cheddar Biscuits: Stand mixer or Hand mixer"])}) || (${EQUIPMENT_SAYS("Needed for 1 recipe in 1 book, including everything it includes")})` }],
     [`/equipment/${s.multicooker}`, "admin", { expect: `(${ADMIN_BAR("This equipment")}) || (${EQUIPMENT_TOOLS}) || (${SHOP_TERM({ name: "Multicooker", term: "electric multicooker" })})` }],
     [`/equipment/${s.wok}`, "admin", { phone: true, expect: SHOP_TERM({ name: "Wok", term: "" }) }],
     [`/equipment/${s.multicooker}`, "admin", { phone: true, then: OPEN_BAR, expect: ADMIN_BAR("This equipment") }],
@@ -3140,7 +3228,7 @@ function pages(s) {
     [`/equipment/${s.blender}`, "admin", { expect: `(${HIERARCHY(["Includes"], ["Counts as"], "/equipment/")}) || (${EQUIPMENT_TOOLS})` }],
     [`/equipment/${s.multicooker}`, null, { expect: `(${HIERARCHY(["Counts as"], ["Includes"], "/equipment/")}) || (${CRUMBS}) || (${EQUIPMENT_SAYS("No recipe lists it yet.")})` }],
     [`/equipment/${s.slowCooker}`, null, { expect: HIERARCHY(["Includes"], ["Counts as", "Also called"], "/equipment/") }],
-    [`/equipment/${s.wok}`, null, { expect: `(${HIERARCHY([], ["Counts as", "Includes", "Also called"], "/equipment/")}) || (${EQUIPMENT_SAYS("Nothing it counts as, includes or is also called yet.")})` }],
+    [`/equipment/${s.wok}`, null, { expect: HIERARCHY([], ["Counts as", "Includes", "Also called"], "/equipment/") }],
     [`/equipment/${s.stovetop}`, null, { expect: EQUIPMENT_SAYS("Expected in any kitchen, so recipes don't list it.") }],
     ["/authors", null],
     ["/authors?sort=recipes&kind=person", null],
