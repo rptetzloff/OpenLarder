@@ -1739,6 +1739,13 @@ const STORYGRAPH = [
   "Jolene,Dolly Cook,,9780393541113,hardcover,to-read,2026/12/06",
   `${LONG},${LONG},,8f1c2a7e-uid-not-an-isbn,digital,read,2026/12/06`,
 ];
+// Opened in a spreadsheet and saved: an ISBN kept as a number, its last
+// digits gone (made-up books).
+const SPREADSHEET = [
+  "Title,Author,ISBN13",
+  "Harbour Suppers,Ann Author,9780000000019",
+  "Lost Digits,Oli Other,9.78E+12",
+];
 const LIBRARYTHING = [
   "Book Id\tTitle\tPrimary Author\tISBNs\tISBN\tCollections",
   "9\tFalastin\tSami Tamimi\t1785038737, 9781785038730\t[1785038737]\tYour library",
@@ -1758,6 +1765,15 @@ const TICK_BOOKS = `(async () => {
   window.saidWithNone = document.querySelector(".ticked-said").textContent.trim();
   document.querySelector(".choose-book input").click();
   await wait(() => document.querySelector(".ticked-count")?.textContent.includes("1 book"));
+})()`;
+// And kept in the tab, under the cook's id, for a reload (checkedBooks.ts). The
+// reload itself is in no view: a page's script doesn't outlive it.
+const TICKS_KEPT = `(() => {
+  const kept = Object.keys(sessionStorage).filter((k) => k.startsWith("openlarder.checked-books."));
+  if (kept.length !== 1) return "Books checked are kept under " + kept.length + " keys, not one";
+  const ids = JSON.parse(sessionStorage.getItem(kept[0]));
+  const box = [...document.querySelectorAll(".choose-book input")].find((b) => b.checked);
+  if (!box || ids.length !== 1 || ids[0] !== box.value) return "The tab keeps " + JSON.stringify(ids) + ", not the book checked";
 })()`;
 const BOOKS_TICKED = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
@@ -2754,6 +2770,7 @@ function pages(s) {
     [`/sources/${s.pictured}`, null, { expect: BOOK_COVER_WHOLE }],
     ["/sources", "cook"],
     ["/sources", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
+    ["/sources", "cook", { then: TICK_BOOKS, expect: TICKS_KEPT }],
     ["/sources", "admin"],
     ["/sources?kind=book&kind=website&sort=recipes", null],
     ["/sources?decade=2020&sort=oldest", null, { phone: true, expect: FROM_DECADE(2020) }],
@@ -2939,6 +2956,7 @@ function pages(s) {
     ["/shelf", "cook", { phone: true, then: SHELF_ASKS_WHICH, expect: onPhone(WHICH_ASKED) }],
     ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("goodreads_library_export.csv", GOODREADS, "9780393541113"), expect: onPhone(FILE_READ({ said: "4 books in goodreads_library_export.csv: the 3 with an ISBN are added to the box above; 1 without one, listed below to add by hand.", without: ['A Title "Quoted" and Broken over a Line, by Someone'], button: "Add 3 books" })) }],
     ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("storygraph_export.csv", STORYGRAPH), expect: onPhone(FILE_READ({ said: "2 books in storygraph_export.csv: the one with an ISBN is added to the box above; 1 without one, listed below to add by hand.", without: [`${LONG}, by ${LONG}`], button: "Add 1 book" })) }],
+    ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("spreadsheet.csv", SPREADSHEET), expect: onPhone(FILE_READ({ said: "2 books in spreadsheet.csv: the one with an ISBN is added to the box above; 1 without one, listed below to add by hand. One of those had an ISBN a spreadsheet saved as a number, which loses its last digits: export the file again and choose it without opening it first.", without: ["Lost Digits, by Oli Other (its ISBN was saved as a number: 9.78E+12)"], button: "Add 1 book" })) }],
     ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("librarything_export.tsv", LIBRARYTHING), expect: onPhone(FILE_READ({ said: "3 books in librarything_export.tsv: the 2 with an ISBN are added to the box above; 1 without one, listed below to add by hand.", without: ["Gran's Notebook, by Gran"], button: "Add 2 books" })) }],
     ["/shelf", "cook", { phone: true, then: CHOOSE_FILE("my_books.csv", ["Title,Author", "Plenty,Yotam Ottolenghi"]), expect: onPhone(FILE_READ({ said: "This file has no ISBN column. Export your books as a CSV file, and choose that.", error: true })) }],
     ["/larder", "cook", { phone: true, then: OPEN_HOW }],
@@ -3166,6 +3184,10 @@ async function browser(n) {
     return m.result?.result?.value;
   };
   await send("Page.enable");
+  // Books checked for a shelf are kept in the tab (checkedBooks.ts), and a
+  // browser's views share one: each page starts with none, as a new tab's
+  // would. Before the page's own script, so nothing hangs on a dialog.
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: "try { sessionStorage.clear(); } catch {}" });
   await send("Page.setLifecycleEventsEnabled", { enabled: true });
   await send("Runtime.enable");
   await send("Network.enable");

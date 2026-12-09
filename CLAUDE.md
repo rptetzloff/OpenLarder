@@ -285,8 +285,21 @@ openlarder.com after they merge. *Decided by Ray, 2026-11-06.*
   backstop, not the rule: it lets the push through when `gh` is missing or
   offline.
 
-Run whichever suite can catch the change locally before opening a PR. CI is for
-confirming, not discovering.
+~~Run whichever suite can catch the change locally before opening a PR. CI is for
+confirming, not discovering.~~ *Reversed by Ray, 2026-12-08: "we have to speed
+up the process of getting things done".* Each PR had waited on the whole suite
+(6 minutes) and then the accessibility check (6 to 15) run one after the other
+on a laptop, and then again in CI. Now:
+
+- **Locally**, the tests for what changed, `ruff check`, `ruff format --check`
+  and `npm run typecheck`; then push. CI runs the whole suite and the
+  accessibility check side by side, and what it finds is fixed on the branch
+  before the PR is called ready. A PR is reported only once CI is green.
+- **Bigger PRs**: two to four related items from `TODO.md` together, from a
+  short list asked once, not one item and one question a PR.
+- **Proof scaled to the change**: mutants, planted-fault controls and renders
+  for privacy, permissions and what a page shows; not for a small wording or
+  logic fix, whose test is enough. A new test still fails before its fix.
 
 ## Files
 
