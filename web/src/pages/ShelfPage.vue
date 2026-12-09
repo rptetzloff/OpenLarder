@@ -13,6 +13,7 @@ import {
   addShelf,
   moveBooks,
   myShelves,
+  orderShelves,
   putOnShelf,
   removeShelf,
   renameShelf,
@@ -123,6 +124,16 @@ function drop(s: Shelf) {
   const what = n ? ` and the ${n === 1 ? "book" : `${n.toLocaleString()} books`} on it` : "";
   if (confirm(`Remove “${s.name}”${what}?`)) act(() => removeShelf(s.id));
 }
+// Your shelves in your own order (*Ray, 2026-12-08*: "Shelf order"): one up
+// or down, the whole order sent, so two never share a place.
+function shift(s: Shelf, by: -1 | 1) {
+  const ids = mine.value.map((x) => x.id);
+  const i = ids.indexOf(s.id);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  act(() => orderShelves(ids));
+}
 function toggleGroup(s: Shelf, groupId: string, on: boolean) {
   const ids = new Set(s.shared_with.map((g) => g.id));
   if (on) ids.add(groupId);
@@ -135,10 +146,12 @@ const remove = (s: Shelf, b: ShelfBook) => act(() => takeOffShelf(s.id, b.id));
 const setState = (s: Shelf, b: ShelfBook, state: ShelfState) =>
   act(() => putOnShelf(b.id, b.edition_id, state, s.id));
 
-// Moving books between your shelves: checked here, moved together (Ray,
+// Moving books between shelves: checked here, moved together (Ray,
 // 2026-12-06: shelves in places, so a shelf made before them can be split).
-// Your own shelves only: a book isn't moved onto someone else's.
+// Any shelf you may change, yours or one shared with you to change (Ray,
+// 2026-12-08; your own only until then).
 const mine = computed(() => all.value.filter((s) => s.mine));
+const changeable = computed(() => all.value.filter((s) => s.editable));
 const moving = ref(false);
 // "shelf id:book id", so a book on two shelves is checked on one.
 const checked = ref<string[]>([]);
@@ -176,7 +189,8 @@ async function move() {
     }
   });
   if (error.value) return;
-  const name = mine.value.find((s) => s.id === to)?.name ?? "the shelf";
+  const target = changeable.value.find((s) => s.id === to);
+  const name = target ? heading(target) : "the shelf";
   const books = (n: number) => `${n.toLocaleString()} ${n === 1 ? "book" : "books"}`;
   moveSaid.value =
     `${books(moved)} moved to ${name}` +
@@ -212,7 +226,8 @@ watch(
       <p>
         The cookbooks you own, on as many shelves as you have places for them. Search can keep to
         them, and a recipe's page opens at the page in the edition you have. To add a book, open
-        its page and choose “I have this book”, “I've ordered it” or “I want this book”.
+        its page and choose “I have this book”, “I've ordered it” or “I want this book”. Put
+        your shelves in the order you like with the arrows beside each.
       </p>
     </details>
     <p v-if="user === null" class="status">
@@ -273,7 +288,10 @@ watch(
               placeholder="Title or author"
             />
           </div>
-          <p v-if="mine.length > 1 && mine.some((s) => s.books.length)" class="choose-toggle">
+          <p
+            v-if="changeable.length > 1 && changeable.some((s) => s.books.length)"
+            class="choose-toggle"
+          >
             <button
               type="button"
               class="secondary small"
@@ -296,6 +314,26 @@ watch(
           <div class="larder-list-head">
             <h2 :id="`shelf-${s.id}`">{{ heading(s) }}</h2>
             <span v-if="s.mine">
+              <template v-if="mine.length > 1">
+                <button
+                  type="button"
+                  class="secondary small"
+                  :disabled="busy || mine[0].id === s.id"
+                  @click="shift(s, -1)"
+                >
+                  <span aria-hidden="true">↑</span
+                  ><span class="visually-hidden">Move {{ s.name }} up</span>
+                </button>
+                <button
+                  type="button"
+                  class="secondary small"
+                  :disabled="busy || mine[mine.length - 1].id === s.id"
+                  @click="shift(s, 1)"
+                >
+                  <span aria-hidden="true">↓</span
+                  ><span class="visually-hidden">Move {{ s.name }} down</span>
+                </button>
+              </template>
               <button type="button" class="secondary small" :disabled="busy" @click="rename(s)">
                 Rename<span class="visually-hidden">{{ " " + s.name }}</span>
               </button>
@@ -343,7 +381,7 @@ watch(
               </h3>
               <ul class="cover-grid">
                 <li v-for="b in matching(inState(s, part))" :key="b.id">
-                  <label v-if="moving && s.mine" class="check choose-book"
+                  <label v-if="moving && s.editable" class="check choose-book"
                     ><input v-model="checked" type="checkbox" :value="`${s.id}:${b.id}`" />
                     Check<span class="visually-hidden">: {{ shownTitle(b).title }}</span></label
                   >
@@ -420,7 +458,7 @@ watch(
             <label for="move-to">Move to</label>
             <select id="move-to" v-model="moveTo" :disabled="busy">
               <option :value="null" disabled hidden>Choose a shelf</option>
-              <option v-for="s in mine" :key="s.id" :value="s.id">{{ s.name }}</option>
+              <option v-for="s in changeable" :key="s.id" :value="s.id">{{ heading(s) }}</option>
             </select>
           </span>
           <button type="button" class="primary" :disabled="busy" @click="move">Move them</button>

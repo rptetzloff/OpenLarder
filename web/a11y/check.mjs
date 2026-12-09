@@ -2150,6 +2150,22 @@ const MOVE_BOOKS = `(async () => {
   press();
   await wait(said);
 })()`;
+// Your shelves in your order (Ray, 2026-12-08): each of yours has Move up
+// and Move down, named for it; the first can't go up, the last down. Not
+// pressed here: other views are of the same shelves.
+const SHELVES_ORDERED = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const heads = [...document.querySelectorAll(".shelf-section .larder-list-head")].filter((h) => h.querySelector("span button"));
+  if (heads.length < 2) return "The cook's shelves show " + heads.length + " with buttons, not two or more";
+  for (const [i, h] of heads.entries()) {
+    const name = words(h.querySelector("h2"));
+    const up = [...h.querySelectorAll("button")].find((b) => words(b.querySelector(".visually-hidden")) === "Move " + name + " up");
+    const down = [...h.querySelectorAll("button")].find((b) => words(b.querySelector(".visually-hidden")) === "Move " + name + " down");
+    if (!up || !down) return "“" + name + "” has no Move up and Move down named for it";
+    if (up.disabled !== (i === 0)) return "“" + name + "”'s Move up is " + (up.disabled ? "off" : "on");
+    if (down.disabled !== (i === heads.length - 1)) return "“" + name + "”'s Move down is " + (down.disabled ? "off" : "on");
+  }
+})()`;
 const BOOKS_MOVING = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const toggle = [...document.querySelectorAll(".choose-toggle button")].find((b) => b.textContent.includes("Move books"));
@@ -2899,6 +2915,7 @@ function pages(s) {
     [`/search?q=cheddar&el=${s.kitchenList}`, "cook", { phone: true, expect: OWN_EQUIPMENT({ lists: ["Kitchen"], hasnt: "Cheddar Biscuits" }) }],
     ["/shelf", "cook", { phone: true, expect: `(${WANTS_ON_SHELF}) || (${ORDERED_ON_SHELF}) || (${HOW_FOLDED(false)})` }],
     ["/shelf", "cook", { phone: true, then: MOVE_BOOKS, expect: onPhone(BOOKS_MOVING) }],
+    ["/shelf", "cook", { phone: true, expect: SHELVES_ORDERED }],
     ["/shelf", "admin", { phone: true, expect: WANTS_ON_SHELF }],
     ["/shelf", null, { phone: true, expect: HOW_FOLDED(true) }],
     // The book Cy wants: its shops first, on a phone.

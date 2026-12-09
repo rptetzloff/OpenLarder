@@ -368,16 +368,88 @@ async def test_books_move_between_shelves(people, adb) -> None:
     [shelf] = [s for s in (await ann.get("/api/shelf")).json()["shelves"] if s["id"] == loft]
     assert {b["title"]: b["edition_id"] for b in shelf["books"]}["Plenty"] == plenty_ed
 
-    # Not to someone else's shelf, even one shared with her to change.
-    group = await _group_of(bob, (ann, "edit"))
+    # Onto a shelf shared with her to change, and back (*Ray, 2026-12-08*:
+    # #246 had her own shelves only), each as it was.
+    group = await _group_of(bob, (ann, "edit"), (cy, "view"))
     bobs = await _shelf_named(bob, "Bob's")
     await bob.put(f"/api/shelf/shelves/{bobs}/groups", json={"groups": [group]})
     away = await ann.post(f"/api/shelf/shelves/{loft}/move", json={"sources": [plenty], "to": bobs})
-    assert away.status_code == 422
-    # Nor by someone who can't change it.
+    assert away.json() == {"moved": 1, "already": 0}
+    assert ("Bob's", "Plenty", "have") in await _mine(bob)
+    assert ("Loft", "Plenty", "have") not in await _mine(ann)
+    [theirs] = [s for s in (await bob.get("/api/shelf")).json()["shelves"] if s["id"] == bobs]
+    assert [b["edition_id"] for b in theirs["books"]] == [plenty_ed]
+    back = await ann.post(f"/api/shelf/shelves/{bobs}/move", json={"sources": [plenty], "to": loft})
+    assert back.json() == {"moved": 1, "already": 0}
+    # Not by someone who only sees it, nor onto a shelf they only see.
+    assert (
+        await cy.post(f"/api/shelf/shelves/{bobs}/move", json={"sources": [salt], "to": loft})
+    ).status_code == 403
+    cys = await _shelf_named(cy, "Cy's")
+    assert (
+        await cy.post(f"/api/shelf/shelves/{cys}/move", json={"sources": [salt], "to": bobs})
+    ).status_code == 403
+    # Nor by someone who can't see either.
     assert (
         await cy.post(f"/api/shelf/shelves/{loft}/move", json={"sources": [plenty], "to": first})
     ).status_code == 404
+
+
+async def test_onto_anothers_shelf_counts_toward_their_limit(people, adb, monkeypatch) -> None:
+    from openlarder.routers import shelf as shelf_router
+    from test_larder import _group_of
+
+    mo, ann, bob = await people("mo", role="moderator"), await people("ann"), await people("bob")
+    plenty, _ = await _book(mo, adb, "Plenty")
+    jolene, _ = await _book(mo, adb, "Jolene")
+    salt, _ = await _book(mo, adb, "Salt")
+    for book in (plenty, jolene, salt):
+        await _on(ann, book)
+    first = await _first(ann)
+    group = await _group_of(bob, (ann, "edit"))
+    bobs = await _shelf_named(bob, "Bob's")
+    await bob.put(f"/api/shelf/shelves/{bobs}/groups", json={"groups": [group]})
+    await _on(bob, plenty, bobs)
+    # Bob has room for one more. Plenty is there already, so of the three
+    # two would arrive: too many. Of Plenty and Jolene, one: it fits.
+    monkeypatch.setattr(shelf_router, "MAX_BOOKS", 2)
+    full = await ann.post(
+        f"/api/shelf/shelves/{first}/move", json={"sources": [plenty, jolene, salt], "to": bobs}
+    )
+    assert full.status_code == 409 and "owner" in full.json()["detail"]
+    fits = await ann.post(
+        f"/api/shelf/shelves/{first}/move", json={"sources": [plenty, jolene], "to": bobs}
+    )
+    assert fits.json() == {"moved": 1, "already": 1}
+
+
+async def test_your_shelves_are_put_in_your_order(people, adb) -> None:
+    """Ray, 2026-12-08: "Shelf order"; newest last until now."""
+    from test_larder import _group_of
+
+    ann, bob = await people("ann"), await people("bob")
+    kitchen = await _shelf_named(ann, "Kitchen")
+    loft = await _shelf_named(ann, "Loft")
+    den = await _shelf_named(ann, "Den")
+    group = await _group_of(bob, (ann, "edit"))
+    bobs = await _shelf_named(bob, "Bob's")
+    await bob.put(f"/api/shelf/shelves/{bobs}/groups", json={"groups": [group]})
+
+    put = await ann.put("/api/shelf/shelves", json={"shelves": [den, kitchen, loft]})
+    assert put.status_code == 200, put.text
+    assert [s["name"] for s in put.json()["shelves"]] == ["Den", "Kitchen", "Loft", "Bob's"]
+    assert [s["name"] for s in (await ann.get("/api/shelf")).json()["shelves"]] == [
+        "Den",
+        "Kitchen",
+        "Loft",
+        "Bob's",
+    ]
+    # Every one of hers, once each, and nobody else's.
+    for wrong in ([den, kitchen], [den, kitchen, loft, loft], [den, kitchen, loft, bobs]):
+        r = await ann.put("/api/shelf/shelves", json={"shelves": wrong})
+        assert r.status_code == 422, wrong
+    # Bob's order is his: hers didn't move his.
+    assert [s["name"] for s in (await bob.get("/api/shelf")).json()["shelves"]] == ["Bob's"]
 
 
 async def test_a_merge_takes_shelves_with_it(people, adb) -> None:
