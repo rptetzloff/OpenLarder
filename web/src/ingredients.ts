@@ -101,6 +101,13 @@ export function whereItIs(r: Listed): string {
   return parts.join(" · ");
 }
 
+// The same without its authors and pages, for an index row (IndexRow.vue),
+// which shows the page as its number and the authors beside the source:
+// "May 2024", "Season 1, episode 2, at 12:34", "4.5 of 5 spoons".
+export function aboutIt(r: Listed): string {
+  return whereItIs({ ...r, authors: [], pages: [] });
+}
+
 // sort "name": A to Z, rather than most used first; top: only those that
 // come under nothing; under: each one's count takes in what's under it,
 // which is what a search finds when it's chosen.

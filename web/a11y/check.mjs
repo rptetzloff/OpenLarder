@@ -156,22 +156,45 @@ const THUMBS_DRAWN = `(() => {
   }
   return "";
 })()`;
-// And the two books users.sql gives pictures (one that arrives, one that
-// fails) each have a recipe, so a search for both shows a thumbnail with
-// its picture and one left as its block.
-const THUMB_PICTURES = `(() => {
-  const thumb = (source) =>
-    [...document.querySelectorAll(".hit")]
-      .find((h) => [...h.querySelectorAll("a")].some((a) => a.textContent.trim() === source))
-      ?.querySelector(".hit-cover");
-  const came = thumb("Picture on the Cover");
-  const lost = thumb("Picture That Never Came");
-  if (!came || !lost) return "The recipes of the two books with pictures aren't in the results";
-  const picture = came.querySelector("img.arrived");
-  if (!picture || getComputedStyle(picture).opacity !== "1")
-    return "the cover that arrived isn't shown beside its recipe";
-  if (lost.querySelector("img")) return "the cover that failed left a picture behind beside its recipe";
+// Search shows each recipe's source as its cover's color, a bar, not a
+// thumbnail (Ray, 2026-12-08: "Color bar only", the redesign spec's 2.4).
+const COLOR_BARS = `(() => {
+  const rows = [...document.querySelectorAll(".index-list .index-row")];
+  if (!rows.length) return "The search lists no recipes";
+  if (document.querySelector(".index-list img")) return "A recipe in the results has a picture beside it, not its cover's color";
+  const page = getComputedStyle(document.body).backgroundColor;
+  for (const row of rows) {
+    const bar = row.querySelector(".index-bar");
+    const colour = bar ? getComputedStyle(bar).backgroundColor : "";
+    if (!bar?.style.getPropertyValue("--cover") || colour === page || colour === "rgba(0, 0, 0, 0)")
+      return "A recipe has no cover color beside it (" + colour + ")";
+  }
   return "";
+})()`;
+// An index row (IndexRow.vue): its title, dots and page number one link,
+// the number on the title's last line however many lines it wraps to, and
+// read as "page 142"; with no page, no dots and no number.
+const INDEX_ROWS = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const rows = [...document.querySelectorAll(".index-list .index-row")];
+  if (!rows.length) return "The list has no index rows";
+  let numbered = 0;
+  for (const row of rows) {
+    const link = row.querySelector("a.index-link");
+    const title = link?.querySelector(".index-title");
+    const dots = link?.querySelector(".index-dots");
+    const number = link?.querySelector(".index-page");
+    if (!title) return "A row's title isn't inside its link";
+    if (!!dots !== !!number) return "“" + words(title) + "” has dots without a number, or a number without dots";
+    if (!number) continue;
+    numbered++;
+    if (!/^, page \\S/.test(words(number))) return "“" + words(title) + "”'s number reads “" + words(number) + "”, not “, page …”";
+    const last = [...title.getClientRects()].at(-1);
+    const r = number.getBoundingClientRect();
+    if (Math.abs(r.bottom - last.bottom) > 6) return "“" + words(title).slice(0, 30) + "”'s page number isn't on the title's last line (" + Math.round(r.bottom - last.bottom) + "px)";
+    if (dots.getBoundingClientRect().width < 8) return "“" + words(title).slice(0, 30) + "” has no room for its dots";
+  }
+  return numbered ? "" : "No row in the list has a page number";
 })()`;
 const TOP_RATED_SHOWN = `document.querySelector("#top-rated-title + .top-rated li") ? "" : "Top rated isn't shown"`;
 // The privacy page as it reads with ad clicks kept (adclicks.py), which is
@@ -806,10 +829,10 @@ const SEARCH_EQUIPMENT = ({ chip, box, has, needs, hasnt }) => `(() => {
   if (!input || !input.getClientRects().length) return "More options isn't open on the equipment's box";
   const inBox = [...input.closest(".chip-input").querySelectorAll(".chip")].map((c) => words(c).replace(/ ×$/, ""));
   if (inBox.join() !== ${JSON.stringify(chip.replace(/^(Needs|Without) /, ""))}) return "The equipment's box holds “" + inBox.join(" | ") + "”";
-  const hits = Object.fromEntries([...document.querySelectorAll(".hits .hit")].map((li) => [words(li.querySelector("h3")), words(li.querySelector(".hit-where"))]));
+  const hits = Object.fromEntries([...document.querySelectorAll(".index-list .index-row")].map((li) => [words(li.querySelector(".index-title")), words(li.querySelector(".index-kit"))]));
   const has = ${JSON.stringify(has ?? "")}, hasnt = ${JSON.stringify(hasnt ?? "")};
   if (has && !(has in hits)) return "The search doesn't find “" + has + "”: " + Object.keys(hits).join(" | ");
-  if (has && !hits[has].endsWith(${JSON.stringify(" · " + (needs ?? ""))})) return "The recipe's line reads “" + hits[has] + "”";
+  if (has && hits[has] !== ${JSON.stringify(needs ?? "")}) return "The recipe's equipment line reads “" + hits[has] + "”";
   if (hasnt && hasnt in hits) return "The search finds “" + hasnt + "”";
   return "";
 })()`;
@@ -917,7 +940,7 @@ const OWN_EQUIPMENT = ({ lists, has, hasnt, all }) => `(() => {
   if (!box?.checked || !box.getClientRects().length) return "“Only what I have the equipment for” isn't ticked under More options";
   const ticked = [...document.querySelectorAll(".equipment-picker .larder-picker-lists label")].filter((l) => l.querySelector("input").checked).map((l) => words(l).replace(/ \\d+$/, ""));
   if (ticked.join() !== ${JSON.stringify(lists.join())}) return "The lists ticked are “" + ticked.join(" | ") + "”";
-  const hits = [...document.querySelectorAll(".hits .hit")].map((li) => [words(li.querySelector("h3")), words(li.querySelector(".hit-where"))]);
+  const hits = [...document.querySelectorAll(".index-list .index-row")].map((li) => [words(li.querySelector(".index-title")), words(li.querySelector(".index-kit"))]);
   const has = ${JSON.stringify(has ?? "")}, hasnt = ${JSON.stringify(hasnt ?? "")};
   if (has && !hits.some(([title]) => title === has)) return "The search doesn't find “" + has + "”: " + hits.map(([title]) => title).join(" | ");
   if (hasnt && hits.some(([title]) => title === hasnt)) return "The search finds “" + hasnt + "”";
@@ -925,7 +948,7 @@ const OWN_EQUIPMENT = ({ lists, has, hasnt, all }) => `(() => {
   if (${!!all}) {
     const said = head.match(/^([\\d,]+) recipes · ([\\d,]+) without equipment recorded/);
     if (!said || Number(said[2].replaceAll(",", "")) >= Number(said[1].replaceAll(",", ""))) return "The heading reads “" + head + "”";
-    const unjudged = hits.map(([, where]) => where.endsWith("· Equipment not recorded"));
+    const unjudged = hits.map(([, kit]) => kit === "Equipment not recorded");
     if (!unjudged.includes(true) || !unjudged.includes(false)) return "The page has " + unjudged.filter(Boolean).length + " of " + hits.length + " recipes marked “Equipment not recorded”";
     if (unjudged.indexOf(true) < unjudged.lastIndexOf(false)) return "A recipe with no equipment recorded comes before one that's judged";
   }
@@ -1432,7 +1455,7 @@ const SAVED_GONE = `(() => {
 // and with none to list, the next step is offered.
 const MAKE_NOW = `(() => {
   if (document.querySelector("#search-show")?.value !== "0") return "a link's missing=0 isn't the choice shown";
-  const hits = [...document.querySelectorAll(".hit")];
+  const hits = [...document.querySelectorAll(".index-list .index-row")];
   if (hits.some((h) => !h.querySelector(".hit-have")?.textContent.includes("You have everything")))
     return "“Only what I can make now” lists a recipe that's missing something";
   if (!hits.length && !document.querySelector(".nothing button")?.textContent.includes("missing 2 or fewer"))
@@ -1818,8 +1841,8 @@ const BOOKS_TICKED = `(() => {
   } else {
     // A recipe's box names its book; one book's box is ticked wherever it is.
     for (const box of boxes) {
-      const hit = box.closest(".hit");
-      const book = words(hit.querySelector(".hit-where a"));
+      const hit = box.closest(".index-row");
+      const book = words(hit.querySelector(".index-where a"));
       if (words(box.closest("label")) !== "Check its book, " + book) return "A recipe's box is labelled “" + words(box.closest("label")) + "”";
       if (box.checked !== (box.value === boxes[0].value)) return "One book's boxes don't agree";
     }
@@ -2112,7 +2135,7 @@ const NOT_HIS = ({ choice, chip, found }) => `(() => {
   if (!own || words(own.selectedOptions[0]) !== ${JSON.stringify(choice)}) return "Books reads “" + words(own?.selectedOptions[0]) + "”, not “${choice}”";
   const chips = [...document.querySelectorAll(".narrowing .filter-chip")].map(words);
   if (!chips.some((c) => c.startsWith(${JSON.stringify(chip)}))) return "The filters in use read: " + chips.join(", ");
-  const hits = [...document.querySelectorAll(".hits .hit h3")].map(words);
+  const hits = [...document.querySelectorAll(".index-list .index-title")].map(words);
   const want = ${JSON.stringify(found)};
   if (!want.length) return hits.length ? "Found from a book on his shelf: " + hits.slice(0, 3).join(", ") : "";
   if (!hits.length || hits.some((h) => !h.startsWith(want))) return "Found: " + (hits.slice(0, 3).join(", ") || "nothing");
@@ -2752,8 +2775,8 @@ function pages(s) {
     ["/", "cook", { phone: true, leaving: true, expect: LEFT }],
     ["/search", null, { expect: FILTERS_IN_MORE }],
     [`/search?i=${s.cheddar}`, null],
-    ["/search?q=biscuits", null, { expect: `(${THUMBS_DRAWN}) || (${FILTERS_IN_MORE})` }],
-    ["/search?q=thumbnail+toast", null, { expect: `(${THUMBS_DRAWN}) || (${THUMB_PICTURES})` }],
+    ["/search?q=biscuits", null, { expect: `(${COLOR_BARS}) || (${INDEX_ROWS}) || (${FILTERS_IN_MORE})` }],
+    ["/search?q=thumbnail+toast", null, { expect: COLOR_BARS }],
     ["/search?q=biscuits&kind=book&kind=website", null],
     ["/search?q=biscuits", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
     ["/search?q=biscuits&own=1", "cook", { phone: true, expect: SHELVES_PICKED({ checked: [true, true], chip: "On my shelves" }) }],
@@ -2766,6 +2789,9 @@ function pages(s) {
     ["/sources?mine=unshelved", "cook", { expect: NOT_HIS_BOOKS({ choice: "Books on none of your shelves", count: "books on none of your shelves", wanted: false }) }],
     [`/search?tag=${s.vegetarian}`, null, { expect: `(${FILTERS_IN_MORE}) || (${FILTER_ARRIVED})` }],
     [`/search?q=biscuits&x=${s.cheddar}`, null, { expect: OLD_LINK }],
+    // The long word's two recipes, pages 1 and 2: a title that wraps on a
+    // phone keeps its number on its last line.
+    [`/search?q=${LONG}`, null, { phone: true, expect: INDEX_ROWS }],
     ["/sources", null, { expect: COVERS_SHOWN }],
     [`/sources/${s.pictured}`, null, { expect: BOOK_COVER_WHOLE }],
     ["/sources", "cook"],
@@ -2843,8 +2869,8 @@ function pages(s) {
     [`/equipment/${s.multicooker}`, "cook", { expect: NO_TOOLS }],
     [`/equipment/${s.standMixer}`, "cook", { expect: SEARCH_WITH("Search with stand mixer") }],
     [`/equipment/${s.stovetop}`, "cook", { expect: SEARCH_WITH("") }],
-    [`/search?needs=${s.standMixer}`, null, { phone: true, expect: SEARCH_EQUIPMENT({ chip: "Needs Stand mixer", box: "search-needs", has: "Cheddar Biscuits", needs: "needs Biscuit cutter, Stand mixer or Hand mixer and 1 more" }) }],
-    [`/search?q=cheddar&no_equipment=${s.standMixer}`, "cook", { phone: true, expect: SEARCH_EQUIPMENT({ chip: "Without Stand mixer", box: "search-no-equipment", has: "Cheddar Biscuits", needs: "needs Biscuit cutter, Stand mixer or Hand mixer and 1 more" }) }],
+    [`/search?needs=${s.standMixer}`, null, { phone: true, expect: SEARCH_EQUIPMENT({ chip: "Needs Stand mixer", box: "search-needs", has: "Cheddar Biscuits", needs: "Needs Biscuit cutter, Stand mixer or Hand mixer and 1 more" }) }],
+    [`/search?q=cheddar&no_equipment=${s.standMixer}`, "cook", { phone: true, expect: SEARCH_EQUIPMENT({ chip: "Without Stand mixer", box: "search-no-equipment", has: "Cheddar Biscuits", needs: "Needs Biscuit cutter, Stand mixer or Hand mixer and 1 more" }) }],
     [`/search?q=cheddar&no_equipment=${s.mixer}`, null, { expect: SEARCH_EQUIPMENT({ chip: "Without Mixer", box: "search-no-equipment", hasnt: "Cheddar Biscuits" }) }],
     [`/search?needs=${s.wok}`, null, { phone: true, then: TYPE_IN("search-needs", "mixer"), expect: onPhone(OFFERED("search-needs", ["Mixer 1 recipe", "Stand mixer 1 recipe", "Hand mixer 1 recipe"])) }],
     // 37 recipes name butter; 3 more use the aged cheddar put under it.

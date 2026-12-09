@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import PageBand from "../components/PageBand.vue";
 import { dropLastOn } from "../chips";
-import CoverThumb from "../components/CoverThumb.vue";
+import IndexRow from "../components/IndexRow.vue";
+import HaveBars from "../components/HaveBars.vue";
+import { coverColor } from "../coverColor";
 import EquipmentListsPicker from "../components/EquipmentListsPicker.vue";
 import LarderPicker from "../components/LarderPicker.vue";
 import OptionList from "../components/OptionList.vue";
@@ -19,7 +21,7 @@ import {
   type Named,
   type SearchResult,
   searchRecipes,
-  whereItIs,
+  aboutIt,
 } from "../ingredients";
 
 import type { Me } from "../me";
@@ -510,8 +512,15 @@ function dropNoKit(id: string, refocus = true) {
 // Ice cream maker", "needs Wok, Blender and 2 more").
 function kitSaid(needs: string[]) {
   const more = needs.length - 2;
-  return `needs ${needs.slice(0, 2).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+  return `Needs ${needs.slice(0, 2).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
 }
+// Whether there's a count of what was found: then it is the page's heading.
+const counted = computed(() => !!(searching.value && result.value && !failed.value));
+// How many things you have, for the bars beside each recipe (HaveBars.vue):
+// those you named, and your larder's when it's in the search.
+const yoursCount = computed(
+  () => chosen.value.length + (useLarder.value ? (result.value?.larder_items ?? 0) : 0),
+);
 
 const ingredientFind = finder(
   async (q) => (await listIngredients(q, 0, UNDER)).ingredients,
@@ -716,308 +725,311 @@ const anyBooks = computed(
 
 <template>
   <article class="wide search-page">
-    <!-- The band, as every page has (Ray's redesign spec, 2026-12-08). The
-         search box moves onto it with the results' redesign, its step 3. -->
-    <PageBand><h1>Search</h1></PageBand>
+    <!-- The form is on the band (Ray's redesign spec, 2026-12-08, its 3.3),
+         with no title there: the page's heading is the count of what it
+         found, under it; until there is one, a heading for whoever goes
+         by headings. -->
+    <PageBand>
+      <h1 v-if="!counted" class="visually-hidden">Search</h1>
+      <form id="search-form" class="search-form" role="search" @submit.prevent="submit">
+        <div class="search-bar">
+          <label for="search-title" class="visually-hidden">Search recipe titles</label>
+          <input
+            id="search-title"
+            v-model="title"
+            type="search"
+            autocomplete="off"
+            maxlength="200"
+            placeholder="Search recipe titles"
+          />
+          <button type="submit" class="primary">Search</button>
+        </div>
 
-    <form id="search-form" class="search-form" role="search" @submit.prevent="submit">
-      <div class="search-bar">
-        <label for="search-title" class="visually-hidden">Search recipe titles</label>
-        <input
-          id="search-title"
-          v-model="title"
-          type="search"
-          autocomplete="off"
-          maxlength="200"
-          placeholder="Search recipe titles"
-        />
-        <button type="submit" class="primary">Search</button>
-      </div>
+        <label for="search-ingredient">Cook with what you have</label>
+        <div class="have-row">
+          <div class="have-box">
+            <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
+              <span v-for="i in chosen" :key="i.id" class="chip">
+                {{ i.name }}
+                <button type="button" class="remove" :aria-label="`Remove ${i.name}`" @click.stop="dropIngredient(i.id)">
+                  ×
+                </button>
+              </span>
+              <input
+                id="search-ingredient"
+                v-model="ingredientFind.query.value"
+                type="search"
+                autocomplete="off"
+                :placeholder="chosen.length ? 'Add another' : 'Add an ingredient'"
+                aria-describedby="search-ingredient-help"
+                :disabled="chosen.length >= MAX_INGREDIENTS"
+                @keydown="dropLastOn($event, chosen, (i) => dropIngredient(i.id))"
+                @keydown.enter.prevent="
+                  ingredientFind.suggestions.value[0] && addIngredient(ingredientFind.suggestions.value[0])
+                "
+              />
+            </div>
+            <OptionList
+              v-slot="{ option: s }"
+              :options="ingredientFind.suggestions.value"
+              for="search-ingredient"
+              @pick="addIngredient"
+            >
+              {{ s.name }}
+              <span class="page-ref">
+                {{ s.recipes.toLocaleString() }} {{ s.recipes === 1 ? "recipe" : "recipes" }}
+              </span>
+            </OptionList>
+          </div>
+          <label v-if="user && (larderIds.length || useLarder)" class="check use-larder">
+            <input
+              type="checkbox"
+              :checked="useLarder"
+              @change="toggleLarder(($event.target as HTMLInputElement).checked)"
+            />
+            Use my larder
+          </label>
+        </div>
+        <!-- Said to a screen reader with the box; shown while the box is in use. -->
+        <p id="search-ingredient-help" class="help when-adding">
+          Up to {{ MAX_INGREDIENTS }}. An ingredient also finds what counts as it: cheese finds
+          cheddar.
+        </p>
 
-      <label for="search-ingredient">Cook with what you have</label>
-      <div class="have-row">
-        <div class="have-box">
+        <div v-if="ranked" class="show-row">
+          <label for="search-show">Show</label>
+          <select id="search-show" v-model="show">
+            <option value="">Anything using these</option>
+            <option v-if="missingMax === 1" value="1">Missing 1 or fewer</option>
+            <option value="2">Missing 2 or fewer</option>
+            <option value="0">Only what I can make now</option>
+          </select>
+        </div>
+
+        <button
+          type="button"
+          class="link more-toggle"
+          :aria-expanded="moreOpen"
+          aria-controls="search-more"
+          @click="moreOpen = !moreOpen"
+        >
+          More options{{ inPanel ? ` (${inPanel})` : "" }}
+          <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+        </button>
+        <div v-show="moreOpen" id="search-more" class="more-panel off-band">
+          <label for="search-unwanted">Leave out ingredients</label>
           <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
-            <span v-for="i in chosen" :key="i.id" class="chip">
+            <span v-for="i in unwanted" :key="i.id" class="chip chip-unwanted">
               {{ i.name }}
-              <button type="button" class="remove" :aria-label="`Remove ${i.name}`" @click.stop="dropIngredient(i.id)">
+              <button type="button" class="remove" :aria-label="`Remove ${i.name}`" @click.stop="dropUnwanted(i.id)">
                 ×
               </button>
             </span>
             <input
-              id="search-ingredient"
-              v-model="ingredientFind.query.value"
+              id="search-unwanted"
+              v-model="unwantedFind.query.value"
               type="search"
               autocomplete="off"
-              :placeholder="chosen.length ? 'Add another' : 'Add an ingredient'"
-              aria-describedby="search-ingredient-help"
-              :disabled="chosen.length >= MAX_INGREDIENTS"
-              @keydown="dropLastOn($event, chosen, (i) => dropIngredient(i.id))"
+              placeholder="Add an ingredient to leave out"
+              aria-describedby="search-unwanted-help"
+              :disabled="unwanted.length >= MAX_INGREDIENTS"
+              @keydown="dropLastOn($event, unwanted, (i) => dropUnwanted(i.id))"
               @keydown.enter.prevent="
-                ingredientFind.suggestions.value[0] && addIngredient(ingredientFind.suggestions.value[0])
+                unwantedFind.suggestions.value[0] && addUnwanted(unwantedFind.suggestions.value[0])
               "
             />
           </div>
           <OptionList
             v-slot="{ option: s }"
-            :options="ingredientFind.suggestions.value"
-            for="search-ingredient"
-            @pick="addIngredient"
+            :options="unwantedFind.suggestions.value"
+            for="search-unwanted"
+            @pick="addUnwanted"
           >
             {{ s.name }}
             <span class="page-ref">
               {{ s.recipes.toLocaleString() }} {{ s.recipes === 1 ? "recipe" : "recipes" }}
             </span>
           </OptionList>
-        </div>
-        <label v-if="user && (larderIds.length || useLarder)" class="check use-larder">
-          <input
-            type="checkbox"
-            :checked="useLarder"
-            @change="toggleLarder(($event.target as HTMLInputElement).checked)"
-          />
-          Use my larder
-        </label>
-      </div>
-      <!-- Said to a screen reader with the box; shown while the box is in use. -->
-      <p id="search-ingredient-help" class="help when-adding">
-        Up to {{ MAX_INGREDIENTS }}. An ingredient also finds what counts as it: cheese finds
-        cheddar.
-      </p>
-
-      <div v-if="ranked" class="show-row">
-        <label for="search-show">Show</label>
-        <select id="search-show" v-model="show">
-          <option value="">Anything using these</option>
-          <option v-if="missingMax === 1" value="1">Missing 1 or fewer</option>
-          <option value="2">Missing 2 or fewer</option>
-          <option value="0">Only what I can make now</option>
-        </select>
-      </div>
-
-      <button
-        type="button"
-        class="link more-toggle"
-        :aria-expanded="moreOpen"
-        aria-controls="search-more"
-        @click="moreOpen = !moreOpen"
-      >
-        More options{{ inPanel ? ` (${inPanel})` : "" }}
-        <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
-      </button>
-      <div v-show="moreOpen" id="search-more" class="more-panel">
-        <label for="search-unwanted">Leave out ingredients</label>
-        <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
-          <span v-for="i in unwanted" :key="i.id" class="chip chip-unwanted">
-            {{ i.name }}
-            <button type="button" class="remove" :aria-label="`Remove ${i.name}`" @click.stop="dropUnwanted(i.id)">
-              ×
-            </button>
-          </span>
-          <input
-            id="search-unwanted"
-            v-model="unwantedFind.query.value"
-            type="search"
-            autocomplete="off"
-            placeholder="Add an ingredient to leave out"
-            aria-describedby="search-unwanted-help"
-            :disabled="unwanted.length >= MAX_INGREDIENTS"
-            @keydown="dropLastOn($event, unwanted, (i) => dropUnwanted(i.id))"
-            @keydown.enter.prevent="
-              unwantedFind.suggestions.value[0] && addUnwanted(unwantedFind.suggestions.value[0])
-            "
-          />
-        </div>
-        <OptionList
-          v-slot="{ option: s }"
-          :options="unwantedFind.suggestions.value"
-          for="search-unwanted"
-          @pick="addUnwanted"
-        >
-          {{ s.name }}
-          <span class="page-ref">
-            {{ s.recipes.toLocaleString() }} {{ s.recipes === 1 ? "recipe" : "recipes" }}
-          </span>
-        </OptionList>
-        <p id="search-unwanted-help" class="help">
-          Recipes that need one are left out. One that offers another choice, like “butter or oil”,
-          stays.
-        </p>
-
-        <!-- Ray's equipment spec, 2026-11-15: "Needs" and "Leave out
-             equipment", pickers here. The boxes are the ingredients' one
-             above (Ray, 2026-11-16: equipment is treated the same). -->
-        <label for="search-needs" class="more-gap">Needs</label>
-        <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
-          <span v-for="e in needing" :key="e.id" class="chip">
-            {{ e.name }}
-            <button type="button" class="remove" :aria-label="`Remove ${e.name}`" @click.stop="dropNeeded(e.id)">
-              ×
-            </button>
-          </span>
-          <input
-            id="search-needs"
-            v-model="needFind.query.value"
-            type="search"
-            autocomplete="off"
-            placeholder="Add equipment a recipe needs"
-            aria-describedby="search-needs-help"
-            :disabled="needing.length >= MAX_EQUIPMENT"
-            @keydown="dropLastOn($event, needing, (e) => dropNeeded(e.id))"
-            @keydown.enter.prevent="needFind.suggestions.value[0] && addNeeded(needFind.suggestions.value[0])"
-          />
-        </div>
-        <OptionList
-          v-slot="{ option: s }"
-          :options="needFind.suggestions.value"
-          for="search-needs"
-          @pick="addNeeded"
-        >
-          {{ s.name }}
-          <span class="page-ref">
-            {{ s.recipes.toLocaleString() }} {{ s.recipes === 1 ? "recipe" : "recipes" }}
-          </span>
-        </OptionList>
-        <p id="search-needs-help" class="help">
-          Only recipes that need it, or something that counts as it: a mixer finds a stand mixer.
-        </p>
-
-        <label for="search-no-equipment" class="more-gap">Leave out equipment</label>
-        <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
-          <span v-for="e in noKit" :key="e.id" class="chip chip-unwanted">
-            {{ e.name }}
-            <button type="button" class="remove" :aria-label="`Remove ${e.name}`" @click.stop="dropNoKit(e.id)">
-              ×
-            </button>
-          </span>
-          <input
-            id="search-no-equipment"
-            v-model="noKitFind.query.value"
-            type="search"
-            autocomplete="off"
-            placeholder="Add equipment to leave out"
-            aria-describedby="search-no-equipment-help"
-            :disabled="noKit.length >= MAX_EQUIPMENT"
-            @keydown="dropLastOn($event, noKit, (e) => dropNoKit(e.id))"
-            @keydown.enter.prevent="noKitFind.suggestions.value[0] && addNoKit(noKitFind.suggestions.value[0])"
-          />
-        </div>
-        <OptionList
-          v-slot="{ option: s }"
-          :options="noKitFind.suggestions.value"
-          for="search-no-equipment"
-          @pick="addNoKit"
-        >
-          {{ s.name }}
-          <span class="page-ref">
-            {{ s.recipes.toLocaleString() }} {{ s.recipes === 1 ? "recipe" : "recipes" }}
-          </span>
-        </OptionList>
-        <p id="search-no-equipment-help" class="help">
-          Recipes that need one are left out. One that offers another choice, like “stand mixer or
-          hand mixer”, stays.
-        </p>
-
-        <label for="search-source" class="more-gap">In sources</label>
-        <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
-          <span v-for="b in shelf" :key="b.id" class="chip">
-            {{ b.name }}
-            <button type="button" class="remove" :aria-label="`Remove ${b.name}`" @click.stop="dropSource(b.id)">
-              ×
-            </button>
-          </span>
-          <input
-            id="search-source"
-            v-model="sourceFind.query.value"
-            type="search"
-            autocomplete="off"
-            placeholder="Title, author or site"
-            :disabled="shelf.length >= MAX_SOURCES"
-            @keydown="dropLastOn($event, shelf, (b) => dropSource(b.id))"
-            @keydown.enter.prevent="
-              sourceFind.suggestions.value[0] && addSource(sourceFind.suggestions.value[0])
-            "
-          />
-        </div>
-        <OptionList
-          v-slot="{ option: b }"
-          :options="sourceFind.suggestions.value"
-          for="search-source"
-          @pick="addSource"
-        >
-          {{ b.name }}
-          <span v-if="shownAuthors(b).length" class="page-ref">{{ shownAuthors(b).join(", ") }}</span>
-        </OptionList>
-
-        <template v-if="user">
-          <p class="search-own more-gap">
-            <label for="search-own">Books</label>
-            <select id="search-own" v-model="ownChoice">
-              <option value="">Any</option>
-              <option value="have">On {{ seenShelves.length > 1 ? "my shelves" : "my shelf" }}</option>
-              <option value="lacking">Ones I don't have</option>
-              <option value="unshelved">On none of {{ seenShelves.length > 1 ? "my shelves" : "my shelf" }}</option>
-            </select>
-            <template v-if="onShelf && result?.shelf_books != null">
-              ({{ result.shelf_books.toLocaleString() }}
-              {{ result.shelf_books === 1 ? "book" : "books" }})</template
-            >
+          <p id="search-unwanted-help" class="help">
+            Recipes that need one are left out. One that offers another choice, like “butter or oil”,
+            stays.
           </p>
-          <ShelfPicker
-            v-if="ownChoice && seenShelves.length > 1"
-            v-model="shelfIds"
-            :shelves="seenShelves"
-            @change="run()"
-            @none="ownChoice = ''"
-          />
-          <label class="check">
-            <input v-model="onlySaved" type="checkbox" />
-            Only recipes I've <a href="/saved">saved</a>
-          </label>
-          <LarderPicker
-            v-model:lists="larderLists"
-            v-model:only="larderOnly"
-            v-model:leave-out="larderOut"
-            :counted="result?.larder_items"
-            :tick-all="larderAll"
-            @change="run()"
-            @loaded="larderLoaded"
-          />
-          <!-- Ray's equipment spec, 2026-11-15: a checkbox here, for someone
-               signed in with equipment saved. Its lists are the larder's
-               picker over again (Ray, 2026-11-16). -->
-          <label v-if="ownIds.length || useOwn" class="check more-gap own-equipment">
-            <input
-              type="checkbox"
-              :checked="useOwn"
-              @change="toggleOwn(($event.target as HTMLInputElement).checked)"
-            />
-            Only what I have the equipment for
-          </label>
-          <EquipmentListsPicker
-            v-model:lists="ownLists"
-            v-model:only="ownOnly"
-            v-model:leave-out="ownOut"
-            :counted="result?.equipment_items"
-            :tick-all="ownAll"
-            @change="run()"
-            @loaded="(ids) => (ownIds = ids)"
-          />
-        </template>
-        <!-- Where the filters go on a phone, after the options. -->
-        <h2 v-if="narrow" class="more-filters-title">Filters</h2>
-        <div id="more-filters"></div>
-      </div>
 
-      <p v-if="!searching && examples.length" class="try">
-        <span class="muted">Try:</span>
-        <!-- Named by what it does and the words on it, as on the front page. -->
-        <a v-for="e in examples" :key="e.href" :href="e.href"
-          ><span class="visually-hidden">Search for recipes using </span
-          ><span class="chip">{{ e.label }}</span></a
-        >
-      </p>
-    </form>
+          <!-- Ray's equipment spec, 2026-11-15: "Needs" and "Leave out
+               equipment", pickers here. The boxes are the ingredients' one
+               above (Ray, 2026-11-16: equipment is treated the same). -->
+          <label for="search-needs" class="more-gap">Needs</label>
+          <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
+            <span v-for="e in needing" :key="e.id" class="chip">
+              {{ e.name }}
+              <button type="button" class="remove" :aria-label="`Remove ${e.name}`" @click.stop="dropNeeded(e.id)">
+                ×
+              </button>
+            </span>
+            <input
+              id="search-needs"
+              v-model="needFind.query.value"
+              type="search"
+              autocomplete="off"
+              placeholder="Add equipment a recipe needs"
+              aria-describedby="search-needs-help"
+              :disabled="needing.length >= MAX_EQUIPMENT"
+              @keydown="dropLastOn($event, needing, (e) => dropNeeded(e.id))"
+              @keydown.enter.prevent="needFind.suggestions.value[0] && addNeeded(needFind.suggestions.value[0])"
+            />
+          </div>
+          <OptionList
+            v-slot="{ option: s }"
+            :options="needFind.suggestions.value"
+            for="search-needs"
+            @pick="addNeeded"
+          >
+            {{ s.name }}
+            <span class="page-ref">
+              {{ s.recipes.toLocaleString() }} {{ s.recipes === 1 ? "recipe" : "recipes" }}
+            </span>
+          </OptionList>
+          <p id="search-needs-help" class="help">
+            Only recipes that need it, or something that counts as it: a mixer finds a stand mixer.
+          </p>
+
+          <label for="search-no-equipment" class="more-gap">Leave out equipment</label>
+          <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
+            <span v-for="e in noKit" :key="e.id" class="chip chip-unwanted">
+              {{ e.name }}
+              <button type="button" class="remove" :aria-label="`Remove ${e.name}`" @click.stop="dropNoKit(e.id)">
+                ×
+              </button>
+            </span>
+            <input
+              id="search-no-equipment"
+              v-model="noKitFind.query.value"
+              type="search"
+              autocomplete="off"
+              placeholder="Add equipment to leave out"
+              aria-describedby="search-no-equipment-help"
+              :disabled="noKit.length >= MAX_EQUIPMENT"
+              @keydown="dropLastOn($event, noKit, (e) => dropNoKit(e.id))"
+              @keydown.enter.prevent="noKitFind.suggestions.value[0] && addNoKit(noKitFind.suggestions.value[0])"
+            />
+          </div>
+          <OptionList
+            v-slot="{ option: s }"
+            :options="noKitFind.suggestions.value"
+            for="search-no-equipment"
+            @pick="addNoKit"
+          >
+            {{ s.name }}
+            <span class="page-ref">
+              {{ s.recipes.toLocaleString() }} {{ s.recipes === 1 ? "recipe" : "recipes" }}
+            </span>
+          </OptionList>
+          <p id="search-no-equipment-help" class="help">
+            Recipes that need one are left out. One that offers another choice, like “stand mixer or
+            hand mixer”, stays.
+          </p>
+
+          <label for="search-source" class="more-gap">In sources</label>
+          <div class="chip-input" @click="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
+            <span v-for="b in shelf" :key="b.id" class="chip">
+              {{ b.name }}
+              <button type="button" class="remove" :aria-label="`Remove ${b.name}`" @click.stop="dropSource(b.id)">
+                ×
+              </button>
+            </span>
+            <input
+              id="search-source"
+              v-model="sourceFind.query.value"
+              type="search"
+              autocomplete="off"
+              placeholder="Title, author or site"
+              :disabled="shelf.length >= MAX_SOURCES"
+              @keydown="dropLastOn($event, shelf, (b) => dropSource(b.id))"
+              @keydown.enter.prevent="
+                sourceFind.suggestions.value[0] && addSource(sourceFind.suggestions.value[0])
+              "
+            />
+          </div>
+          <OptionList
+            v-slot="{ option: b }"
+            :options="sourceFind.suggestions.value"
+            for="search-source"
+            @pick="addSource"
+          >
+            {{ b.name }}
+            <span v-if="shownAuthors(b).length" class="page-ref">{{ shownAuthors(b).join(", ") }}</span>
+          </OptionList>
+
+          <template v-if="user">
+            <p class="search-own more-gap">
+              <label for="search-own">Books</label>
+              <select id="search-own" v-model="ownChoice">
+                <option value="">Any</option>
+                <option value="have">On {{ seenShelves.length > 1 ? "my shelves" : "my shelf" }}</option>
+                <option value="lacking">Ones I don't have</option>
+                <option value="unshelved">On none of {{ seenShelves.length > 1 ? "my shelves" : "my shelf" }}</option>
+              </select>
+              <template v-if="onShelf && result?.shelf_books != null">
+                ({{ result.shelf_books.toLocaleString() }}
+                {{ result.shelf_books === 1 ? "book" : "books" }})</template
+              >
+            </p>
+            <ShelfPicker
+              v-if="ownChoice && seenShelves.length > 1"
+              v-model="shelfIds"
+              :shelves="seenShelves"
+              @change="run()"
+              @none="ownChoice = ''"
+            />
+            <label class="check">
+              <input v-model="onlySaved" type="checkbox" />
+              Only recipes I've <a href="/saved">saved</a>
+            </label>
+            <LarderPicker
+              v-model:lists="larderLists"
+              v-model:only="larderOnly"
+              v-model:leave-out="larderOut"
+              :counted="result?.larder_items"
+              :tick-all="larderAll"
+              @change="run()"
+              @loaded="larderLoaded"
+            />
+            <!-- Ray's equipment spec, 2026-11-15: a checkbox here, for someone
+                 signed in with equipment saved. Its lists are the larder's
+                 picker over again (Ray, 2026-11-16). -->
+            <label v-if="ownIds.length || useOwn" class="check more-gap own-equipment">
+              <input
+                type="checkbox"
+                :checked="useOwn"
+                @change="toggleOwn(($event.target as HTMLInputElement).checked)"
+              />
+              Only what I have the equipment for
+            </label>
+            <EquipmentListsPicker
+              v-model:lists="ownLists"
+              v-model:only="ownOnly"
+              v-model:leave-out="ownOut"
+              :counted="result?.equipment_items"
+              :tick-all="ownAll"
+              @change="run()"
+              @loaded="(ids) => (ownIds = ids)"
+            />
+          </template>
+          <!-- Where the filters go on a phone, after the options. -->
+          <h2 v-if="narrow" class="more-filters-title">Filters</h2>
+          <div id="more-filters"></div>
+        </div>
+
+        <p v-if="!searching && examples.length" class="try">
+          <span class="muted">Try:</span>
+          <!-- Named by what it does and the words on it, as on the front page. -->
+          <a v-for="e in examples" :key="e.href" :href="e.href"
+            ><span class="visually-hidden">Search for recipes using </span
+            ><span class="chip">{{ e.label }}</span></a
+          >
+        </p>
+      </form>
+    </PageBand>
 
     <p v-if="missing" class="status">
       {{ missing === 1 ? "Something" : `${missing} things` }} in this link no longer
@@ -1046,7 +1058,7 @@ const anyBooks = computed(
            screen and folded under their button on a phone. -->
       <div id="results-top" class="results-top">
         <div v-if="searching && result && !failed" class="results-count">
-          <h2 ref="resultsHead" class="results-head" tabindex="-1">
+          <h1 ref="resultsHead" class="results-head" tabindex="-1">
             {{ summary }}
             <!-- The spec's count line: "212 recipes · 140 without equipment
                  recorded". They're there unjudged, and come last. -->
@@ -1060,7 +1072,7 @@ const anyBooks = computed(
             >
               · closest to made first</span
             >
-          </h2>
+          </h1>
           <button type="button" class="link copy-link" @click="copyLink">Copy link</button>
           <span class="status" role="status">{{ copyNote }}</span>
         </div>
@@ -1198,24 +1210,25 @@ const anyBooks = computed(
               Check books for your shelf
             </button>
           </p>
-          <ul class="hits">
-            <li v-for="r in result.recipes" :key="r.id" class="hit">
-              <CoverThumb :src="r.cover_url" :title="r.source_title" />
-              <div>
-                <h3><a :href="`/recipes/${r.id}`">{{ r.title }}</a></h3>
-                <p class="hit-where">
-                  <a :href="`/sources/${r.source_id}`">{{ r.source_title }}</a
-                  ><template v-if="whereItIs(r)"> · {{ whereItIs(r) }}</template
-                  ><template v-if="r.equipment.length"> · {{ kitSaid(r.equipment) }}</template
-                  ><template v-else-if="useOwn && !r.equipment_recorded">
-                    · Equipment not recorded</template
-                  >
-                </p>
-                <label v-if="choosing && r.source_kind === 'book'" class="check choose-book"
-                  ><input v-model="ticked" type="checkbox" :value="r.source_id" /> Check its
-                  book<span class="visually-hidden">, {{ r.source_title }}</span></label
-                >
+          <ul class="index-list">
+            <IndexRow
+              v-for="r in result.recipes"
+              :key="r.id"
+              :href="`/recipes/${r.id}`"
+              :title="r.title"
+              :pages="r.pages"
+              :color="coverColor(r.source_title)"
+              :level="2"
+            >
+              <template #where>
+                <a :href="`/sources/${r.source_id}`">{{ r.source_title }}</a
+                ><span v-if="r.authors.length" class="by">
+                  · {{ r.authors.length > 1 ? `${r.authors[0]} and others` : r.authors[0] }}</span
+                ><template v-if="aboutIt(r)"> · {{ aboutIt(r) }}</template>
+              </template>
+              <div v-if="r.lines !== null || r.equipment.length || (useOwn && !r.equipment_recorded)" class="index-have">
                 <template v-if="r.lines !== null">
+                  <HaveBars :have="r.uses.length" :of="yoursCount" />
                   <!-- Kept to what you can make: what's missing is the thing to say. -->
                   <template v-if="missingMax === null">
                     <p class="hit-have">Uses your {{ inWords(r.uses) }}</p>
@@ -1226,8 +1239,14 @@ const anyBooks = computed(
                   <p v-else-if="r.needs.length" class="hit-needs">Missing: {{ r.needs.join(", ") }}</p>
                   <p v-else class="hit-have"><span aria-hidden="true">✓ </span>You have everything</p>
                 </template>
+                <p v-if="r.equipment.length" class="index-kit">{{ kitSaid(r.equipment) }}</p>
+                <p v-else-if="useOwn && !r.equipment_recorded" class="index-kit">Equipment not recorded</p>
               </div>
-            </li>
+              <label v-if="choosing && r.source_kind === 'book'" class="check choose-book"
+                ><input v-model="ticked" type="checkbox" :value="r.source_id" /> Check its
+                book<span class="visually-hidden">, {{ r.source_title }}</span></label
+              >
+            </IndexRow>
           </ul>
           <nav v-if="pages > 1" class="pager" aria-label="Pages of results">
             <button v-if="page > 1" type="button" class="secondary" @click="goTo(page - 1)">
@@ -1538,7 +1557,6 @@ const anyBooks = computed(
   grid-template-areas: "rail head" "rail list";
   grid-template-rows: auto 1fr;
   gap: 0 2rem;
-  margin-top: 1.5rem;
 }
 .results-top {
   grid-area: head;
@@ -1548,7 +1566,9 @@ const anyBooks = computed(
   justify-content: space-between;
   gap: 0.25rem 1rem;
   min-height: 2.75rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.25rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--fg);
 }
 .filters {
   grid-area: rail;
@@ -1564,9 +1584,48 @@ const anyBooks = computed(
   gap: 0 0.75rem;
   min-width: 0;
 }
+/* The page's heading, under the band's form (Ray's redesign spec, 3.3). */
 .results-head {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+}
+/* What it's in order of, after the count: the size it was beside it. */
+.results-head .order-note {
+  font-size: var(--text-lg);
+}
+/* What you have of a recipe, and the equipment it needs: one line while
+   there's room, the bars first (HaveBars.vue); each its own on a phone. */
+.index-have {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.75rem;
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+}
+.index-have p {
+  margin: 0;
+}
+.hit-have {
+  font-weight: 600;
+}
+.hit-needs,
+.index-kit {
+  color: var(--muted);
+}
+.choose-book {
+  margin-top: 0.25rem;
+}
+@media (max-width: 40rem) {
+  .index-have {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  /* The book is enough on a phone: its authors are a line more. */
+  .by {
+    display: none;
+  }
 }
 .copy-link {
   min-height: 2.75rem;
