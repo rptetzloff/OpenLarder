@@ -7,6 +7,13 @@ their links; Open Library, where the record came from; and facts from
 Wikidata (author_facts.py): born and died, country, website. Bios and photos
 come later (SCOPING, "Author pages"; TODO.md).
 
+It says too how many recipes those sources hold, which ingredients they
+use most ("Cooks most with"), and what equipment they ask for, once half
+of them have theirs recorded (*Ray's redesign spec, 2026-12-08, its 3.6;
+asked whether to build "Cooks most with", which the spec calls unasked
+for: "Build both"*). Each is of the recipes the viewer can see, in the
+sources crediting the author in any role.
+
 An admin can fix the author's own name and kind here, Open Library authors
 included: Open Library's names come as it files them ("Moore, Russell
 (Chef)", "America's Test Kitchen (Firm)"), and this is where the record
@@ -26,15 +33,26 @@ from openlarder import author_facts, author_merge, openlibrary, title_order, vis
 from openlarder.auth import ModeratorUser, SameOrigin, Viewer
 from openlarder.author_names import shown_name, surname_key
 from openlarder.db import Session
-from openlarder.models import Author, AuthorLink, Recipe, Source, SourceCredit
-from openlarder.routers.ingredients import UsedBy, contains_pattern
+from openlarder.models import (
+    Author,
+    AuthorLink,
+    Ingredient,
+    IngredientOption,
+    Recipe,
+    Source,
+    SourceCredit,
+)
+from openlarder.routers.ingredients import Counted, UsedBy, contains_pattern
 from openlarder.routers.ratings import top_rated
-from openlarder.routers.sources import BookSummary, summaries
+from openlarder.routers.sources import AsksFor, BookSummary, asks_for, summaries
 from openlarder.wikidata import WikidataTransport, wikidata_transport  # noqa: F401
 
 router = APIRouter(prefix="/api/authors", tags=["authors"])
 
 PAGE = 100
+# How many ingredients "Cooks most with" names: two rows of chips beside
+# the books. The drawing has five.
+COOKS_WITH = 6
 
 
 class KnownFor(BaseModel):
@@ -95,6 +113,15 @@ class AuthorOut(BaseModel):
     website: str | None
     links: list[LinkOut]
     sources: list[AuthorBook]
+    # The recipes those sources hold.
+    recipes: int = 0
+    # The ingredients most of those recipes use, the most used first, each
+    # counted as a source's "Most used" counts it: by the ingredient itself,
+    # an alternative on a line as much as a first choice.
+    cooks_with: list[Counted] = []
+    # What those recipes need (routers/sources.py: AsksFor); nothing until
+    # half of them have their equipment recorded.
+    asks_for: AsksFor | None = None
     coauthors: list[CoAuthor]
     # The top rated recipes of their sources, best first (routers/
     # ratings.py); none until three are rated and some of them four
@@ -274,6 +301,20 @@ async def get_author(author_id: uuid.UUID, session: Session, viewer: Viewer) -> 
         .where(AuthorLink.author_id == author_id)
         .order_by(func.lower(func.coalesce(AuthorLink.label, AuthorLink.url)))
     )
+    theirs = Recipe.source_id.in_(roles)
+    recipes = await session.scalar(
+        select(func.count()).select_from(Recipe).where(theirs, visibility.recipes_seen_by(viewer))
+    )
+    uses = func.count(func.distinct(IngredientOption.recipe_id))
+    cooks_with = await session.execute(
+        select(Ingredient.id, Ingredient.name, uses)
+        .join(IngredientOption, IngredientOption.ingredient_id == Ingredient.id)
+        .join(Recipe, Recipe.id == IngredientOption.recipe_id)
+        .where(theirs, visibility.recipes_seen_by(viewer))
+        .group_by(Ingredient.id, Ingredient.name)
+        .order_by(uses.desc(), func.lower(Ingredient.name), Ingredient.id)
+        .limit(COOKS_WITH)
+    )
     return AuthorOut(
         id=author.id,
         name=author.name,
@@ -290,6 +331,9 @@ async def get_author(author_id: uuid.UUID, session: Session, viewer: Viewer) -> 
         website=author.website,
         links=[LinkOut(id=x.id, url=x.url, label=x.label) for x in links],
         sources=books,
+        recipes=recipes or 0,
+        cooks_with=[Counted(id=i, name=n, recipes=c) for i, n, c in cooks_with],
+        asks_for=await asks_for(session, theirs, viewer, recipes or 0),
         coauthors=[CoAuthor(id=i, name=n, sources=c) for i, n, c in coauthors],
         top_rated=await top_rated(
             session, Recipe.source_id.in_(roles), visibility.recipes_seen_by(viewer)

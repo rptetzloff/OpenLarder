@@ -1,7 +1,7 @@
 // Authors: what /api/authors returns, and fixing one.
 
 import type { BookSummary } from "./books";
-import type { Listed } from "./ingredients";
+import type { Counted, Listed } from "./ingredients";
 
 export interface AuthorSummary {
   id: string;
@@ -32,6 +32,16 @@ export interface Author {
   links: { id: string; url: string; label: string | null }[];
   // This author's roles on each book, and the name it prints for them.
   sources: (BookSummary & { roles: string[]; credited_as: string; name: string })[];
+  // How many recipes those sources hold, as far as you may see them.
+  recipes: number;
+  // The ingredients the most of those recipes name, most first: six at most.
+  cooks_with: Counted[];
+  // What the recipes need, as a source's page says it (books.ts: asks_for);
+  // null until half of them have theirs recorded.
+  asks_for: {
+    nothing_special: number;
+    equipment: { id: string; name: string; recipes: number }[];
+  } | null;
   // People credited on the same books, most shared first.
   coauthors: AuthorSummary[];
   // The top rated recipes of their sources, best first.

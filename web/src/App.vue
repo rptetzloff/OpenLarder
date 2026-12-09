@@ -1620,9 +1620,87 @@ main > :is(article, section):has(> .page-band) {
 .show-more {
   margin-top: 0.75rem;
 }
-.author-facts {
+/* An author's page (the redesign's 3.6): their books standing on a shelf
+   board, the titles listed beside them, or under the board where there
+   isn't room for both (pages/AuthorPage.vue decides which). */
+.author-sources h2 {
+  margin: 0 0 1rem;
+  font-size: var(--text-xl);
+}
+.author-shelf.beside {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: end;
+  gap: 0 2rem;
+  border-bottom: 16px solid var(--shelf);
+}
+.author-covers {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 16px solid var(--shelf);
+}
+.author-shelf.beside .author-covers {
+  border-bottom: none;
+}
+/* 8rem wide while there's room, and narrower together when there isn't:
+   three on a phone are about 100px each. */
+.author-covers li {
+  flex: 0 1 8rem;
+  min-width: 0;
+  margin: 0;
+}
+.author-shelf.beside .author-covers li {
+  flex: none;
+  width: 8rem;
+}
+.author-covers .cover {
+  margin-bottom: 0;
+}
+/* Standing on the board: square at the foot. */
+.author-covers .cover-blank,
+.author-covers .cover img {
+  border-radius: 4px 4px 0 0;
+}
+.author-books {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.author-shelf.beside .author-books {
   margin: 0 0 0.5rem;
-  color: var(--muted);
+}
+.author-books li {
+  margin: 0 0 0.625rem;
+  overflow-wrap: anywhere;
+}
+.author-books .about {
+  display: block;
+}
+.author-rated {
+  margin-top: 2.5rem;
+}
+.author-facts {
+  margin: 0;
+}
+.author-links {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.author-links li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.author-credit {
+  font-size: var(--text-sm);
 }
 .author-wikidata .help {
   margin: 0;
@@ -1633,17 +1711,6 @@ main > :is(article, section):has(> .page-band) {
   margin: 0;
   padding-left: 1.25rem;
   font-size: 0.9375rem;
-}
-.author-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  list-style: none;
-  margin: 0.5rem 0 0;
-  padding: 0;
-}
-.author-links li {
-  margin: 0;
 }
 
 /* The list pages: Sources, Ingredients, Authors. */
@@ -3781,13 +3848,6 @@ button.link {
   display: block;
   color: var(--muted);
   font-size: 0.875rem;
-}
-.author-links {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
 }
 .merge-here {
   margin-left: 0.5rem;
