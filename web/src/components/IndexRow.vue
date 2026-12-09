@@ -21,14 +21,17 @@ const props = withDefaults(
     color?: string;
     // The heading the title is, under the list's own heading.
     level?: 2 | 3;
+    // In a sidebar ("More from this book"): closer together, the title
+    // at the weight of the words around it, and no rule between rows.
+    compact?: boolean;
   }>(),
-  { pages: () => [], color: undefined, level: 3 },
+  { pages: () => [], color: undefined, level: 3, compact: false },
 );
 const page = computed(() => [...new Set(props.pages)].join(" / "));
 </script>
 
 <template>
-  <li class="index-row">
+  <li class="index-row" :class="{ compact }">
     <span v-if="color" class="index-bar" aria-hidden="true" :style="{ '--cover': color }"></span>
     <div class="index-body">
       <a :href="href" class="index-link">
@@ -88,6 +91,19 @@ const page = computed(() => [...new Set(props.pages)].join(" / "));
   font-weight: 600;
   letter-spacing: normal;
   line-height: 1.35;
+}
+.compact.index-row {
+  padding: 0;
+  border-bottom: none;
+}
+/* The link is the row, so the row's 44px is its to tap: a line and the
+   space over and under it, with the number still on the title's last line. */
+.compact .index-link {
+  padding-block: 0.6875rem;
+}
+.compact .index-title {
+  font-size: var(--text-md);
+  font-weight: 400;
 }
 .index-link:hover .index-title {
   text-decoration: underline;

@@ -278,8 +278,8 @@ const BUY_OUTLINED = `(() => {
 // its shop's name, and named in full for a screen reader: "Print" on a
 // button read as printing the page. Two to a row on a phone, where the box
 // is the screen's width, and one to a row beside the cover.
-const BUY_BY_FORMAT = `(() => {
-  const box = document.querySelector(".source-buy");
+const BUY_BY = (where, oneToARow) => `(() => {
+  const box = document.querySelector(${JSON.stringify(where)});
   if (!box) return "The book has no shops to buy it from";
   const said = { "Print book": "print book", "Ebook": "ebook" };
   const heads = [...box.querySelectorAll("h3")];
@@ -297,11 +297,55 @@ const BUY_BY_FORMAT = `(() => {
       const beside = Math.abs(shops[0].getBoundingClientRect().top - shops[1].getBoundingClientRect().top) < 2;
       const narrow = matchMedia("(max-width: 40rem)").matches;
       if (narrow && !beside) return "On a phone the book's shops aren't two to a row";
-      if (!narrow && beside) return "Beside the cover the book's shops aren't one to a row";
+      if (${oneToARow} && !narrow && beside) return "Beside the cover the book's shops aren't one to a row";
     }
   }
   if (links !== box.querySelectorAll("a.buy-button").length) return "A link to a shop isn't under a format's heading";
   if (![...box.querySelectorAll(".buy-note a")].some((a) => a.textContent.trim() === "How this works")) return "The book's shops don't say how the links work";
+  return "";
+})()`;
+// On a phone a recipe's first ingredient is within one screen of the top
+// (the redesign's acceptance checks), for someone signed out and a recipe
+// that needs nothing special: the band, the rating and "You need" are all
+// that come before it.
+const FIRST_INGREDIENT_SEEN = `(() => {
+  const head = [...document.querySelectorAll("section.recipe-section h2")].find((h) => h.textContent.includes("Goes in it"));
+  const row = head?.closest("section").querySelector(".ingredient-rows li");
+  if (!row) return "The recipe lists nothing under Goes in it";
+  const foot = Math.round(row.getBoundingClientRect().bottom + scrollY);
+  return foot <= innerHeight ? "" : "The first ingredient ends " + foot + "px down a screen " + innerHeight + "px tall";
+})()`;
+const BUY_BY_FORMAT = BUY_BY(".source-buy", true);
+// A recipe's page has them in its sidebar, "Get the book", the same way;
+// its sidebar has room for two to a row on a desktop as well.
+const RECIPE_BUY = BUY_BY(".recipe-buy", false);
+// A recipe's page (the redesign's 3.2): on the band, where to find it,
+// its page the largest words there after the title; a book's cover, hanging
+// below the band on a desktop and inside it on a phone; and in the sidebar
+// more from the same book, as index rows, with a link to them all.
+const RECIPE_BAND = (place) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const band = document.querySelector(".page-band");
+  const find = band?.querySelector("section.find-it");
+  if (!find) return "Where to find the recipe isn't on the band";
+  const said = words(find.querySelector(".find-place"));
+  if (said !== ${JSON.stringify(place)}) return "The band says it's at “" + said + "”, not “${place}”";
+  const size = (e) => parseFloat(getComputedStyle(e).fontSize);
+  const larger = [...find.querySelectorAll("p")].find((p) => size(p) > size(find.querySelector(".find-place")));
+  if (larger) return "“" + words(larger) + "” is larger than the page number";
+  const cover = find.querySelector(".find-cover")?.getBoundingClientRect();
+  if (!cover?.height) return "The band has no cover";
+  const hangs = Math.round(cover.bottom - band.getBoundingClientRect().bottom);
+  const narrow = matchMedia("(max-width: 55.99rem)").matches;
+  if (narrow ? hangs > 0 : hangs !== 34) return "The cover's foot is " + hangs + "px below the band's";
+  const next = band.nextElementSibling?.getBoundingClientRect();
+  if (next && next.top < cover.bottom - 1) return "What follows the band starts under the cover";
+  const more = document.querySelector(".more-from");
+  const rows = [...(more?.querySelectorAll(".index-row a.index-link") ?? [])];
+  if (!rows.length) return "The sidebar has no more from this book";
+  const low = rows.find((a) => a.getBoundingClientRect().height < 44);
+  if (low) return "“" + words(low) + "” is " + Math.round(low.getBoundingClientRect().height) + "px to tap";
+  if (!/^All \\d+ recipes$/.test(words(more.querySelector("p a")))) return "More from this book ends “" + words(more.querySelector("p")) + "”";
   return "";
 })()`;
 // Your shelf, Your larder and Saved recipes (Ray's round 5 list, item 8,
@@ -477,9 +521,9 @@ const EQUIPMENT_LIST = (assumed, atLeast = 50) => `(() => {
 // may change the recipe has "Add it" there, 44px to tap.
 const NEEDS = (rows) => `(() => {
   const block = document.querySelector("section.recipe-needs");
-  if (!block) return "The recipe's page has no Needs";
-  const ingredients = [...document.querySelectorAll("section.recipe-section")].find((x) => x.querySelector("h2")?.textContent.includes("Ingredients"));
-  if (!(block.compareDocumentPosition(ingredients) & Node.DOCUMENT_POSITION_FOLLOWING)) return "Needs isn't above the ingredients";
+  if (!block) return "The recipe's page has no You need";
+  const ingredients = [...document.querySelectorAll("section.recipe-section")].find((x) => x.querySelector("h2")?.textContent.includes("Goes in it"));
+  if (!(block.compareDocumentPosition(ingredients) & Node.DOCUMENT_POSITION_FOLLOWING)) return "You need isn't above Goes in it";
   // A row's own words: what it needs, without the Shop links at its end.
   const sans = (li) => { const row = li.cloneNode(true); row.querySelectorAll(".shop-pill").forEach((a) => a.remove()); return row; };
   const said = [...block.querySelectorAll("li")].map((li) => sans(li).textContent.replace(/\\s+/g, " ").trim());
@@ -521,7 +565,8 @@ const NEEDS_LINE = (words, addIt) => `(() => {
   if (document.querySelector("section.recipe-needs")) return "The recipe's page lists needs";
   const line = document.querySelector("p.recipe-needs");
   const said = line?.textContent.replace(/\\s+/g, " ").trim() ?? "";
-  if (said !== ${JSON.stringify(words)} + (${!!addIt} ? " Add it" : "")) return "Under the title the page says “" + said + "”";
+  if (said !== ${JSON.stringify(words)} + (${!!addIt} ? " Add it" : "")) return "Under You need the page says “" + said + "”";
+  if (line.previousElementSibling?.textContent.trim() !== "You need") return "The line isn't under a heading, You need";
   const link = line.querySelector("a");
   if (${!!addIt} && (!link?.getAttribute("href").endsWith(${JSON.stringify(addIt === "propose" ? "/propose#equipment" : "/edit#equipment")}) || link.getBoundingClientRect().height < 44)) return "“Add it” leads to " + link?.getAttribute("href") + ", or isn't 44px to tap";
   return "";
@@ -994,7 +1039,7 @@ const LACKING = (rows, lacking) => `(() => {
   const said = [...block.querySelectorAll("li")].map((li) => { const row = li.cloneNode(true); row.querySelectorAll(".shop-pill").forEach((a) => a.remove()); return words(row); });
   if (said.join(" | ") !== ${JSON.stringify(rows.join(" | "))}) return "Needs reads “" + said.join(" | ") + "”";
   const head = words(block.querySelector("h2"));
-  const wanted = ${JSON.stringify(lacking ? `Needs ${rows.length} · ${lacking} you don't have` : `Needs ${rows.length}`)};
+  const wanted = ${JSON.stringify(lacking ? `You need · ${lacking} you don't have` : "You need")};
   if (head !== wanted) return "The heading reads “" + head + "”, not “" + wanted + "”";
   const cut = [...block.querySelectorAll(".need-lacking")].find((n) => n.getBoundingClientRect().height > 30);
   if (cut) return "“You don't have this” is broken over two lines";
@@ -1115,7 +1160,9 @@ const TITLE_KEPT = `(() => {
 // A recipe's page names its book as the book's page does: ISBNdb's title.
 const NAMED_AS_SHOWN = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
-  const named = [...document.querySelectorAll("a")].filter((a) => /^\\/sources\\/[0-9a-f-]{36}$/.test(a.getAttribute("href") ?? "")).map(words);
+  // Each link that names the book: not "All 3 recipes", which leads to it
+  // by saying how many it has (.more-from).
+  const named = [...document.querySelectorAll("a")].filter((a) => /^\\/sources\\/[0-9a-f-]{36}$/.test(a.getAttribute("href") ?? "") && !a.closest(".more-from")).map(words);
   if (!named.length || named.some((n) => n !== "Shown from ISBNdb")) return "The recipe names its book “" + named.join(" | ") + "”, not as its page does";
   if (!document.title.includes(" · Shown from ISBNdb · ")) return "The tab says “" + document.title + "”";
   const credits = words(document.querySelector(".find-credits"));
@@ -2876,12 +2923,13 @@ function pages(s) {
     [`/sources/${s.book.id}/bulk`, "admin", { phone: true, expect: BULK_EQUIPMENT }],
     [`/sources/${s.book.id}/bulk`, "admin", { phone: true, then: TYPE_KIT, expect: onPhone(BULK_CHECKS) }],
     [`/sources/${s.book.id}/bulk`, "admin", { phone: true, then: TYPE_MISSPELT, expect: onPhone(BULK_ASKED) }],
-    [`/recipes/${s.biscuits.id}`, null, { phone: true, expect: `(${CRUMBS}) || (${BUY_OUTLINED}) || (${NEEDS(["Biscuit cutter", "Stand mixer or Hand mixer", "Cast-iron skillet 10-inch"])})` }],
-    [`/recipes/${s.blend.id}`, null, { expect: NEEDS_LINE("No special equipment.", false) }],
-    [`/recipes/${s.biscuits.id}`, "admin"],
-    [`/recipes/${s.web.id}`, null, { expect: NEEDS_LINE("Equipment not recorded yet.", false) }],
-    [`/recipes/${s.web.id}`, "admin", { phone: true, expect: NEEDS_LINE("Equipment not recorded yet.", true) }],
-    [`/recipes/${s.web.id}`, "cook", { phone: true, expect: NEEDS_LINE("Equipment not recorded yet.", "propose") }],
+    [`/recipes/${s.biscuits.id}`, null, { phone: true, expect: `(${CRUMBS}) || (${BUY_OUTLINED}) || (${RECIPE_BUY}) || (${RECIPE_BAND("page 22")}) || (${NEEDS(["Biscuit cutter", "Stand mixer or Hand mixer", "Cast-iron skillet 10-inch"])})` }],
+    [`/recipes/${s.blend.id}`, null, { expect: NEEDS_LINE("Nothing special.", false) }],
+    [`/recipes/${s.blend.id}`, null, { phone: true, expect: onPhone(FIRST_INGREDIENT_SEEN) }],
+    [`/recipes/${s.biscuits.id}`, "admin", { expect: `(${RECIPE_BUY}) || (${RECIPE_BAND("page 22")})` }],
+    [`/recipes/${s.web.id}`, null, { expect: NEEDS_LINE("Not recorded yet.", false) }],
+    [`/recipes/${s.web.id}`, "admin", { phone: true, expect: NEEDS_LINE("Not recorded yet.", true) }],
+    [`/recipes/${s.web.id}`, "cook", { phone: true, expect: NEEDS_LINE("Not recorded yet.", "propose") }],
     [`/recipes/${s.issue.id}`, null],
     [`/recipes/${s.episode.id}`, null],
     [`/recipes/${s.pie.id}`, "cook"],

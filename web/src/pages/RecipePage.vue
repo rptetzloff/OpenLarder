@@ -7,7 +7,10 @@ import DietCheck from "../components/DietCheck.vue";
 import { grocerHref, grocerNow, loadGrocers } from "../grocery";
 import { equipmentHref, kitchenShopNow, loadKitchenShops } from "../kitchen";
 import { loadAllergens, notice as allergenNotice } from "../allergens";
-import { buyHref, DISCLOSURE, notes, shopName } from "../buying";
+import { buyHref, byFormat, DISCLOSURE, FORMAT_HEADINGS, FORMAT_SAID, notes } from "../buying";
+import IndexRow from "../components/IndexRow.vue";
+import ShopChooser from "../components/ShopChooser.vue";
+import SourceCover from "../components/SourceCover.vue";
 import TagEditor from "../components/TagEditor.vue";
 import ReviewNotice from "../components/ReviewNotice.vue";
 import HistoryPanel from "../components/HistoryPanel.vue";
@@ -20,7 +23,7 @@ import SwapForm from "../components/SwapForm.vue";
 import SwapList from "../components/SwapList.vue";
 import { type Flag, recipeFlags, typo } from "../flags";
 import type { Me } from "../me";
-import { archivePage, markGone, type Recipe, removeRecipe } from "../recipes";
+import { archivePage, markGone, type More, moreFrom, type Recipe, removeRecipe } from "../recipes";
 import { type OnShelf, onShelf, shelfName } from "../shelf";
 import RecipeActions from "../components/RecipeActions.vue";
 import RecipeNotes from "../components/RecipeNotes.vue";
@@ -29,8 +32,11 @@ import type { Thing } from "../substitutions";
 // Back from suggesting a change (RecipeFormPage's propose).
 const proposed = new URLSearchParams(location.search).has("proposed");
 
-// A recipe's page, laid out from Ray's wireframe (2026-11-08): where to find
-// it, what goes in it, what uses it, and what can stand in.
+// A recipe's page (Ray's redesign spec, 2026-12-08, its 3.2). On the band:
+// its title and tags, and where to find it, the page number the largest
+// thing there. Under it: what you need, what goes in it, what uses it and
+// what can stand in; beside those, where to get the book, cooking for a
+// diet, your shelf, and more from the same source.
 const props = defineProps<{ id: string; user: Me | null | undefined }>();
 const recipe = ref<Recipe | null>(null);
 // How many of its needs you haven't the equipment for (Need.have).
@@ -85,12 +91,19 @@ onMounted(async () => {
       // fetched, the page is the recipe without them. (They aren't in the
       // copy kept on a device, and their failing took the whole page.)
       if (props.user !== null) flags.value = await recipeFlags(props.id).catch(() => []);
+      // Beside the recipe too: without them the page is the recipe.
+      moreFrom(props.id)
+        .then((found) => (more.value = found))
+        .catch(() => (more.value = null));
       document.title = `${recipe.value!.title} · ${recipe.value!.source.title} · OpenLarder`;
     }
   } catch {
     failed.value = true;
   }
 });
+
+// A few more recipes from its source, the nearest first (routers/recipes.py).
+const more = ref<More | null>(null);
 
 // A book's recipe: the edition whose page shows, the newest until chosen.
 const editionId = ref<string | null>(null);
@@ -105,6 +118,22 @@ function editionLabel(p: Recipe["pages"][number]) {
     [p.published_year, p.isbn13 && `ISBN ${p.isbn13}`].filter(Boolean).join(" · ") || "Edition";
   return p.edition_id === yours.value ? `${label} (${whose.value})` : label;
 }
+// The other editions it's in, behind "2 other editions" until asked for.
+const choosingEdition = ref(false);
+const otherEditions = computed(() => {
+  const n = (recipe.value?.pages.length ?? 1) - 1;
+  return n > 0 ? `${n} other ${n === 1 ? "edition" : "editions"}` : "";
+});
+// Who the cover's drawn with, when there's no picture of it.
+const coverBy = computed(() => recipe.value?.source.credits.map((c) => c.name).join(", ") ?? "");
+// A web page's site, for "Read it at smittenkitchen.com".
+const site = computed(() => {
+  try {
+    return new URL(recipe.value?.web_page?.url ?? "").hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+});
 // The edition on your shelf (routers/shelf.py), or failing that on a shelf
 // shared with you, shown first if the recipe is in it.
 const yours = ref<string | null>(null);
@@ -164,12 +193,6 @@ const shopping = computed(
 );
 // History, folded away until asked for from the sidebar's foot.
 const showHistory = ref(false);
-// The reader's first two shops as buttons; the rest behind "More shops".
-const moreShops = ref(false);
-const SHOPS_SHOWN = 2;
-const shopsShown = computed(() =>
-  moreShops.value ? buyLinks.value : buyLinks.value.slice(0, SHOPS_SHOWN),
-);
 
 // The ingredient lines, as typed, to paste into a shopping list.
 const copyNote = ref("");
@@ -268,32 +291,31 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
         ]"
       >
         <h1>{{ recipe.title }}</h1>
-      </PageBand>
+        <!-- Its tags, and its chapter after them, as chips on the band. -->
+        <ul v-if="recipe.tags.length || recipe.chapter" class="band-chips" aria-label="Tags and chapter">
+          <li v-for="t in recipe.tags" :key="t.id">
+            <a :href="`/search?tag=${t.id}`"
+              ><span class="band-chip">{{ t.name }}</span
+              ><span v-if="t.from_source" class="visually-hidden"> (from the {{ sourceWord }})</span></a
+            >
+          </li>
+          <li v-if="recipe.chapter">
+            <span class="band-chip">Chapter: {{ recipe.chapter }}</span>
+          </li>
+        </ul>
 
-      <div class="recipe-title">
-        <ReviewNotice :review="recipe.review" :note="recipe.review_note" what="recipe" />
-        <span v-if="recipe.used_in.length" class="badge">Component recipe</span>
-      </div>
-      <ul v-if="recipe.tags.length" class="tag-chips" aria-label="Tags">
-        <li v-for="t in recipe.tags" :key="t.id">
-          <a :href="`/search?tag=${t.id}`">{{ t.name }}</a
-          ><span v-if="t.from_source" class="visually-hidden"> (from the {{ sourceWord }})</span>
-        </li>
-      </ul>
-      <TagEditor
-        v-if="recipe.editable"
-        what="recipe"
-        :selected="recipe.tags.filter((t) => !t.from_source).map((t) => t.id)"
-        :inherited="recipe.tags.filter((t) => t.from_source).map((t) => t.id)"
-        :can-add="!!user?.may_edit"
-        :save="saveTags"
-      />
-      <RecipeActions v-if="user !== undefined" :recipe-id="recipe.id" :signed-in="!!user" />
-
-      <div class="recipe-layout">
-        <div class="recipe-main">
+        <template #actions>
           <section class="find-it" aria-labelledby="find-it-label">
-            <img v-if="cover" :src="cover" alt="" class="find-cover" />
+            <!-- .cover-card gives a cover its shape (App.vue). -->
+            <div class="find-cover cover-card">
+              <SourceCover
+                :src="cover"
+                :title="recipe.source.title"
+                :byline="coverBy"
+                :kind="recipe.source.kind"
+                eager
+              />
+            </div>
             <div class="find-about">
               <p id="find-it-label" class="find-label">{{ findLabel }}</p>
               <p class="find-source">
@@ -314,13 +336,16 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
                 >
               </p>
 
+              <!-- What locates it is the largest thing here: a book's page;
+                   an issue and its page; an episode; or the way to a web
+                   page. -->
               <template v-if="recipe.web_page">
-                <p class="find-place">
-                  <a :href="recipe.web_page.url" rel="nofollow noopener" class="web-address">{{
-                    recipe.web_page.url
-                  }}</a>
+                <p v-if="!recipe.web_page.gone" class="find-go">
+                  <a :href="recipe.web_page.url" rel="nofollow noopener" class="primary"
+                    >Read it at {{ site || "its page" }}</a
+                  >
                 </p>
-                <p v-if="recipe.web_page.gone">
+                <p v-if="recipe.web_page.gone" class="find-note">
                   This page no longer has the recipe.
                   <a
                     v-if="recipe.web_page.archive_url"
@@ -329,79 +354,75 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
                     >The Internet Archive's copy, from {{ day(recipe.web_page.archived_at) }}</a
                   >
                 </p>
-                <p v-else-if="recipe.web_page.archive_url">
+                <p v-else-if="recipe.web_page.archive_url" class="find-note">
                   <a :href="recipe.web_page.archive_url" rel="nofollow noopener"
                     >Archived copy, {{ day(recipe.web_page.archived_at) }}</a
                   >
                 </p>
               </template>
               <template v-else-if="recipe.issue">
-                <p class="find-place">{{ issueName(recipe.issue.label) }}</p>
-                <p v-if="recipe.issue.page">Page {{ recipe.issue.page }}</p>
+                <p class="find-place find-place-long">
+                  {{ issueName(recipe.issue.label)
+                  }}{{ recipe.issue.page ? `, page ${recipe.issue.page}` : "" }}
+                </p>
               </template>
               <template v-else-if="recipe.episode">
-                <p class="find-place">
+                <p class="find-place find-place-long">
                   <a v-if="recipe.episode.url" :href="recipe.episode.url" rel="nofollow noopener">{{
                     recipe.episode.name
                   }}</a>
                   <template v-else>{{ recipe.episode.name }}</template>
                 </p>
-                <p v-if="recipe.episode.at || recipe.episode.aired_on">
+                <p v-if="recipe.episode.at || recipe.episode.aired_on" class="find-note">
                   {{ recipe.episode.at ? `At ${recipe.episode.at}` : ""
                   }}{{ recipe.episode.at && recipe.episode.aired_on ? " · " : ""
                   }}{{ recipe.episode.aired_on ? `Aired ${issueName(recipe.episode.aired_on)}` : "" }}
                 </p>
               </template>
               <template v-else-if="edition">
-                <div class="find-edition">
-                  <p class="find-place">
-                    {{ edition.page ? `Page ${edition.page}` : "Page not recorded yet" }}
-                  </p>
-                  <template v-if="recipe.pages.length > 1">
-                    <label for="recipe-edition">Edition</label>
-                    <select id="recipe-edition" v-model="editionId">
-                      <option
-                        v-for="p in recipe.pages"
-                        :key="p.edition_id"
-                        :value="p.edition_id"
-                      >
-                        {{ editionLabel(p) }}
-                      </option>
-                    </select>
-                  </template>
-                  <span v-else class="find-edition-only">{{ editionLabel(edition) }}</span>
-                </div>
-                <div v-if="buyLinks.length" class="buy-links">
-                  <p class="buy-row">
-                    <span class="muted">Buy the book</span>
-                    <a
-                      v-for="b in shopsShown"
-                      :key="b.retailer"
-                      :href="buyHref(b)"
-                      rel="sponsored noopener"
-                      class="buy-button"
-                      >{{ shopName(b) }}</a
-                    >
-                    <button
-                      v-if="buyLinks.length > SHOPS_SHOWN && !moreShops"
-                      type="button"
-                      class="link more-shops"
-                      @click="moreShops = true"
-                    >
-                      More shops
-                    </button>
-                  </p>
-                  <p class="buy-note">
-                    {{ DISCLOSURE }}
-                    <template v-for="n in notes(shopsShown)" :key="n">{{ n }}{{ " " }}</template>
-                    <a href="/terms#commissions">How this works</a>
-                  </p>
-                </div>
+                <p v-if="edition.page" class="find-place">page {{ edition.page }}</p>
+                <p v-else class="find-place find-place-none">Page not recorded yet</p>
+                <p class="find-note find-edition">
+                  <span>{{ editionLabel(edition) }}.</span>
+                  <button
+                    v-if="otherEditions && !choosingEdition"
+                    type="button"
+                    class="link"
+                    @click="choosingEdition = true"
+                  >
+                    {{ otherEditions }}
+                  </button>
+                </p>
+                <p v-if="choosingEdition" class="find-editions">
+                  <label for="recipe-edition">Edition</label>
+                  <select id="recipe-edition" v-model="editionId">
+                    <option v-for="p in recipe.pages" :key="p.edition_id" :value="p.edition_id">
+                      {{ editionLabel(p) }}
+                    </option>
+                  </select>
+                </p>
               </template>
-              <p v-if="recipe.chapter" class="find-chapter">In “{{ recipe.chapter }}”</p>
             </div>
           </section>
+        </template>
+      </PageBand>
 
+      <div v-if="recipe.review !== 'published' || recipe.used_in.length" class="recipe-title">
+        <ReviewNotice :review="recipe.review" :note="recipe.review_note" what="recipe" />
+        <span v-if="recipe.used_in.length" class="badge">Component recipe</span>
+      </div>
+      <TagEditor
+        v-if="recipe.editable"
+        what="recipe"
+        :selected="recipe.tags.filter((t) => !t.from_source).map((t) => t.id)"
+        :inherited="recipe.tags.filter((t) => t.from_source).map((t) => t.id)"
+        :can-add="!!user?.may_edit"
+        :save="saveTags"
+      />
+      <RecipeActions v-if="user !== undefined" :recipe-id="recipe.id" :signed-in="!!user" />
+
+      <div class="recipe-layout">
+        <div class="recipe-main">
           <!-- What it can't be made without (Ray's equipment spec,
                2026-11-15), above the ingredients, in three states that
                are never confused: its needs; "No special equipment",
@@ -414,11 +435,10 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
           >
             <div class="table-head">
               <h2 id="needs-heading">
-                Needs
-                <span class="ingredient-count">{{ recipe.equipment.length }}</span>
+                You need
                 <!-- Ray's equipment spec, 2026-11-15: "Needs · 1 you don't
                      have", for someone with equipment on a list. -->
-                <span v-if="lacking" class="ingredient-count needs-lacking">
+                <span v-if="lacking" class="heading-note needs-lacking">
                   · {{ lacking }} you don't have</span
                 >
               </h2>
@@ -436,6 +456,7 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
                     >{{ " " }}<span class="page-ref">{{ need.detail }}</span></template
                   >
                 </span>
+                <span class="row-dots" aria-hidden="true"></span>
                 <!-- The row's right end: what isn't had, then Shop, "like
                      ingredients have" (Ray's equipment spec, 2026-11-15). -->
                 <span v-if="need.have === false || kitchenShopNow()" class="row-shop need-end">
@@ -490,21 +511,21 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
               <KitchenShopChooser :signed-in="!!user" />
             </div>
           </section>
-          <p v-else-if="recipe.equipment_checked" class="status recipe-needs">
-            No special equipment.
-          </p>
-          <p v-else class="status recipe-needs">
-            Equipment not recorded yet.
-            <a v-if="recipe.editable" :href="`/recipes/${recipe.id}/edit#equipment`">Add it</a>
-            <a v-else-if="maySuggest" :href="`/recipes/${recipe.id}/propose#equipment`">Add it</a>
-          </p>
+          <!-- With nothing to list, the heading and one line: the two are
+               never said as each other. -->
+          <div v-else class="recipe-section recipe-needs-none">
+            <h2>You need</h2>
+            <p v-if="recipe.equipment_checked" class="recipe-needs">Nothing special.</p>
+            <p v-else class="recipe-needs">
+              Not recorded yet.
+              <a v-if="recipe.editable" :href="`/recipes/${recipe.id}/edit#equipment`">Add it</a>
+              <a v-else-if="maySuggest" :href="`/recipes/${recipe.id}/propose#equipment`">Add it</a>
+            </p>
+          </div>
 
           <section class="recipe-section">
             <div class="table-head">
-              <h2>
-                Ingredients
-                <span class="ingredient-count">{{ recipe.lines.length }}</span>
-              </h2>
+              <h2>Goes in it</h2>
               <span v-if="recipe.lines.length" class="copy-list">
                 <span class="status" role="status">{{ copyNote }}</span>
                 <button type="button" class="secondary" @click="copyList">Copy list</button>
@@ -523,6 +544,7 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
                     <span v-if="o.page" class="page-ref">p. {{ o.page }}</span>
                   </template>
                 </span>
+                <span class="row-dots" aria-hidden="true"></span>
                 <!-- One Shop button for each ingredient the line names: "Shop",
                      or with a choice of them, the ingredient's name. -->
                 <span v-if="grocerNow() && shoppable(line).length" class="row-shop">
@@ -550,7 +572,7 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
                 </span>
               </li>
             </ul>
-            <p v-else class="status">No ingredients recorded yet.</p>
+            <p v-else class="status">Nothing recorded yet.</p>
             <div v-if="shopping" class="commission">
               <p class="muted">
                 OpenLarder may earn a commission from these Shop links.
@@ -559,6 +581,11 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
               </p>
               <GrocerChooser :signed-in="!!user" />
             </div>
+            <!-- What the site leaves in the book, and where: said once, under
+                 what it does record. -->
+            <p v-if="edition?.page" class="in-the-book">
+              Amounts and method are in the book, on page {{ edition.page }}.
+            </p>
           </section>
 
           <RecipeNotes v-if="user" :recipe-id="recipe.id" />
@@ -630,20 +657,61 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
         </div>
 
         <aside class="recipe-aside">
+          <!-- The format is a heading and a button is only its shop (Ray's
+               round 5 list, item 7), as on the book's page. -->
+          <section v-if="buyLinks.length && edition" class="recipe-buy" aria-labelledby="buy-title">
+            <h2 id="buy-title">Get the book</h2>
+            <template v-for="g in byFormat(buyLinks)" :key="g.format">
+              <h3 class="buy-format">{{ FORMAT_HEADINGS[g.format] }}</h3>
+              <div class="buy-shops">
+                <a
+                  v-for="b in g.links"
+                  :key="b.retailer"
+                  :href="buyHref(b)"
+                  rel="sponsored noopener"
+                  class="buy-button"
+                  :aria-label="`Buy the ${FORMAT_SAID[g.format]} at ${b.label}`"
+                  >{{ b.label }}</a
+                >
+              </div>
+            </template>
+            <p class="buy-note">
+              {{ DISCLOSURE }}
+              <template v-for="n in notes(buyLinks)" :key="n">{{ n }}{{ " " }}</template>
+              <a href="/terms#commissions">How this works</a>
+            </p>
+            <ShopChooser v-if="edition.buy.length > 1" :links="edition.buy" :signed-in="!!user" />
+          </section>
           <DietCheck
             v-if="recipe.lines.some((l) => l.options.some((o) => o.ingredient))"
             :recipe-id="recipe.id"
             :notice-shown="recipe.allergens.length > 0"
           />
-          <p v-if="shelved" class="side-card shelf-status">
-            <span class="tick" aria-hidden="true">
-              <svg viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-8.5" /></svg>
-            </span>
-            <span>
-              <strong><a href="/shelf">{{ shelved.where }}</a></strong>
-              <span v-if="shelved.edition" class="muted">{{ shelved.edition }}</span>
-            </span>
-          </p>
+          <section v-if="shelved" class="shelf-status" aria-labelledby="shelf-status-title">
+            <h2 id="shelf-status-title">On your shelf</h2>
+            <p>
+              <a href="/shelf">{{ shelved.where }}</a
+              ><span v-if="shelved.edition" class="muted">{{ " " }}{{ shelved.edition }}</span>
+            </p>
+          </section>
+          <section v-if="more?.recipes.length" class="more-from" aria-labelledby="more-from-title">
+            <h2 id="more-from-title">More from this {{ sourceWord }}</h2>
+            <ul class="index-list">
+              <IndexRow
+                v-for="r in more.recipes"
+                :key="r.id"
+                :href="`/recipes/${r.id}`"
+                :title="r.title"
+                :pages="r.page ? [r.page] : []"
+                compact
+              />
+            </ul>
+            <p>
+              <a :href="`/sources/${recipe.source.id}`"
+                >All {{ more.total.toLocaleString() }} recipes</a
+              >
+            </p>
+          </section>
           <section v-if="openFlags.length" class="flag-box">
             <h2>Open flags</h2>
             <ul class="flag-list">
@@ -714,23 +782,241 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
 </template>
 
 <style scoped>
-/* Ray's cleanup pass, section 2 (2026-11-11). */
-.more-shops {
+/* The band (Ray's redesign spec, 2026-12-08, its 3.2): the title and its
+   chips on the left, where to find it on the right. */
+.recipe-page :deep(.band-head) {
+  align-items: flex-start;
+}
+/* Tags and the chapter: outline chips, drawn 32px tall, a tag's 44px to
+   tap. */
+.band-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.band-chips li {
+  display: inline-flex;
+  align-items: center;
   min-height: 2.75rem;
+  margin: 0;
+}
+.band-chips a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration: none;
+}
+.band-chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.band-chips a:hover .band-chip,
+.band-chips a:focus-visible .band-chip {
+  border-color: var(--fg);
+  text-decoration: underline;
+}
+
+.find-it {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  max-width: 100%;
+}
+.find-cover {
+  flex: none;
+  width: 5.25rem;
+}
+/* A card's cover leaves room for the title under it; this one has none. */
+.find-cover :deep(.cover) {
+  margin-bottom: 0;
+  border-radius: 4px;
+  box-shadow: var(--cover-shadow);
+}
+.find-about {
+  min-width: 0;
+}
+.find-about p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.find-label,
+.find-note {
+  color: var(--muted);
+}
+.find-note {
+  font-size: 0.9375rem;
+}
+/* The source and who wrote it: the band's own ivory, underlined, so the
+   mustard is the page number's. */
+.find-it .find-source a,
+.find-it .find-credits a {
+  color: var(--fg);
+}
+.find-source {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+/* What locates it: "page 24", the largest words after the title. */
+.find-place {
+  margin-top: 0.375rem !important;
+  color: var(--band-accent);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+/* An issue's name or an episode's is a line of words, not a number. */
+.find-place-long {
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+}
+.find-it .find-place-long a {
+  color: var(--band-accent);
+}
+.find-place-none {
+  color: var(--muted);
+  font-size: var(--text-lg);
+  letter-spacing: normal;
+}
+.find-go {
+  margin-top: 0.625rem !important;
+}
+.find-edition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.375rem;
+  margin-top: 0.25rem !important;
+}
+.find-edition button.link {
+  font-size: inherit;
+}
+.find-editions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.375rem !important;
+  color: var(--muted);
   font-size: var(--text-sm);
 }
-.buy-note {
-  font-size: var(--text-sm);
+.find-editions select {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.9375rem;
 }
-.ingredient-count {
+/* On a desktop the cover hangs 34px below the band's edge. It is placed
+   from the band's foot, not from the lines beside it, so it hangs by that
+   much however tall the title is; across, it stays where it would have
+   been. What follows the band starts under it: nothing is laid beside a
+   cover it could run into (Claude's choice; the drawing has the rating's
+   row there). */
+@media (min-width: 56rem) {
+  .recipe-page :deep(.page-band) {
+    position: relative;
+    margin-bottom: calc(34px + 1rem);
+  }
+  .find-it {
+    min-height: 8.5rem;
+    max-width: 30rem;
+  }
+  .find-cover {
+    position: absolute;
+    bottom: -34px;
+    z-index: 1;
+    width: 7.75rem;
+  }
+  .find-about {
+    margin-left: calc(7.75rem + 1.5rem);
+  }
+  .find-place {
+    font-size: var(--text-4xl);
+  }
+  .find-place-long {
+    font-size: var(--text-2xl);
+  }
+}
+/* On a phone, the links of "Find it in" are 44px to tap, with the lines
+   where they were (round 2 spec, 2026-11-13). The source's link reaches up,
+   over its label; an author's reaches down, over the page number, which
+   isn't a link; the link under the page number reaches down, into the
+   band's own space. Each keeps its own height for the line (the margin
+   takes back what the padding adds), so nothing moves and no two meet.
+   The limit: with more authors than a line holds, a name on the first line
+   is as tall to tap as its line, since the next line's names lie under it. */
+@media (max-width: 40rem) {
+  .find-source a {
+    display: inline-block;
+    margin-top: -1.3125rem;
+    padding-top: 1.3125rem;
+  }
+  .find-credits a {
+    display: inline-block;
+    position: relative;
+    z-index: 1;
+    margin-bottom: -1.375rem;
+    padding-bottom: 1.375rem;
+  }
+  .find-note a,
+  .find-edition button.link {
+    display: inline-block;
+    margin-bottom: -1.375rem;
+    padding-bottom: 1.375rem;
+  }
+  /* An episode's link is the large line itself: its own space, the one
+     place the lines move apart. */
+  .find-place-long a {
+    display: inline-block;
+    padding-block: 0.4375rem;
+  }
+}
+
+/* Under the band: what you need and what goes in it, and the sidebar. */
+.recipe-layout {
+  gap: 1.5rem;
+}
+@media (min-width: 56rem) {
+  .recipe-layout {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    gap: 3.5rem;
+  }
+}
+.recipe-main :deep(.recipe-section h2) {
+  font-size: var(--text-xl);
+}
+.recipe-main > .recipe-section:first-child {
+  margin-top: 0;
+}
+.heading-note {
   margin-left: 0.25rem;
   color: var(--muted);
+  font-size: var(--text-md);
   font-weight: 400;
 }
-/* One line where there's nothing to list: "No special equipment", or that
-   it isn't recorded. Its link is 44px to tap. */
+/* One line where there's nothing to list: "Nothing special.", or that it
+   isn't recorded. Its link is 44px to tap. */
 p.recipe-needs {
-  margin: 1.5rem 0 0;
+  margin: 0.375rem 0 0;
+  color: var(--muted);
+  font-size: var(--text-lg);
 }
 p.recipe-needs a {
   display: inline-flex;
@@ -749,20 +1035,40 @@ p.recipe-needs a {
   align-items: center;
   gap: 0 0.75rem;
 }
-/* A row: the names on the left, Shop at the right end. */
+/* A row, as an index has them: the names, a line of dots, and Shop at the
+   right end. No box round them. */
 .ingredient-rows {
-  background: var(--surface);
+  border: none;
+  border-radius: 0;
 }
+/* A row wraps before it squeezes: where the names and Shop don't fit on a
+   line (a phone, a need nobody has), Shop goes under them, at the right,
+   and the names keep their words whole. As one line that never wrapped, a
+   360px phone gave "Biscuit cutter" 50px. */
 .ingredient-rows li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 0.75rem;
-  padding: 0 0.875rem;
+  gap: 0 0.625rem;
   min-height: 2.75rem;
+  padding: 0;
+  border-bottom: none;
 }
 .row-names {
+  max-width: 100%;
+  font-size: 1.0625rem;
   font-weight: 500;
+}
+/* The dots lead to Shop: with nothing at the row's end, there are none. */
+.row-dots {
+  display: none;
+  flex: 1 1 1.5rem;
+  min-width: 1rem;
+  margin-top: 0.5em;
+  border-bottom: 2px dotted var(--leader);
+}
+.ingredient-rows li:has(> .row-shop) > .row-dots {
+  display: block;
 }
 /* The row's height is the link's, not the row's padding around it: a name is
    44px to tap, where it was the 20px of its text (round 2 spec, 2026-11-13).
@@ -783,9 +1089,12 @@ p.recipe-needs a {
 }
 .row-shop {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0 0.25rem;
+  max-width: 100%;
+  margin-left: auto;
 }
 /* 44px to tap, drawn as a smaller pill. */
 .shop-pill {
@@ -831,44 +1140,51 @@ p.recipe-needs a {
 .commission p {
   margin: 0;
 }
-/* The sidebar's cards and its foot. */
-.side-card {
+.in-the-book {
+  margin: 1rem 0 0;
+  color: var(--muted);
+}
+
+/* The sidebar: its parts under one another, a rule between them. */
+.recipe-aside {
+  gap: 1.25rem;
+}
+.recipe-aside > :is(.recipe-buy, .diet-check, .shelf-status, .more-from, .aside-foot) {
+  padding: 1.25rem 0 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+.recipe-aside > :is(.recipe-buy, .diet-check, .shelf-status, .more-from):first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.recipe-aside h2,
+.recipe-aside :deep(.diet-check h2) {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-lg);
+}
+.recipe-aside section > p {
   margin: 0;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
 }
-.shelf-status {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.shelf-status > span:last-child {
-  display: grid;
+.buy-note {
+  margin-top: 0.625rem !important;
+  font-size: var(--text-sm);
 }
 .shelf-status .muted {
   font-size: var(--text-sm);
 }
-.tick {
+.more-from .index-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.more-from p a,
+.shelf-status p a {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.tick svg {
-  width: 0.9rem;
-  height: 0.9rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  min-height: 2.75rem;
 }
 .aside-foot {
   display: flex;
@@ -885,40 +1201,5 @@ p.recipe-needs a {
 }
 .aside-foot :deep(button.link) {
   min-height: 2.75rem;
-}
-
-/* On a phone, the links of "Find it in" are 44px to tap, with the lines
-   where they were (round 2 spec, 2026-11-13). The source's link reaches up,
-   over its label; an author's reaches down, over the page number, which
-   isn't a link. Each keeps its own height for the line (the margin takes
-   back what the padding adds), so nothing moves and the two don't meet.
-   The limit: with more authors than a line holds, a name on the first line
-   is as tall to tap as its line, since the next line's names lie under it. */
-@media (max-width: 40rem) {
-  .find-source a {
-    display: inline-block;
-    margin-top: -1.3125rem;
-    padding-top: 1.3125rem;
-  }
-  .find-credits a {
-    display: inline-block;
-    /* Above the page number's words, which are drawn later and would take
-       the taps where the two lie together. */
-    position: relative;
-    z-index: 1;
-    margin-bottom: -1.5rem;
-    padding-bottom: 1.5rem;
-  }
-  /* A link under those (a web page's address, an episode, the archive's
-     copy) can't share their space, so it has its own: the one place the
-     lines move apart. */
-  .find-credits ~ p a,
-  .find-source ~ p:not(.find-credits) a {
-    display: inline-block;
-    padding-block: 0.625rem;
-  }
-  .find-credits + p:has(a) {
-    margin-top: 1.5rem !important;
-  }
 }
 </style>

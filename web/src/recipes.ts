@@ -269,3 +269,16 @@ export async function exampleRecipe(): Promise<Recipe | null> {
   if (!res.ok) throw new Error("The example didn't load.");
   return res.json();
 }
+
+// A few more recipes from a recipe's source, the nearest first, and how
+// many the source has in all that you can see.
+export interface More {
+  recipes: { id: string; title: string; page: string | null }[];
+  total: number;
+}
+
+export async function moreFrom(recipeId: string): Promise<More> {
+  const res = await fetch(`/api/recipes/${recipeId}/more`);
+  if (!res.ok) throw new Error("The source's other recipes didn't load.");
+  return res.json();
+}

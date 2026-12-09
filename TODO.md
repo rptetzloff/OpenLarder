@@ -2023,7 +2023,26 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         recipe's diet tags rather than which diets it fits, which the site
         never claims. A spine is never drawn faded yet, since faded text
         fails contrast; that comes with the shelves page.
-      - [ ] The recipe page.
+      - [x] **The recipe page (#273).** On the band: the title, its tags
+        and chapter as chips, and where to find it, with the page number
+        the largest words there after the title ("page 24"); for a
+        magazine its issue and page, for a show its episode, and for a
+        website a button, "Read it at" its site. A book's cover hangs 34px
+        below the band on a desktop and sits inside it on a phone. Under
+        the band: "You need" (its equipment, "Nothing special." or "Not
+        recorded yet.") and "Goes in it", a row for each line with dots
+        leading to Shop. The sidebar: "Get the book", under "Print book"
+        and "Ebook" as on a book's page; cooking for a diet; your shelf;
+        and "More from this book", the four recipes nearest by page as
+        index rows (`GET /api/recipes/{id}/more`), with a link to them all.
+        *Claude's choice:* what follows the band starts under the hanging
+        cover, where the drawing has the rating's row beside it, so nothing
+        can run into the cover. The other editions are behind "2 other
+        editions", which opens the choice of them. "More from this book" is
+        the nearest pages first, as the drawing's four are. A row has dots
+        only when Shop is at its end. Cooking for a diet still asks which
+        diet and never says a recipe suits one; the drawing's "Fits
+        vegetarian" is not built.
       - [ ] The book page.
       - [ ] The live index and `GET /api/search/index`, on home and search;
         then home's box is labelled "Recipe, ingredient or book".
