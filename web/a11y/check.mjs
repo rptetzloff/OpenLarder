@@ -2770,7 +2770,7 @@ function pages(s) {
     [`/sources/${s.pictured}`, null, { expect: BOOK_COVER_WHOLE }],
     ["/sources", "cook"],
     ["/sources", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
-    ["/sources", "cook", { then: TICK_BOOKS, expect: TICKS_KEPT }],
+    ["/sources", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(TICKS_KEPT) }],
     ["/sources", "admin"],
     ["/sources?kind=book&kind=website&sort=recipes", null],
     ["/sources?decade=2020&sort=oldest", null, { phone: true, expect: FROM_DECADE(2020) }],
