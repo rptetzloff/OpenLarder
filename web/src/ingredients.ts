@@ -74,6 +74,8 @@ export interface Listed {
   pages: string[];
   source_kind: string;
   cover_url: string | null;
+  // That cover's color (cover_colors.py), where it has been taken.
+  cover_color?: string | null;
   authors: string[];
   issue: string | null;
   episode: string | null;

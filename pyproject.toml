@@ -28,6 +28,10 @@ dependencies = [
     "authlib>=1.9",
     "httpx2>=2.16",
     "itsdangerous>=2.2",
+    # A book's spine is drawn in its cover's colour, so the server has to
+    # decode the cover. JPEG and PNG decoding is a standard to get wrong by
+    # hand, and Pillow is the decoder every Python image tool sits on.
+    "pillow>=11",
 ]
 
 [project.optional-dependencies]

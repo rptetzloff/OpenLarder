@@ -807,9 +807,10 @@ def test_the_front_pages_words_are_the_ones_the_page_shows() -> None:
     home = (WEB / "src" / "pages" / "HomePage.vue").read_text(encoding="utf-8")
     shown = " ".join(home.split())
     assert f"<h1>{pages.FRONT_HEADING}</h1>" in shown
-    assert f'<p class="lede"> {pages.FRONT_LEDE} </p>' in shown
+    assert f'<p class="home-lede"> {pages.FRONT_LEDE} </p>' in shown
     # And the search the structured data names is the one the page sends to.
-    assert "location.href = `/search?${new URLSearchParams({ q: words })}`" in home
+    assert '<form class="home-search" role="search" action="/search" method="get">' in shown
+    assert '<input id="home-q" name="q"' in shown
 
 
 async def test_a_lists_summary_is_escaped(admin, adb, client) -> None:

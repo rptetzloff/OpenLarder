@@ -145,6 +145,10 @@ type CoverCounts = {
   isbndb_configured: boolean;
   isbndb_asked: number;
   isbndb_found: number;
+  // Covers the site shows, and how many have had their color taken for a
+  // book's spine and bar (cover_colors.py).
+  covers_shown: number;
+  colors_taken: number;
 };
 const covers = ref<CoverCounts | null>(null);
 const askingCovers = ref(false);
@@ -154,8 +158,8 @@ async function coverStatus() {
   if (res.ok) covers.value = await res.json();
 }
 // Which was asked, so its panel says what went wrong.
-const coversAsked = ref<"hardcover" | "isbndb">("hardcover");
-async function askCovers(of: "hardcover" | "isbndb" = "hardcover") {
+const coversAsked = ref<"hardcover" | "isbndb" | "colors">("hardcover");
+async function askCovers(of: "hardcover" | "isbndb" | "colors" = "hardcover") {
   askingCovers.value = true;
   coversError.value = "";
   coversAsked.value = of;
@@ -524,6 +528,28 @@ async function archiveAll() {
             {{ askingCovers ? "Asking…" : "Ask ISBNdb" }}
           </button>
           <p v-if="coversError && coversAsked === 'isbndb'" class="error" role="alert">
+            {{ coversError }}
+          </p>
+        </section>
+        <section v-if="user.may_run" class="tool-panel" aria-labelledby="colors-title">
+          <h3 id="colors-title">Cover colors</h3>
+          <p class="muted">
+            A book's spine on the shelf, and the bar beside its recipes, are its cover's color. A
+            cover's is taken when this site serves it; this takes the rest, 30 at a time.
+          </p>
+          <p v-if="covers" class="status">
+            {{ covers.colors_taken.toLocaleString() }} of
+            {{ covers.covers_shown.toLocaleString() }} covers have their color.
+          </p>
+          <button
+            type="button"
+            class="primary"
+            :disabled="askingCovers"
+            @click="askCovers('colors')"
+          >
+            {{ askingCovers && coversAsked === "colors" ? "Taking…" : "Take cover colors" }}
+          </button>
+          <p v-if="coversError && coversAsked === 'colors'" class="error" role="alert">
             {{ coversError }}
           </p>
         </section>

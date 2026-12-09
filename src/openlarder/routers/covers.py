@@ -13,6 +13,8 @@ to relay arbitrary Open Library images.
 """
 
 import logging
+import random
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Annotated, Literal
@@ -22,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy import and_, exists, func, select
 
-from openlarder import edition_covers, hardcover, isbndb, openlibrary, visibility
+from openlarder import cover_colors, edition_covers, hardcover, isbndb, openlibrary, visibility
 from openlarder.auth import AdminUser, ModeratorUser, SameOrigin
 from openlarder.config import Settings, get_settings
 from openlarder.db import Session
@@ -42,29 +44,44 @@ def covers_transport() -> httpx2.AsyncBaseTransport | None:
 Transport = Annotated[httpx2.AsyncBaseTransport | None, Depends(covers_transport)]
 
 
-@router.get("/covers/{cover_id}-{size}.jpg", include_in_schema=False)
-async def cover(cover_id: int, size: str, session: Session, transport: Transport) -> Response:
+def _gone() -> HTTPException:
+    # Not cached either: the book may be imported a minute from now, and a
+    # cover lost there may be back another day.
+    return HTTPException(
+        status.HTTP_404_NOT_FOUND, "No such cover.", headers={"Cache-Control": "no-store"}
+    )
+
+
+def _unanswered(who: str) -> HTTPException:
+    return HTTPException(
+        status.HTTP_502_BAD_GATEWAY, f"{who} didn't answer.", headers={"Cache-Control": "no-store"}
+    )
+
+
+async def _open_library(session, cover_id: int, size: str, transport) -> tuple[bytes, str]:
     known = await session.scalar(select(exists().where(Edition.open_library_cover_id == cover_id)))
     if size not in openlibrary.COVER_SIZES or not known:
-        # Not cached either: the book may be imported a minute from now.
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "No such cover.", headers={"Cache-Control": "no-store"}
-        )
+        raise _gone()
     try:
-        image = await openlibrary.fetch_cover(cover_id, size, transport)
+        return await openlibrary.fetch_cover(cover_id, size, transport), "image/jpeg"
     except openlibrary.NotFound:
-        # Open Library lost it; worth asking again another day, so not cached.
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "No such cover.", headers={"Cache-Control": "no-store"}
-        ) from None
+        raise _gone() from None
     except openlibrary.Unavailable as exc:
         log.warning("cover %s-%s: %s", cover_id, size, exc)
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            "Open Library didn't answer.",
-            headers={"Cache-Control": "no-store"},
-        ) from None
-    return Response(image, media_type="image/jpeg", headers={"Cache-Control": IMMUTABLE})
+        raise _unanswered("Open Library") from None
+
+
+async def _served(session, path: str, image: bytes, kind: str) -> Response:
+    """The image, its color kept first if it isn't yet (cover_colors.py)."""
+    if path not in await cover_colors.of(session, [path]):
+        await cover_colors.remember(session, path, image)
+    return Response(image, media_type=kind, headers={"Cache-Control": IMMUTABLE})
+
+
+@router.get("/covers/{cover_id}-{size}.jpg", include_in_schema=False)
+async def cover(cover_id: int, size: str, session: Session, transport: Transport) -> Response:
+    image, kind = await _open_library(session, cover_id, size, transport)
+    return await _served(session, openlibrary.cover_url(cover_id, size), image, kind)
 
 
 # Hardcover's covers (hardcover.py, edition_covers.py).
@@ -103,6 +120,37 @@ def hardcover_access(
 Hardcover = Annotated[HardcoverAccess, Depends(hardcover_access)]
 
 
+async def _hardcover(session, edition_id: uuid.UUID, digest: str, hc: "HardcoverAccess"):
+    url = await session.scalar(
+        select(Edition.hardcover_cover_url)
+        .join(Source, Source.id == Edition.source_id)
+        .where(Edition.id == edition_id, Source.kind == "book")
+    )
+    if not url or hardcover.digest(url) != digest:
+        raise _gone()
+    try:
+        return await hardcover.fetch_cover(url, hc.transport)
+    except hardcover.Unavailable as exc:
+        log.warning("Hardcover cover %s: %s", edition_id, exc)
+        raise _unanswered("Hardcover") from None
+
+
+async def _isbndb(session, edition_id: uuid.UUID, digest: str, hc: "HardcoverAccess"):
+    url = await session.scalar(
+        select(IsbndbRecord.image_url)
+        .join(Edition, Edition.id == IsbndbRecord.edition_id)
+        .join(Source, Source.id == Edition.source_id)
+        .where(IsbndbRecord.edition_id == edition_id, Source.kind == "book")
+    )
+    if not url or isbndb.digest(url) != digest:
+        raise _gone()
+    try:
+        return await isbndb.fetch_cover(url, hc.isbndb_transport)
+    except isbndb.Unavailable as exc:
+        log.warning("ISBNdb cover %s: %s", edition_id, exc)
+        raise _unanswered("ISBNdb") from None
+
+
 @router.get("/covers/hc/{edition_id}-{digest}.jpg", include_in_schema=False)
 async def hardcover_cover(
     edition_id: uuid.UUID, digest: str, session: Session, hc: Hardcover
@@ -111,25 +159,8 @@ async def hardcover_cover(
     Open Library's are: the address names the image (its digest), and a
     new image gets a new address. Only a book's: a family collection, which
     may be private, is never asked about."""
-    url = await session.scalar(
-        select(Edition.hardcover_cover_url)
-        .join(Source, Source.id == Edition.source_id)
-        .where(Edition.id == edition_id, Source.kind == "book")
-    )
-    if not url or hardcover.digest(url) != digest:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "No such cover.", headers={"Cache-Control": "no-store"}
-        )
-    try:
-        image, kind = await hardcover.fetch_cover(url, hc.transport)
-    except hardcover.Unavailable as exc:
-        log.warning("Hardcover cover %s: %s", edition_id, exc)
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            "Hardcover didn't answer.",
-            headers={"Cache-Control": "no-store"},
-        ) from None
-    return Response(image, media_type=kind, headers={"Cache-Control": IMMUTABLE})
+    image, kind = await _hardcover(session, edition_id, digest, hc)
+    return await _served(session, f"/covers/hc/{edition_id}-{digest}.jpg", image, kind)
 
 
 @router.get("/covers/isbndb/{edition_id}-{digest}.jpg", include_in_schema=False)
@@ -139,26 +170,27 @@ async def isbndb_cover(
     """A book's edition's cover from ISBNdb, kept at the edge as
     Hardcover's are. Only a book's, and only while its record is kept: once
     it's forgotten (isbndb.forget) the address answers nothing new."""
-    url = await session.scalar(
-        select(IsbndbRecord.image_url)
-        .join(Edition, Edition.id == IsbndbRecord.edition_id)
-        .join(Source, Source.id == Edition.source_id)
-        .where(IsbndbRecord.edition_id == edition_id, Source.kind == "book")
-    )
-    if not url or isbndb.digest(url) != digest:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "No such cover.", headers={"Cache-Control": "no-store"}
-        )
-    try:
-        image, kind = await isbndb.fetch_cover(url, hc.isbndb_transport)
-    except isbndb.Unavailable as exc:
-        log.warning("ISBNdb cover %s: %s", edition_id, exc)
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            "ISBNdb didn't answer.",
-            headers={"Cache-Control": "no-store"},
-        ) from None
-    return Response(image, media_type=kind, headers={"Cache-Control": IMMUTABLE})
+    image, kind = await _isbndb(session, edition_id, digest, hc)
+    return await _served(session, f"/covers/isbndb/{edition_id}-{digest}.jpg", image, kind)
+
+
+# A served cover's address, back into what serves it.
+_PATHS = (
+    (re.compile(r"/covers/(\d+)-([SML])\.jpg"), "open_library"),
+    (re.compile(r"/covers/hc/([0-9a-f-]{36})-(\w+)\.jpg"), "hardcover"),
+    (re.compile(r"/covers/isbndb/([0-9a-f-]{36})-(\w+)\.jpg"), "isbndb"),
+)
+
+
+async def _image_at(session, path: str, transport, hc: "HardcoverAccess") -> tuple[bytes, str]:
+    for pattern, kind in _PATHS:
+        if found := pattern.fullmatch(path):
+            first, second = found.groups()
+            if kind == "open_library":
+                return await _open_library(session, int(first), second, transport)
+            fetch = _hardcover if kind == "hardcover" else _isbndb
+            return await fetch(session, uuid.UUID(first), second, hc)
+    raise _gone()
 
 
 class CoverStatus(BaseModel):
@@ -174,6 +206,20 @@ class CoverStatus(BaseModel):
     isbndb_configured: bool = False
     isbndb_asked: int = 0
     isbndb_found: int = 0
+    # The covers editions show, and those whose color has been taken
+    # (cover_colors.py).
+    covers_shown: int = 0
+    colors_taken: int = 0
+
+
+async def _shown_covers(session) -> list[str]:
+    """The address of each cover an edition shows, newest editions first:
+    the newest with a cover is the one a book's spine and list show."""
+    rows = await session.execute(
+        select(*edition_covers.COLUMNS).order_by(Edition.published_year.desc().nulls_last())
+    )
+    paths = (edition_covers.url(*row) for row in rows.all())
+    return list(dict.fromkeys(p for p in paths if p))
 
 
 async def _status(session, configured: bool, isbndb_configured: bool = False) -> CoverStatus:
@@ -199,7 +245,11 @@ async def _status(session, configured: bool, isbndb_configured: bool = False) ->
             .where(isbn)
         )
     ).one()
+    shown = await _shown_covers(session)
+    taken = await cover_colors.of(session, shown)
     return CoverStatus(
+        covers_shown=len(shown),
+        colors_taken=len(taken),
         configured=configured,
         editions=editions,
         asked=asked,
@@ -250,6 +300,35 @@ async def ask_isbndb(admin: AdminUser, session: Session, hc: Hardcover) -> Cover
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "ISBNdb didn't answer. Try again later.")
     await session.commit()
     return await _status(session, bool(hc.token), True)
+
+
+# Covers whose color is taken a press: each is one fetch from wherever the
+# cover comes from (Open Library's take 1.3-1.7 s), and the press must
+# answer inside Cloudflare's 100 s.
+COLORS_AT_ONCE = 30
+
+
+@router.post("/api/covers/colors", response_model=CoverStatus, dependencies=[SameOrigin])
+async def take_colors(
+    admin: AdminUser, session: Session, transport: Transport, hc: Hardcover
+) -> CoverStatus:
+    """Take the color of covers that haven't had theirs taken, 30 a press:
+    for the covers Cloudflare already held when colors began, which this
+    site is never asked for and so never sees (cover_colors.py)."""
+    shown = await _shown_covers(session)
+    known = await cover_colors.of(session, shown)
+    # Thirty of them at random, not the first thirty: a cover that's gone
+    # stays untaken, and thirty of those first would stop every press.
+    untaken = [p for p in shown if p not in known]
+    for path in random.sample(untaken, min(len(untaken), COLORS_AT_ONCE)):
+        try:
+            image, _ = await _image_at(session, path, transport, hc)
+        except HTTPException as exc:
+            # Gone or unanswered: the next press tries it again.
+            log.info("cover color %s: %s", path, exc.detail)
+            continue
+        await cover_colors.remember(session, path, image)
+    return await _status(session, bool(hc.token), bool(hc.isbndb_key))
 
 
 class CoverChoice(BaseModel):

@@ -2002,12 +2002,35 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         cover's, from the title, until covers get theirs (the next step).
         Not yet: the spec's "if the cook doesn't own it, say so" beside a
         result's equipment; a recipe's page says it already.
-      - [ ] Cover color; spines and the shelf; home without the live index.
+      - [x] **Cover color; spines and the shelf; home (#272).** A cover's
+        color is taken when the site serves its picture: the commonest of
+        six, from a 24 by 36 copy. It is kept by the cover's address, so an
+        ISBNdb cover's color goes only where that cover does, and
+        `--forget` deletes those too. Admin › Cover colors takes the rest,
+        30 a press. The bar beside a recipe and a book's spine use it, and
+        the drawn color where there is none yet. A spine's size comes from
+        its book's id, and its title is in dark green or ivory, whichever
+        reads better. Where neither reaches 4.6:1, the color is moved toward
+        black or white until one does: a sweep of 5,832 colors found none
+        under. Home is the band with the headline, a search that is a plain
+        form to /search, and a shelf of the 16 newest books with a recipe.
+        Under it are "Cook with what you have" and "What you get back": one
+        book's recipe a day with a page, six or more lines and its
+        equipment recorded, chosen from what someone signed out sees.
+        *Claude's choice:* the box is labelled "Recipe title" until the
+        live index can find ingredients and books (step 7 gives it the
+        spec's "Recipe, ingredient or book"). "What you get back" shows the
+        recipe's diet tags rather than which diets it fits, which the site
+        never claims. A spine is never drawn faded yet, since faded text
+        fails contrast; that comes with the shelves page.
       - [ ] The recipe page.
       - [ ] The book page.
-      - [ ] The live index and `GET /api/search/index`, on home and search.
+      - [ ] The live index and `GET /api/search/index`, on home and search;
+        then home's box is labelled "Recipe, ingredient or book".
       - [ ] Ingredient, equipment, author, saved and shelves; "Most often
-        with" and "Cooks most with".
+        with" and "Cooks most with". Shelves is drawn as `Shelf`, with
+        wanted and ordered books faded in a way that still passes contrast
+        (only the background, not the title).
       - [ ] The admin overview; a sweep of every other page.
 - [ ] **Cookbook themes: year and country.** *Ray, 2026-12-06: "two
       different features for people to track cookbook themes: year and

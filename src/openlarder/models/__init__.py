@@ -26,6 +26,7 @@ from openlarder.models.catalog import (
     TagKind,
     WebPage,
 )
+from openlarder.models.covers import CoverColor
 from openlarder.models.cuisine_suggestions import CuisineSuggestion
 from openlarder.models.dumps import Dump
 from openlarder.models.equipment import (
@@ -139,6 +140,7 @@ __all__ = [
     "Suggestion",
     "IsbndbRecord",
     "SiteSwitch",
+    "CoverColor",
     "CuisineSuggestion",
     "Tag",
     "TakedownRequest",
