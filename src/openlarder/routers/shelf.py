@@ -35,7 +35,8 @@ Private, like the larder: it isn't in the edit history, the dumps or the
 API's public reads. Shared the same way too (*Ray, 2026-11-11*): a shelf's
 owner chooses which of their household groups see it; a group's view
 members see it, its edit and admin members put books on it, take them off
-and move them. Naming, removing and sharing a shelf stay its owner's. Search
+and move them, onto that shelf or off it. Naming, removing, sharing and
+ordering a shelf stay its owner's. Search
 with your shelf counts the shelves shared with you. A book you can't see (a
 private one not shared with you) isn't shown to you on anyone's shelf.
 
@@ -407,6 +408,27 @@ async def change_shelf(
     return _one(await _seen(session, user), row.id)
 
 
+class OrderIn(BaseModel):
+    shelves: list[uuid.UUID] = Field(max_length=MAX_SHELVES)
+
+
+@router.put("/shelves", response_model=Shelves, dependencies=[SameOrigin])
+async def order_shelves(body: OrderIn, user: CurrentUser, session: Session) -> Shelves:
+    """Your shelves in the order given, every one of them: set whole, so
+    two can't share a place (*Ray, 2026-12-08*: "Shelf order"). Shelves
+    shared with you keep their owner's order, after yours."""
+    rows = {r.id: r for r in await session.scalars(select(Shelf).where(Shelf.owner_id == user.id))}
+    if len(body.shelves) != len(set(body.shelves)) or set(body.shelves) != set(rows):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Give every one of your shelves, each once: they've changed since. Reload the page.",
+        )
+    for position, shelf_id in enumerate(body.shelves):
+        rows[shelf_id].position = position
+    await session.commit()
+    return await _seen(session, user)
+
+
 @router.delete("/shelves/{shelf_id}", status_code=204, dependencies=[SameOrigin])
 async def remove_shelf(shelf_id: uuid.UUID, user: CurrentUser, session: Session) -> Response:
     """The shelf and every book on it."""
@@ -776,14 +798,12 @@ class MovedOut(BaseModel):
 async def move(shelf_id: uuid.UUID, body: Moving, user: CurrentUser, session: Session) -> MovedOut:
     """Books from one shelf to another, each as it was (had, ordered or
     wanted, and its edition): to split a shelf into the places books are.
-    Both shelves must be ones you may change, and have the same owner: a
-    book isn't given to someone else's shelf by moving it."""
+    Both shelves must be ones you may change: yours, or shared with you by
+    a group you edit for, as putting a book on one and taking it off the
+    other would be (*Ray, 2026-12-08*; #246 had one owner's shelves only).
+    Onto another owner's, the books count toward their shelves' limit."""
     source_shelf = await _editable(session, user, shelf_id)
     to = await _editable(session, user, body.to)
-    if to.owner_id != source_shelf.owner_id:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Books move between one person's shelves."
-        )
     rows = list(
         await session.scalars(
             select(ShelfBook).where(
@@ -800,6 +820,14 @@ async def move(shelf_id: uuid.UUID, body: Moving, user: CurrentUser, session: Se
             )
         )
     )
+    if to.owner_id != source_shelf.owner_id:
+        arriving = len([r for r in rows if r.source_id not in there])
+        if await _held(session, to.owner_id) + arriving > MAX_BOOKS:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"Shelves hold at most {MAX_BOOKS:,} books between them: "
+                "that shelf's owner hasn't room for these.",
+            )
     moved = 0
     for row in rows:
         if to.id == source_shelf.id:

@@ -111,6 +111,9 @@ export const renameShelf = (id: string, name: string) =>
 export const removeShelf = (id: string) => send<void>(`/api/shelf/shelves/${id}`, "DELETE");
 export const shareShelf = (id: string, groups: string[]) =>
   send<Shelf>(`/api/shelf/shelves/${id}/groups`, "PUT", { groups });
+// Your shelves in this order, every one of them.
+export const orderShelves = (ids: string[]) =>
+  send<Shelves>("/api/shelf/shelves", "PUT", { shelves: ids });
 
 // A book onto a shelf, as had, ordered or wanted, with the edition if said
 // (a wanted one takes none); with no shelf said, onto your first, made if
@@ -134,7 +137,7 @@ export interface Moved {
   moved: number;
   already: number;
 }
-// Books from one shelf to another of the same person's, each as it was.
+// Books from one shelf to another you may change, each as it was.
 export const moveBooks = (from: string, sources: string[], to: string) =>
   send<Moved>(`/api/shelf/shelves/${from}/move`, "POST", { sources, to });
 

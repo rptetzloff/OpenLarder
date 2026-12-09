@@ -2341,10 +2341,16 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         Sources list, a source that isn't a book had no box, so its cover
         sat a row higher than the books' beside it. It keeps the box's row,
         empty, and the check now fails a row whose covers aren't level.
-        - [ ] Shelves can't be put in another order yet: newest last. The
-          API takes a position; the page has no way to set it.
-        - [ ] A shelf's books move between their owner's shelves only, not
-          to someone else's, even one shared with you to change.
+        - [x] Shelves put in your order (#268). *Ray, 2026-12-08: "Shelf
+          order".* ~~Newest last; the API took a position the page had no
+          way to set~~: each of your shelves has Move up and Move down,
+          and the page sends the whole order, so two never share a place.
+          Shelves shared with you keep their owner's order, after yours.
+        - [x] ~~A shelf's books move between their owner's shelves only~~:
+          now between any you may change, yours or one shared with you to
+          change, and back (#268, *Ray, 2026-12-08*), counted toward the
+          shelf owner's 5,000 books. As putting one on and taking it off
+          would be, which an editor of the group could already do.
       - [x] Found on the way (#246): a screen reader heard "Remove" run
         into the name on the shop form's buttons. Vue drops a space that
         starts an element's text when an interpolation follows it; text
