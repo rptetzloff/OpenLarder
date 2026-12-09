@@ -2099,10 +2099,41 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         from the live index can show fewer than the index counted. Either
         the search learns ingredients' and sources' names, or the count is
         of titles.
-      - [ ] Ingredient, equipment, author, saved and shelves; "Most often
-        with" and "Cooks most with". Shelves is drawn as `Shelf`, with
-        wanted and ordered books faded in a way that still passes contrast
-        (only the background, not the title).
+      - [x] **An ingredient's page and a piece of equipment's (#276).**
+        On the band: the name, "In 212 recipes across 48 books" ("Needed
+        for", of equipment; "sources" when they aren't all books), and
+        the search with it and the shop for it. Under the band the
+        recipes are an index, not a table: the cover's color, the book,
+        and the line as written ("as listed", of a need), thirty and then
+        "Show more"; ordered top rated first, A to Z or by book, and
+        narrowed by a title's words, both by the server (`order`, `q` and
+        `limit` on `GET /api/ingredients/{id}` and
+        `/api/equipment/{id}`). Beside them: Counts as and Includes as
+        chips, Also called, what's recorded of allergens, "Most often
+        with" (`most_with`: five, each a search with the two), the
+        producers, and the notice of the Shop link's commission. A part
+        with nothing to say isn't there. On a phone those come straight
+        after the recipes; swaps, a moderator's tools and the history are
+        under both.
+        ~~One line, "Nothing it counts as, includes or is also called
+        yet.", when none of the three has anything (round 4, B10).~~ *Gone
+        with the cards, by the redesign's 3.5: "hidden when empty".*
+        *Claude's choice:* "Most often with" counts an ingredient with
+        what counts as it (butter's has unsalted butter's), leaves out
+        the page's own family and what it counts as, and doesn't count
+        an alternative on its own line ("butter or margarine"). The
+        allergens keep their heading and words, "Allergens, meat and
+        alcohol" and "Nothing recorded yet", not the drawing's "Cooking
+        for a diet" and "No common allergens", which says more than
+        crowdsourced records can. The Shop button keeps the shop's name
+        ("Shop at Instacart"), not "Shop for lemons".
+        *Limits:* an ingredient and one that counts as it can both be
+        named (cheese, and cheddar). Timed on a made-up catalog of the
+        live one's size: 33 to 57 ms for an ingredient in a tenth of the
+        recipes; not for one in half of them, nor on the live server.
+      - [ ] Author, saved and shelves; "Cooks most with". Shelves is
+        drawn as `Shelf`, with wanted and ordered books faded in a way
+        that still passes contrast (only the background, not the title).
       - [ ] The admin overview; a sweep of every other page.
 - [ ] **Cookbook themes: year and country.** *Ray, 2026-12-06: "two
       different features for people to track cookbook themes: year and

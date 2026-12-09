@@ -1,6 +1,6 @@
 // Equipment: what /api/equipment returns (routers/equipment.py).
 
-import type { Listed } from "./ingredients";
+import { type Counted, type ItemList, itemQuery, type Listed } from "./ingredients";
 
 export interface Related {
   id: string;
@@ -39,6 +39,11 @@ export interface Equipment {
   // Recipes needing exactly this; and it or anything that counts as it.
   total: number;
   family_total: number;
+  // The sources those are in, and how many of them are books.
+  sources: number;
+  books: number;
+  // What is most often needed with it, each with how many recipes need both.
+  most_with: Counted[];
   // What a Shop link searches a kitchen shop for, when it isn't the name.
   shopping_term: string | null;
 }
@@ -63,15 +68,8 @@ export async function listEquipment(
 
 // null: there's none with this id. under: list the recipes needing
 // anything that counts as it too.
-export async function fetchEquipment(
-  id: string,
-  offset = 0,
-  under = false,
-): Promise<Equipment | null> {
-  const query = new URLSearchParams();
-  if (offset) query.set("offset", String(offset));
-  if (under) query.set("under", "true");
-  const res = await fetch(`/api/equipment/${id}?${query}`);
+export async function fetchEquipment(id: string, list: ItemList = {}): Promise<Equipment | null> {
+  const res = await fetch(`/api/equipment/${id}?${itemQuery(list)}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error("This equipment couldn't be loaded.");
   return res.json();

@@ -34,6 +34,12 @@ export interface Ingredient {
   listed_total: number;
   // Recipes using it or anything under it, as search counts them.
   family_total: number;
+  // The sources those are in, and how many of them are books.
+  sources: number;
+  books: number;
+  // The ingredients most often in a recipe with it, each with how many
+  // recipes use both.
+  most_with: Counted[];
   // What can stand in for it.
   swaps: Swap[];
   // What a Shop link searches a grocer for, when it isn't the name.
@@ -137,16 +143,52 @@ export async function ingredientsNamed(names: string[]): Promise<IngredientSumma
   return ((await res.json()) as IngredientList).ingredients;
 }
 
-// under: list the recipes using anything under it too.
-export async function fetchIngredient(
-  id: string,
-  offset = 0,
-  under = false,
-): Promise<Ingredient | null> {
+// Something a list of recipes has, and how many of them have it.
+export interface Counted {
+  id: string;
+  name: string;
+  recipes: number;
+}
+
+// How an ingredient's or a piece of equipment's recipes are ordered: the
+// rated ones first, A to Z, or by book.
+export type ItemOrder = "rated" | "title" | "book";
+
+// Which of its recipes a page asks for: from where in the list, how many,
+// in what order, and with what words in their titles. under: the recipes
+// using anything under it too.
+export interface ItemList {
+  offset?: number;
+  limit?: number;
+  under?: boolean;
+  order?: ItemOrder;
+  q?: string;
+}
+
+export function itemQuery(list: ItemList): URLSearchParams {
   const query = new URLSearchParams();
-  if (offset) query.set("offset", String(offset));
-  if (under) query.set("under", "true");
-  const res = await fetch(`/api/ingredients/${id}?${query}`);
+  if (list.offset) query.set("offset", String(list.offset));
+  if (list.limit) query.set("limit", String(list.limit));
+  if (list.under) query.set("under", "true");
+  if (list.order) query.set("order", list.order);
+  if (list.q?.trim()) query.set("q", list.q.trim());
+  return query;
+}
+
+// "In 212 recipes across 48 books", for the band of an ingredient's page
+// and, with "Needed for", a piece of equipment's. Sources that aren't all
+// books are sources.
+export function acrossSources(recipes: number, sources: number, books: number): string {
+  const all = books === sources;
+  const what = sources === 1 ? (all ? "book" : "source") : all ? "books" : "sources";
+  return (
+    `${recipes.toLocaleString()} ${recipes === 1 ? "recipe" : "recipes"} ` +
+    `${sources === 1 ? "in" : "across"} ${sources.toLocaleString()} ${what}`
+  );
+}
+
+export async function fetchIngredient(id: string, list: ItemList = {}): Promise<Ingredient | null> {
+  const res = await fetch(`/api/ingredients/${id}?${itemQuery(list)}`);
   if (res.status === 404 || res.status === 422) return null;
   if (!res.ok) throw new Error("This ingredient couldn't be loaded.");
   return res.json();

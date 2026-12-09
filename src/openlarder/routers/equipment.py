@@ -6,8 +6,10 @@ can be recorded as needing, the most needed first; what any kitchen has
 be narrowed by name, or by another name, as someone types.
 
 A thing's page lists the recipes that need it, or anything that counts as
-it, each with how the need reads there. Every count is of the recipes the
-viewer can see. A thing a recipe's form brought in is seen with a recipe
+it, each with how the need reads there; ordered and narrowed as an
+ingredient's are, with how many sources they are in and what is most often
+needed with it (routers/ingredients.py, whose page this one mirrors). Every
+count is of the recipes the viewer can see. A thing a recipe's form brought in is seen with a recipe
 that needs it (visibility.equipment_seen_by).
 
 A need is checked as an ingredient line is (POST /api/equipment/check
@@ -28,7 +30,8 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import ColumnElement, exists, func, select
+from sqlalchemy import ColumnElement, exists, func, select, true
+from sqlalchemy.orm import aliased
 
 from openlarder import equipment, needs, shops, visibility
 from openlarder.auth import CurrentUser, ModeratorUser, SameOrigin, Viewer
@@ -40,7 +43,16 @@ from openlarder.models import (
     EquipmentOption,
     Recipe,
 )
-from openlarder.routers.ingredients import UsedBy, contains_pattern, recipes_where
+from openlarder.routers.ingredients import (
+    MOST_WITH,
+    Counted,
+    Order,
+    UsedBy,
+    across,
+    contains_pattern,
+    recipes_where,
+    titled,
+)
 
 router = APIRouter(prefix="/api/equipment", tags=["equipment"])
 
@@ -89,13 +101,20 @@ class EquipmentOut(BaseModel):
     includes: list[Related]
     # A page of the recipes that need it, each with how the need reads
     # (line): those needing exactly this, or with under, anything that
-    # counts as it too. And how many that list holds in all.
+    # counts as it too. And how many that list holds in all, of those
+    # whose title has the words asked for.
     recipes: list[UsedBy] = []
     listed_total: int = 0
     # Recipes recorded as needing exactly this.
     total: int
     # Recipes needing it or anything that counts as it.
     family_total: int
+    # The sources those are in, and how many of them are books.
+    sources: int = 0
+    books: int = 0
+    # What is most often needed by a recipe that needs it or anything that
+    # counts as it, each with how many. Not what only stands in for it.
+    most_with: list[Counted] = []
     # What a Shop link searches a kitchen shop for, when it isn't the name.
     shopping_term: str | None = None
 
@@ -205,7 +224,9 @@ async def as_signed_out(session, equipment_id: uuid.UUID) -> EquipmentOut | None
     None when they don't: what the server may write into a page before the
     browser does (pages.py)."""
     try:
-        return await get_equipment(equipment_id, session, None, offset=0, under=True)
+        return await get_equipment(
+            equipment_id, session, None, offset=0, under=True, order="rated", q="", limit=PAGE
+        )
     except HTTPException as refused:
         if refused.status_code != status.HTTP_404_NOT_FOUND:
             raise
@@ -220,6 +241,10 @@ async def get_equipment(
     offset: int = Query(0, ge=0),
     # List the recipes needing anything that counts as it too.
     under: bool = False,
+    order: Order = "rated",
+    # Only the recipes whose title has these words, as typed.
+    q: str = Query("", max_length=200),
+    limit: int = Query(PAGE, ge=1, le=PAGE),
 ) -> EquipmentOut:
     thing = await session.scalar(
         select(Equipment).where(Equipment.id == equipment_id, visibility.equipment_seen_by(viewer))
@@ -268,7 +293,18 @@ async def get_equipment(
         session,
         Recipe.id.in_(select(EquipmentOption.recipe_id).where(named)),
         visibility.recipes_seen_by(viewer),
+        *titled(" ".join(q.split())),
         offset=offset,
+        limit=limit,
+        by_rating=order == "rated",
+        a_to_z=order == "title",
+    )
+    sources, books = await across(
+        session,
+        select(EquipmentOption.recipe_id).where(
+            EquipmentOption.equipment_id.in_(equipment.family(equipment_id))
+        ),
+        viewer,
     )
     # Each listed recipe's need of it, as it reads: the first, if several.
     met = set(
@@ -299,8 +335,46 @@ async def get_equipment(
         includes=includes,
         total=total or 0,
         family_total=family_total or 0,
+        sources=sources,
+        books=books,
+        most_with=await _most_with(session, equipment_id, viewer),
         shopping_term=thing.shopping_term,
     )
+
+
+async def _most_with(session: Session, equipment_id: uuid.UUID, viewer) -> list[Counted]:
+    """What is most often needed by a recipe that needs this or anything
+    that counts as it, among the recipes the viewer can see: an
+    ingredient's "Most often with" (routers/ingredients.py), for equipment.
+    Each is counted with what counts as it, as a search for it counts, and
+    what this one counts as, and what counts as this, are left out; so is
+    what only stands in for it in a need ("stand mixer or hand mixer"),
+    which a search for the two does find."""
+    own = equipment.family(equipment_id, name="with_own")
+    above = equipment.ancestry(equipment_id, name="with_above")
+    # Every thing with each one that counts as it: (root, id).
+    under = equipment.rooted_family(true(), name="with_under")
+    it = aliased(EquipmentOption)
+    n = func.count(func.distinct(EquipmentOption.recipe_id))
+    rows = await session.execute(
+        select(Equipment.id, Equipment.name, n)
+        .join(under, under.c.root == Equipment.id)
+        .join(EquipmentOption, EquipmentOption.equipment_id == under.c.id)
+        .where(
+            EquipmentOption.recipe_id.in_(select(it.recipe_id).where(it.equipment_id.in_(own))),
+            EquipmentOption.recipe_equipment_id.not_in(
+                select(it.recipe_equipment_id).where(it.equipment_id.in_(own))
+            ),
+            visibility.needs_seen_by(viewer),
+            # What counts as it needs no leaving out: every need naming one
+            # of those is a need of its own, left out above.
+            Equipment.id.not_in(above),
+        )
+        .group_by(Equipment.id, Equipment.name)
+        .order_by(n.desc(), func.lower(Equipment.name), Equipment.id)
+        .limit(MOST_WITH)
+    )
+    return [Counted(id=i, name=name, recipes=count) for i, name, count in rows]
 
 
 # Checking needs as they're typed

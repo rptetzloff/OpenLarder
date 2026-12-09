@@ -1457,95 +1457,162 @@ main > :is(article, section):has(> .page-band) {
   border-top: 1px solid var(--line);
 }
 
-/* An ingredient's page and an author's. */
-.ingredient-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.75rem 1.5rem;
-}
-/* An ingredient's page: search with it, and shop for it (grocery.ts). */
-.ingredient-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-}
-.ingredient-cards {
+/* A page of two columns under its band (a source's, an ingredient's, a
+   piece of equipment's): a list of recipes, and what's beside it. They
+   were the book page's own until the others were drawn the same way
+   (Ray's redesign spec, 2026-12-08, its 3.4 and 3.5). */
+/* Under the band: the recipes, and what's beside them. */
+.source-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
-  margin-top: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
 }
-.ingredient-cards > div {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.no-relations {
-  margin: 1.25rem 0 0;
-}
-/* The recipes using it, as a table: each column has its share (Ray's round
-   5 list, 2a). Left to the browser, and with any word free to break, the
-   book's column was given 71px of an 820px screen and a title ran down six
-   lines of it, while the recipe's took 491px. */
-.uses-table {
-  table-layout: fixed;
-}
-.uses-table th {
-  box-sizing: border-box;
-}
-.uses-table th:nth-child(1) {
-  width: 43%;
-}
-.uses-table th:nth-child(2) {
-  width: 29%;
-}
-/* 7.5rem, not the list's 5.5rem: with its padding off, that left 64px for
-   "p. 22 · 4.5 of 5 spoons", which is four lines of it. The line as
-   written has the rest: 118px on the narrowest screen that shows a table. */
-.uses-table th:nth-child(3) {
-  width: 7.5rem;
-}
-.uses-table td:first-child {
-  white-space: normal;
-}
-@media (max-width: 56rem) {
-  /* A recipe using it: its title, then one line of which book and where
-     (Ray's round 4 list, B10); and so up to 56rem, where four columns
-     are still too many (round 5, 2a). */
-  .uses-table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 0.75rem;
-  }
-  .uses-table td,
-  .uses-table td:first-child {
-    grid-column: 1 / -1;
-  }
-  .uses-table td.uses-source {
-    grid-column: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .uses-table td.uses-where {
-    grid-column: 2;
-    white-space: nowrap;
-  }
-  .uses-table td.lines.same {
-    display: none;
+@media (min-width: 56rem) {
+  .source-layout:not(.no-aside) {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    gap: 3.5rem;
   }
 }
-.ingredient-cards h2 {
-  margin: 0 0 0.25rem;
+.source-main {
+  min-width: 0;
+}
+/* A list of recipes: a count, how they're ordered, and a rule under both. */
+.recipes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid var(--fg);
+}
+.recipes-head h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+.recipes-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+.order-label {
   color: var(--muted);
-  font-size: 0.875rem;
+}
+.recipes-controls :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 40rem) {
+  .recipes-controls,
+  .recipes-controls input {
+    flex: 1 1 100%;
+  }
+}
+.recipes-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+}
+.recipes-foot p {
+  margin: 0;
+}
+/* Beside the recipes: its parts under one another, a rule between them. */
+.source-aside {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+  min-width: 0;
+}
+.source-aside > * {
+  margin: 0;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--line);
+}
+.source-aside > :first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.source-aside h2 {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-lg);
+}
+.source-aside section > p {
+  margin: 0.25rem 0 0;
+}
+/* What it asks for: a row a thing, dots, and how many recipes. */
+.asks-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.asks-rows li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+}
+.asks-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.asks-rows a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--fg);
+  text-decoration: none;
+}
+.asks-rows a:hover,
+.asks-rows a:focus-visible {
+  text-decoration: underline;
+}
+.asks-dots {
+  flex: 1 1 1.5rem;
+  min-width: 1rem;
+  margin-top: 0.5em;
+  border-bottom: 2px dotted var(--leader);
+}
+.asks-count {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* An ingredient's page and a piece of equipment's: their recipes, an
+   index under the count. */
+.item-recipes .index-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item-recipes .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+}
+/* Chips on the page (what it counts as, what it includes): filled, with no
+   edge, where the band's are an outline. */
+.band-chips.on-page {
+  margin: 0;
+}
+.band-chips.on-page .band-chip {
+  border-color: transparent;
+  background: var(--chip);
   font-weight: 600;
 }
-.ingredient-cards p {
-  margin: 0;
+.source-aside .commission {
+  font-size: var(--text-sm);
+}
+/* What's under both columns (swaps, a moderator's tools, the history): as
+   wide as a form reads, not the page. */
+.item-more {
+  max-width: 48rem;
 }
 .recipe-table a.strong {
   font-weight: 600;
