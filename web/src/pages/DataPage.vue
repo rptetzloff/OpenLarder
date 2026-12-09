@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { onMounted, ref } from "vue";
 import { type Dumps, listDumps, size } from "../dumps";
 import { siteOpen } from "../siteOpen";
@@ -21,7 +22,7 @@ onMounted(async () => {
 
 <template>
   <article>
-    <h1>Open data</h1>
+    <PageBand><h1>Open data</h1></PageBand>
     <p>
       OpenLarder's catalog is open data: every source, recipe, page and ingredient name anyone can
       see here, and each recipe's average rating, free to download and reuse. It's built fresh

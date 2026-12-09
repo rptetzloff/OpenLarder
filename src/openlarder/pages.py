@@ -270,8 +270,8 @@ def _by(credits) -> str:
 def _summary(crumbs: list[str], *parts: str) -> str:
     """The summary in the page's own frame, so it sits where the page will.
     A list's page has no trail: it is the top of one. The trail stops at the
-    page's parent, as the page's does (Crumbs.vue): its own name is the
-    heading under it."""
+    page's parent, as the page's link back does (PageBand.vue, which shows
+    only the parent): its own name is the heading under it."""
     trail = f'<nav aria-label="Breadcrumb">{" / ".join(crumbs)}</nav>' if crumbs else ""
     return f'<main><article class="wide">{trail}{"".join(parts)}</article></main>'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import type { Me } from "../me";
@@ -58,14 +58,13 @@ watch(allowed, (yes) => yes && !reports.value && load(), { immediate: true });
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/reports" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Reports</h1>
       <p class="muted">
         Problems people have reported with recipes, sources, ingredients, equipment and
         authors, oldest first.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_edit" class="status">This is for moderators.</p>
     <template v-else>
       <div class="kind-filter" role="group" aria-label="Show">

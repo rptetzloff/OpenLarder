@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { onMounted, ref, watch } from "vue";
 import { type IngredientSummary, listIngredients } from "../ingredients";
 
@@ -63,13 +64,13 @@ onMounted(() => load());
 
 <template>
   <article class="wide ingredients-page">
-    <div class="list-head">
+    <PageBand>
       <h1>Ingredients</h1>
       <p class="muted">
         Every ingredient the indexed recipes use. Open one to see the recipes that use it, or
         <a href="/search">search with what you have</a>.
       </p>
-    </div>
+    </PageBand>
 
     <div class="list-tools">
       <div class="list-find">

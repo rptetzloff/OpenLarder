@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import DietAvoids from "../components/DietAvoids.vue";
@@ -347,10 +348,10 @@ async function archiveAll() {
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin" />
   <article class="wide admin-page">
-    <div class="list-head">
+    <PageBand>
       <h1>Admin</h1>
       <p class="muted">Keeping the catalog in order: what's been flagged or suggested, and imports.</p>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_edit" class="status">This is for moderators.</p>
     <template v-else>
       <p v-if="!counted" class="status">Loading…</p>

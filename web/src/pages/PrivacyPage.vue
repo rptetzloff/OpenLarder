@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { onMounted, ref } from "vue";
 
 // Where page views are counted, if they are (analytics.py, /api/site).
@@ -27,8 +28,10 @@ document.title = "Privacy policy · OpenLarder";
 
 <template>
   <article>
-    <h1>Privacy policy</h1>
-    <p class="updated">Last updated December 6, 2026</p>
+    <PageBand>
+      <h1>Privacy policy</h1>
+      <p class="updated">Last updated December 6, 2026</p>
+    </PageBand>
 
     <p>
       OpenLarder is a free, open index of the recipes in cookbooks, run by Ray Tetzloff as an

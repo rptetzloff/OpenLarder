@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 // Cuisines, for moderators (*Ray, 2026-12-06: each cuisine names its
 // countries, set by moderators; a regional one several*): the countries a
 // book tagged with each goes on, on a map of someone's cookbooks. Added by a
@@ -75,14 +75,13 @@ function remove(c: Cuisine, country: Country) {
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/cuisines" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Cuisines</h1>
       <p class="muted">
         The countries each cuisine is from. A cookbook tagged with a cuisine goes on each of its
         countries, on a map of someone's cookbooks.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!allowed" class="status">This is for moderators.</p>
     <template v-else>
       <p v-if="failed" role="alert">The cuisines couldn't be loaded. Try reloading the page.</p>

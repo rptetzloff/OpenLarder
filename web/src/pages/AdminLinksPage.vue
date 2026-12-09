@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import { DATA_TYPES, type Food } from "../ingredients";
@@ -127,14 +127,13 @@ watch(show, () => {
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/links" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Ingredient links</h1>
       <p class="muted">
         The USDA FoodData Central food and the Wikidata item each ingredient is probably the same
         as, the most used first.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_edit" class="status">This is for moderators.</p>
     <template v-else>
       <div class="links-tools">

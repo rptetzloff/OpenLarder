@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 // The content rules here are SCOPING.md's, in plain words. SCOPING says
 // they and the allergen wording are reviewed by a lawyer; until then this is
 // an accurate account of how the site works, not legal advice.
@@ -26,8 +27,10 @@ onMounted(async () => {
 
 <template>
   <article>
-    <h1>Terms of service</h1>
-    <p class="updated">Last updated December 6, 2026</p>
+    <PageBand>
+      <h1>Terms of service</h1>
+      <p class="updated">Last updated December 6, 2026</p>
+    </PageBand>
 
     <p>
       OpenLarder is a free, open index of the recipes in cookbooks: which book, which page, and

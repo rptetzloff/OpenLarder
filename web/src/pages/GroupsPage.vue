@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { onMounted, ref } from "vue";
 import { type GroupSummary, listGroups, makeGroup, ROLE_NAMES } from "../groups";
@@ -33,14 +34,14 @@ async function make() {
 
 <template>
   <article class="wide">
-    <div class="list-head">
+    <PageBand>
       <h1>Groups</h1>
       <p class="muted">
         A group is your household, or anyone you share family recipes with. Invite people to it,
         then share private family collections with it from each collection's page. Joining a group
         shares nothing by itself.
       </p>
-    </div>
+    </PageBand>
     <p v-if="user === null" class="status"><SignInLink /> to see yours.</p>
     <template v-else-if="user">
       <div class="add-panels">

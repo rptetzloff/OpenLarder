@@ -259,8 +259,8 @@ const BUY_BY_FORMAT = `(() => {
 // page works folded under it. Closed where there's something on the page;
 // open where there's nothing, which is when it's wanted.
 const HOW_FOLDED = (open) => `(() => {
-  const intro = document.querySelector("main .list-head p");
-  const how = document.querySelector("main .list-head + details.how");
+  const intro = document.querySelector("main .page-band .band-title > p");
+  const how = document.querySelector("main .page-band + details.how");
   if (!intro) return "The page has no sentence under its heading";
   if (!how) return "The page has no “How this works” under its heading";
   const words = intro.textContent.trim();
@@ -1011,7 +1011,7 @@ const ACCEPT_CAPITALS = `(() => {
 const ISBNDB_SHOWN = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
   if (words(document.querySelector("h1")) !== "Shown from ISBNdb") return "The book's heading is “" + words(document.querySelector("h1")) + "”, not ISBNdb's title";
-  const sub = words(document.querySelector(".source-about .subtitle"));
+  const sub = words(document.querySelector(".page-band .subtitle"));
   if (!sub.endsWith("and Other Bakes")) return "The book's subtitle is “" + sub + "”, not ISBNdb's";
   if (!document.title.startsWith("Shown from ISBNdb · ")) return "The tab says “" + document.title + "”";
   const facts = [...document.querySelectorAll(".edition-facts > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));

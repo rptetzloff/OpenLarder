@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import SourceCover from "../components/SourceCover.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
@@ -314,15 +315,13 @@ async function add(into: string | null = null) {
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" />
   <article class="wide sources-page">
-    <div class="list-head">
-      <div>
-        <h1>Sources</h1>
-        <p class="muted">
-          Cookbooks, websites, magazines, shows and more, with the recipes indexed from them.
-          <a href="/authors">Browse by author</a>
-        </p>
-      </div>
-    </div>
+    <PageBand>
+      <h1>Sources</h1>
+      <p class="muted">
+        Cookbooks, websites, magazines, shows and more, with the recipes indexed from them.
+        <a href="/authors">Browse by author</a>
+      </p>
+    </PageBand>
 
     <!-- Four ways to add one are four rows of buttons on a phone, above the
          search box: there they're behind one button (Ray's round 4 list, B9,

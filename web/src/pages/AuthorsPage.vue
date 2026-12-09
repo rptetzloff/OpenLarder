@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { onMounted, ref, watch } from "vue";
 import { type AuthorListed, listAuthors } from "../authors";
 
@@ -75,13 +76,13 @@ const KINDS: { value: Kind | null; label: string }[] = [
 
 <template>
   <article class="wide authors-page">
-    <div class="list-head">
+    <PageBand>
       <h1>Authors</h1>
       <p class="muted">
         Everyone credited on a source: authors, editors, photographers, test kitchens. Open one to
         see their sources, or <a href="/sources">browse the sources</a>.
       </p>
-    </div>
+    </PageBand>
 
     <div class="list-tools">
       <div class="list-find">

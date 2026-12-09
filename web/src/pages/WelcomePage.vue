@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { watchEffect } from "vue";
 import NameForm from "../components/NameForm.vue";
 import type { Me } from "../me";
@@ -20,7 +21,7 @@ const carryOn = () => (location.href = "/api/auth/continue");
 
 <template>
   <article v-if="user && !user.display_name" class="welcome">
-    <h1>Welcome to OpenLarder</h1>
+    <PageBand><h1>Welcome to OpenLarder</h1></PageBand>
     <p>Pick the name OpenLarder shows for you. You can change it later on your account page.</p>
     <NameForm :initial="user.suggested_name ?? ''" submit-label="Continue" @saved="carryOn">
       <div class="what-for">

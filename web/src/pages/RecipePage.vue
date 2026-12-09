@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { arrange } from "../shops";
 import GrocerChooser from "../components/GrocerChooser.vue";
 import KitchenShopChooser from "../components/KitchenShopChooser.vue";
@@ -261,15 +261,16 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
     <p v-else-if="failed" role="alert">This recipe couldn't be loaded. Try reloading the page.</p>
     <p v-else-if="!recipe" class="status">Loading…</p>
     <template v-else>
-      <Crumbs
+      <PageBand
         :trail="[
           { href: '/sources', label: 'Sources' },
           { href: `/sources/${recipe.source.id}`, label: recipe.source.title },
         ]"
-      />
+      >
+        <h1>{{ recipe.title }}</h1>
+      </PageBand>
 
       <div class="recipe-title">
-        <h1>{{ recipe.title }}</h1>
         <ReviewNotice :review="recipe.review" :note="recipe.review_note" what="recipe" />
         <span v-if="recipe.used_in.length" class="badge">Component recipe</span>
       </div>

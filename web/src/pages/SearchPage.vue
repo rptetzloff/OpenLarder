@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import { dropLastOn } from "../chips";
 import CoverThumb from "../components/CoverThumb.vue";
 import EquipmentListsPicker from "../components/EquipmentListsPicker.vue";
@@ -714,8 +715,9 @@ const anyBooks = computed(
 
 <template>
   <article class="wide search-page">
-    <!-- The bar says what the page is; the heading is for whoever goes by headings. -->
-    <h1 class="visually-hidden">Search</h1>
+    <!-- The band, as every page has (Ray's redesign spec, 2026-12-08). The
+         search box moves onto it with the results' redesign, its step 3. -->
+    <PageBand><h1>Search</h1></PageBand>
 
     <form id="search-form" class="search-form" role="search" @submit.prevent="submit">
       <div class="search-bar">

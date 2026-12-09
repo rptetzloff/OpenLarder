@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import type { Me } from "../me";
@@ -35,13 +35,12 @@ watch(allowed, (yes) => yes && !page.value && load(), { immediate: true });
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/clicks" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Buy-link clicks</h1>
       <p class="muted">
         Clicks on the shops' buy links, counted on the way through; nothing about who clicked.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!user?.may_run" class="status">This is for administrators.</p>
     <template v-else>
       <div class="kind-filter" role="group" aria-label="Over">

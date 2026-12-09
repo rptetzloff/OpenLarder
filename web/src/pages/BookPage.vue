@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AdminBand from "../components/AdminBand.vue";
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import BookCovers from "../components/BookCovers.vue";
 import BookMerge from "../components/BookMerge.vue";
 import BookSplit from "../components/BookSplit.vue";
@@ -318,12 +318,16 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
         <a href="/admin/flags">Flagged recipes</a>
       </AdminBand>
 
-      <Crumbs
+      <PageBand
         :trail="[
           { href: '/sources', label: 'Sources' },
           { href: `/sources?kind=${book.kind}`, label: kindPlural(book.kind) },
         ]"
-      />
+      >
+        <p class="kind">{{ KIND_NAMES[book.kind] }}</p>
+        <h1>{{ heading.title }}</h1>
+        <p v-if="heading.subtitle" class="subtitle">{{ heading.subtitle }}</p>
+      </PageBand>
 
       <div class="source-head">
         <img v-if="cover" :src="cover" :alt="`Cover of ${heading.title}`" class="source-cover" />
@@ -334,9 +338,6 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
           :byline="[...credits.map((c) => c.name), ...(book.isbndb_authors ?? [])].join(', ')"
         />
         <div class="source-about">
-          <p class="kind">{{ KIND_NAMES[book.kind] }}</p>
-          <h1>{{ heading.title }}</h1>
-          <p v-if="heading.subtitle" class="subtitle">{{ heading.subtitle }}</p>
           <ReviewNotice :review="book.review" :note="book.review_note" :what="KIND_NAMES[book.kind]" />
           <p v-if="proposed" class="status" role="status">
             Thanks: your suggestion is with the moderators.

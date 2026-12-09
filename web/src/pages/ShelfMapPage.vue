@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 // Your cookbooks on a map (*Ray, 2026-12-06: "so they can see all their
 // cookbooks that have cuisine from a country"; asked: a shaded world map,
 // tap a country, the books they have*). Each country is shaded by how many
@@ -17,7 +18,6 @@
 // someone who sees more than one.
 import { computed, nextTick, ref, watch } from "vue";
 import type { BookSummary } from "../books";
-import Crumbs from "../components/Crumbs.vue";
 import ShelfPicker from "../components/ShelfPicker.vue";
 import SignInLink from "../components/SignInLink.vue";
 import type { Me } from "../me";
@@ -98,14 +98,13 @@ function tapped(e: MouseEvent) {
 
 <template>
   <article class="wide shelf-map-page">
-    <Crumbs :trail="[{ href: '/shelf', label: 'Your shelves' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/shelf', label: 'Your shelves' }]">
       <h1>Your cookbooks on a map</h1>
       <p class="muted">
         Each book you have, on your shelves and those shared with you, goes on the countries of its cuisines: an Italian book on Italy, a
         Mediterranean one on eleven countries. Tap a country to see its books.
       </p>
-    </div>
+    </PageBand>
     <p v-if="user === null" class="status"><SignInLink /> to see your cookbooks on a map.</p>
     <template v-else-if="user">
       <ShelfPicker

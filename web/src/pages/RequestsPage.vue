@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBand from "../components/PageBand.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
 import type { Me } from "../me";
@@ -94,7 +95,7 @@ function turnDown(r: BookRequest) {
 
 <template>
   <article class="wide">
-    <div class="list-head">
+    <PageBand>
       <h1>Requests</h1>
       <p class="muted">
         Ask for a cookbook, or another source, to be indexed. If someone asked for it already,
@@ -102,7 +103,7 @@ function turnDown(r: BookRequest) {
         sooner; a claim with nothing done for 30 days is open again; each recipe added to the book
         keeps a claim alive. A request is done when someone marks the book finished.
       </p>
-    </div>
+    </PageBand>
 
     <section class="tool-panel request-ask" aria-labelledby="ask-title">
       <h2 id="ask-title">Ask for a book</h2>

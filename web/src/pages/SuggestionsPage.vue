@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Crumbs from "../components/Crumbs.vue";
+import PageBand from "../components/PageBand.vue";
 import SignInLink from "../components/SignInLink.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
@@ -223,15 +223,14 @@ watch(allowed, (yes) => {
 <template>
   <AdminBar v-if="user?.may_edit" :user="user" current="/admin/suggestions" />
   <article class="wide">
-    <Crumbs :trail="[{ href: '/admin', label: 'Admin' }]" />
-    <div class="list-head">
+    <PageBand :trail="[{ href: '/admin', label: 'Admin' }]">
       <h1>Suggestions</h1>
       <p class="muted">
         A local model compared ingredients that look alike, and read recipes for the tags they
         could have, and suggests what to do. Rules read names and titles, and suggest allergens,
         title fixes, equipment and which ingredients count as another.
       </p>
-    </div>
+    </PageBand>
     <p v-if="!user" class="status"><SignInLink /> to see suggestions.</p>
     <p v-else-if="!allowed" class="status">This is for moderators.</p>
     <template v-else>

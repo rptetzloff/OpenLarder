@@ -368,6 +368,34 @@ onMounted(async () => {
   --map-some: #46705a;
   --map-many: #2e4a3b;
   --map-disputed: #7a7765;
+  /* The new look (Ray's redesign spec, 2026-12-08): the green band at the
+     top of every page, and the index row's page numbers and dots. Measured,
+     light then dark (test_colour_tokens.py checks each):
+     --on-band on --band 9.01, 10.83; --on-band-muted 7.42, 7.74;
+     --band-accent 5.32, 6.92 (links, the focus ring and the main button on
+     the band); --on-band-accent on --band-accent 7.34, 9.17, on
+     --band-accent-hover 8.57, 10.72; --page-number on --bg 4.59, 6.56, on
+     --surface 4.95, 5.78; --fg on --field-on-band 9.01, 14.36; --fg on
+     --mark 7.73, 7.18; --bar-on on --bar-off 6.38, 7.45.
+     Three of the spec's pairs fell short, so the band uses others: the
+     focus ring (--focus on --band, 1.96 light) is --band-accent there; an
+     edge on the band (--border, 2.69 light) is --on-band-muted; and a dark
+     field on the band (1.33 against it) is outlined in --on-band-muted,
+     not the spec's --border, for one rule in both themes. The dots are
+     decoration, exempt, and kept visible: 1.65, 2.59 on --bg. */
+  --band: #2e4a3b;
+  --on-band: #faf6ec;
+  --on-band-muted: #dce3d8;
+  --band-accent: #e8b866;
+  --band-accent-hover: #f0c987;
+  --on-band-accent: #1f3329;
+  --page-number: #b5532c;
+  --leader: #c9c2ae;
+  --shelf: #e8b866;
+  --bar-on: #2e4a3b;
+  --bar-off: #d8d1be;
+  --field-on-band: #faf6ec;
+  --mark: #f3e4c2;
   /* Sizes and corners (Ray's cleanup pass, 2026-11-11): used by what
      that pass touches, the rest as each page is. Phones end at 40rem,
      tablets at 56rem; media queries can't read variables. */
@@ -376,6 +404,10 @@ onMounted(async () => {
   --text-md: 1rem;
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
+  --text-2xl: 1.625rem; /* section headings */
+  --text-3xl: 2.125rem; /* page titles on phones */
+  --text-4xl: 3.25rem; /* page titles on desktop */
+  --text-5xl: 3.875rem; /* home's headline on desktop */
   --radius-sm: 4px;
   --radius: 8px;
   --radius-lg: 12px;
@@ -408,6 +440,20 @@ onMounted(async () => {
   --map-some: #c99d4f;
   --map-many: #e8b866;
   --map-disputed: #7d9384;
+  --band: #24372d;
+  --on-band: #f2ede0;
+  --on-band-muted: #c3cdc4;
+  --band-accent: #e8b866;
+  --band-accent-hover: #f0c987;
+  --on-band-accent: #14201a;
+  --page-number: #e58b63;
+  --leader: #4a6455;
+  --shelf: #e8b866;
+  --bar-on: #f2ede0;
+  --bar-off: #3a5044;
+  --field-on-band: #14201a;
+  /* The spec's rgba(232, 184, 102, 0.3) laid on --bg: the test reads hex. */
+  --mark: #534e31;
 }
 :focus-visible {
   outline: 2px solid var(--focus);
@@ -477,11 +523,6 @@ main .numeric {
   margin: 0 auto;
   padding: 0.75rem 1.5rem;
 }
-/* One logo per theme; the other is hidden. */
-:root[data-theme="dark"] .brand .for-light,
-:root:not([data-theme="dark"]) .brand .for-dark {
-  display: none !important;
-}
 .theme-choice {
   display: inline-flex;
   align-items: center;
@@ -532,7 +573,7 @@ main > article.wide {
 /* A phone has less to give to the space round a page (Ray's round 4 list,
    B3, 2026-11-14: an admin page's first thing to act on was one to two
    screens down). The rules that go with this one are each after the rule
-   they tighten: .crumbs, .list-head h1, .section-title and .tool-panel. */
+   they tighten: .page-band, .section-title and .tool-panel. */
 @media (max-width: 40rem) {
   main > article.wide {
     padding: 1rem 1rem 0;
@@ -858,41 +899,124 @@ a.secondary.small::after {
   font-weight: 700;
   text-decoration: none;
 }
-.crumbs {
+/* The band at the top of every page (PageBand.vue; Ray's redesign spec,
+   2026-12-08). It is the width of its page's column. Its green reaches the
+   screen's edges by a border image drawn outside its box, which never makes
+   a page scroll: a band 100vw wide would be wider than the page wherever
+   there's a scrollbar, by the scrollbar. Not a shadow cut off by a
+   clip-path, which would cut off a list hanging from a box on the band too.
+
+   What's in it is set in the band's colors by renaming the page's: a line,
+   a link or a button inside reads --fg and gets --on-band. A box keeps the
+   page's own, through --page-fg and --page-muted, set on <main> where they
+   are still the page's. */
+main {
+  --page-fg: var(--fg);
+  --page-muted: var(--muted);
+}
+main > :is(article, section):has(> .page-band) {
+  padding-top: 0;
+}
+.page-band {
+  --fg: var(--on-band);
+  --muted: var(--on-band-muted);
+  --link: var(--band-accent);
+  --focus: var(--band-accent);
+  --border: var(--on-band-muted);
+  --accent: var(--band-accent);
+  --accent-hover: var(--band-accent-hover);
+  --on-accent: var(--on-band-accent);
+  margin-bottom: 1.5rem;
+  padding: 1.5rem 0 1.75rem;
+  background: var(--band);
+  border-image: linear-gradient(var(--band) 0 0) fill 0 / / 0 100vmax;
+  color: var(--fg);
+}
+.page-band :where(input, select, textarea) {
+  --fg: var(--page-fg);
+  --muted: var(--page-muted);
+}
+.page-band a:not(.primary, .secondary) {
+  color: var(--link);
+}
+.page-band :is(button, a).secondary,
+.page-band :is(button, a).secondary:hover {
+  background: transparent;
+}
+.page-band :is(button, a).secondary:hover {
+  border-color: var(--fg);
+}
+.band-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
-  margin-bottom: 1.5rem;
-  color: var(--muted);
-  font-size: 0.875rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
 }
-/* On a phone only the page's parent shows, as one link back to it, on one
-   line (Ray's round 5 list, item 4, 2026-11-15: "‹ Fiery Ferments"; the
-   trail had been two or three lines above a title that said its last part
-   again). It's 44px to tap, drawn as it was: 12px of the link above and
-   below the words (round 2 spec, 2026-11-13), which the margins take back.
-   Padding, not the pseudo-element this was, which a link that cuts its
-   words off would cut off too. */
+.band-title {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+.band-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* Page titles: 34px on a phone up to 52px on a desktop, by the width. */
+.page-band h1 {
+  margin: 0;
+  font-size: clamp(var(--text-3xl), 5vw, var(--text-4xl));
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+.page-band .band-title > p {
+  margin: 0.625rem 0 0;
+  color: var(--muted);
+}
+.page-band .band-title > .kind {
+  margin: 0 0 0.375rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* The link back: the parent only, on one line however long its name, and
+   44px to tap: 12px of the link above and below its words, which the
+   margins take back (as the breadcrumb's was, round 2 spec, 2026-11-13). */
+.page-band .crumbs {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-sm);
+}
+.page-band .crumb-back {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: -0.75rem 0;
+  padding: 0.75rem 0;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-band .crumb-back:hover {
+  text-decoration: underline;
+}
+.page-band .crumb-back::before {
+  content: "‹ ";
+}
 @media (max-width: 40rem) {
-  .crumbs {
-    display: block;
-    margin-bottom: 0.75rem;
+  .page-band {
+    margin-bottom: 1rem;
+    padding: 1rem 0 1.25rem;
   }
-  .crumbs > :not(.crumb-back) {
-    display: none;
+  /* The buttons go under the title, side by side, the width of the page. */
+  .band-actions {
+    flex-basis: 100%;
   }
-  .crumbs .crumb-back {
-    display: block;
-    width: fit-content;
-    max-width: 100%;
-    margin: -0.75rem 0;
-    padding: 0.75rem 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .crumbs .crumb-back::before {
-    content: "‹ ";
+  .band-actions > * {
+    flex: 1 1 0;
   }
 }
 
@@ -987,19 +1111,8 @@ a.secondary.small::after {
   background: var(--surface);
   box-sizing: border-box;
 }
-.source-about h1 {
-  margin: 0.125rem 0 0.25rem;
-  font-size: clamp(1.5rem, 4vw, 2rem);
-  line-height: 1.2;
-}
 .source-about p {
   margin: 0.25rem 0;
-}
-.source-about .kind {
-  color: var(--muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .tags {
   display: flex;
@@ -1031,9 +1144,9 @@ a.secondary.small::after {
 @media (max-width: 40rem) {
   /* The title has the page's width, over the cover and what's beside it:
      beside a 6rem cover a long one was seven lines (Ray's round 4 list,
-     B12). What's in .source-about is laid out here, a row each: the kind
-     and the title across, the rest beside the cover, and from the buttons
-     on, across again. */
+     B12). The kind and the title are in the band above now (Ray's
+     redesign spec, 2026-12-08). What's in .source-about is laid out here, a
+     row each: beside the cover, and from the buttons on, across. */
   .source-head {
     column-gap: 1rem;
     row-gap: 0;
@@ -1044,8 +1157,6 @@ a.secondary.small::after {
   .source-about > * {
     grid-column: 2;
   }
-  .source-about > .kind,
-  .source-about > h1,
   .source-about > #source-buy-first,
   .source-about > .book-actions,
   .source-about > .book-actions ~ * {
@@ -1056,12 +1167,9 @@ a.secondary.small::after {
   .source-about > #source-buy-first:not(:empty) {
     margin: 0.75rem 0 0.25rem;
   }
-  .source-about > h1 {
-    margin-bottom: 0.75rem;
-  }
   .source-head > .source-cover {
     grid-column: 1;
-    grid-row: 3 / span 9;
+    grid-row: 1 / span 9;
     align-self: start;
   }
   .source-head > .source-side {
@@ -1344,11 +1452,6 @@ a.secondary.small::after {
   align-items: center;
   gap: 0.5rem 0.75rem;
 }
-.recipe-title h1 {
-  margin: 0;
-  font-size: clamp(1.5rem, 4vw, 2rem);
-  line-height: 1.2;
-}
 .recipe-title .badge {
   margin: 0;
 }
@@ -1519,15 +1622,6 @@ a.secondary.small::after {
   align-items: flex-start;
   gap: 0.75rem 1.5rem;
 }
-.ingredient-head h1,
-.author-head h1 {
-  margin: 0 0 0.25rem;
-  font-size: clamp(1.5rem, 4vw, 2rem);
-  line-height: 1.2;
-}
-.ingredient-head .status {
-  margin: 0;
-}
 /* An ingredient's page: search with it, and shop for it (grocery.ts). */
 .ingredient-actions {
   display: flex;
@@ -1630,13 +1724,6 @@ a.secondary.small::after {
   padding-left: 1.25rem;
   font-size: 0.9375rem;
 }
-.author-head .kind {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
 .author-links {
   display: flex;
   flex-wrap: wrap;
@@ -1720,14 +1807,6 @@ a.secondary.small::after {
   font-size: 1.25rem;
 }
 /* The list pages: Sources, Ingredients, Authors. */
-.list-head h1 {
-  margin: 0 0 0.25rem;
-}
-@media (max-width: 40rem) {
-  .list-head h1 {
-    margin-bottom: 0.125rem;
-  }
-}
 .add-panels {
   display: flex;
   flex-wrap: wrap;
@@ -2434,17 +2513,6 @@ main h2 {
   }
   .how > p {
     margin: 0 0 0.5rem;
-  }
-  /* Under the one sentence of a page that is someone's own (Your shelf,
-     Your larder, Saved recipes): the row is still 44px to tap, and takes
-     12px of the sentence's margin above it. *Ray, 2026-11-15, shown that
-     the row cost Saved recipes all it had gained: "Maybe a little less
-     padding would help but no not under" (the lists).* Measured at 384px:
-     the sentence ends 4px above the row, so no link in it is inside the
-     44px. The 8px under the row stays: without it the row touched Saved
-     recipes' tabs, whose own 44px reach 6.5px above them. */
-  .list-head + .how {
-    margin-top: -0.75rem;
   }
 }
 /* Cards that are links: the account page's. */
@@ -3225,13 +3293,6 @@ main h2 {
 .group-table {
   margin-top: 1.25rem;
 }
-.group-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.75rem 1.5rem;
-}
 .group-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 22rem;
@@ -3514,9 +3575,6 @@ main h2 {
   justify-content: space-between;
   align-items: flex-end;
   gap: 1rem;
-}
-.bulk-head h1 {
-  margin: 0 0 0.25rem;
 }
 .bulk-edition {
   display: flex;
