@@ -18,7 +18,13 @@ export interface BookFile {
   // Rows with no ISBN: their title (and author) as the file has it.
   without: string[];
   rows: number;
+  // Of those, how many had an ISBN a spreadsheet saved as a number
+  // (9.78039E+12), which keeps six digits of thirteen: lost, not guessed.
+  asNumbers: number;
 }
+
+// A number in a spreadsheet's scientific notation: 9.78039E+12.
+const AS_NUMBER = /^\s*[0-9](?:\.[0-9]+)?e\+?[0-9]+\s*$/i;
 
 export class NotABookList extends Error {}
 
@@ -82,6 +88,7 @@ export function readBookFile(text: string): BookFile {
   const authorCol = find("author", "authors", "primary author", "author(s)", "author (last, first)");
   const isbns: string[] = [];
   const without: string[] = [];
+  let asNumbers = 0;
   for (const [n, row] of rows.entries()) {
     const found = isbnCols.flatMap((i) => (row[i] ?? "").replace(/-/g, "").match(ISBN) ?? []);
     const isbn = found.find((s) => s.length === 13) ?? found[0];
@@ -91,7 +98,10 @@ export function readBookFile(text: string): BookFile {
     }
     const title = (row[titleCol] ?? "").replace(/\s+/g, " ").trim();
     const author = (row[authorCol] ?? "").replace(/\s+/g, " ").trim();
-    without.push(title ? (author ? `${title}, by ${author}` : title) : `Row ${n + 2}`);
+    const named = title ? (author ? `${title}, by ${author}` : title) : `Row ${n + 2}`;
+    const number = isbnCols.map((i) => (row[i] ?? "").replace(/^="?|"$/g, "")).find((c) => AS_NUMBER.test(c));
+    if (number) asNumbers++;
+    without.push(number ? `${named} (its ISBN was saved as a number: ${number.trim()})` : named);
   }
-  return { isbns: [...new Set(isbns)], without, rows: rows.length };
+  return { isbns: [...new Set(isbns)], without, rows: rows.length, asNumbers };
 }

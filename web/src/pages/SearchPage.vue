@@ -5,6 +5,7 @@ import EquipmentListsPicker from "../components/EquipmentListsPicker.vue";
 import LarderPicker from "../components/LarderPicker.vue";
 import OptionList from "../components/OptionList.vue";
 import ShelfChooseBar from "../components/ShelfChooseBar.vue";
+import { keptTicks } from "../checkedBooks";
 import ShelfPicker from "../components/ShelfPicker.vue";
 import { myShelves, type Shelf, shelfName } from "../shelf";
 import { KINDS, listTags, type Tag } from "../tags";
@@ -704,9 +705,9 @@ onMounted(async () => {
 });
 
 // Ticking books recipes come from, to put on your shelf or want list at
-// once (*Ray, 2026-12-06: "tick books in lists"*): books only.
-const choosing = ref(false);
-const ticked = ref<string[]>([]);
+// once (*Ray, 2026-12-06: "tick books in lists"*): books only. Kept in the
+// tab with Sources', across a reload (checkedBooks.ts).
+const { choosing, ticked } = keptTicks(() => props.user);
 const anyBooks = computed(
   () => result.value?.recipes.some((r) => r.source_kind === "book") ?? false,
 );
