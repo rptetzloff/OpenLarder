@@ -53,6 +53,8 @@ from openlarder.models import (
     Author,
     Edition,
     Episode,
+    Equipment,
+    EquipmentOption,
     Group,
     GroupMember,
     Ingredient,
@@ -60,6 +62,7 @@ from openlarder.models import (
     IsbndbRecord,
     Issue,
     Recipe,
+    RecipeEquipment,
     RecipeIngredient,
     RecipeLocation,
     Source,
@@ -72,7 +75,7 @@ from openlarder.models import (
 )
 from openlarder.routers.covers import Hardcover
 from openlarder.routers.ingredients import UsedBy, contains_pattern
-from openlarder.routers.ratings import top_rated
+from openlarder.routers.ratings import best_first, rated, top_rated
 from openlarder.tagging import TagOut, source_tags
 
 log = logging.getLogger(__name__)
@@ -183,6 +186,12 @@ class RecipeSummary(BaseModel):
     component: bool = False
     # published, or (for its maker and moderators) pending or returned.
     review: str = "published"
+    # Its average, as it's shown, and how many rated it; and its place among
+    # the source's rated recipes, best first, in the order Top rated is in
+    # (routers/ratings.py: best_first). None of the three for one not rated.
+    spoons: float | None = None
+    ratings: int = 0
+    rated_place: int | None = None
 
 
 class IssueSummary(BaseModel):
@@ -211,6 +220,32 @@ class TopIngredient(BaseModel):
     name: str
     # Recipes in this book that use it.
     recipes: int
+
+
+class Asked(BaseModel):
+    id: uuid.UUID
+    name: str
+    # Recipes in this source with a need it meets.
+    recipes: int
+
+
+class AsksFor(BaseModel):
+    # Recipes that need nothing special, and the things most of the others
+    # need, the most asked for first.
+    nothing_special: int
+    equipment: list[Asked]
+
+
+# The things "What it asks for" lists.
+ASKED_SHOWN = 8
+
+
+def equipment_known(recipes: int, recorded: int) -> bool:
+    """Whether a source's equipment is said at all: when at least half its
+    recipes have theirs recorded (*Ray's redesign spec, 2026-12-08*). Under
+    that, "9 recipes need a stand mixer" would read as nine of the whole
+    book, when it is nine of the few anyone has looked at."""
+    return recipes > 0 and recorded * 2 >= recipes
 
 
 class Book(BaseModel):
@@ -249,6 +284,9 @@ class Book(BaseModel):
     # Its top rated recipes, best first (routers/ratings.py); none until
     # three are rated and some of them four spoons or more.
     top_rated: list[UsedBy] = []
+    # What its recipes need, counted; none until half of them have theirs
+    # recorded (equipment_known).
+    asks_for: AsksFor | None = None
     # A magazine's or newspaper's issues, newest first.
     issues: list[IssueSummary]
     # A family collection only its owner sees; and whether the viewer may
@@ -591,6 +629,38 @@ async def as_signed_out(session, source_id: uuid.UUID) -> Book | None:
         return None
 
 
+async def _asks_for(session, source_id: uuid.UUID, viewer, recipes: int) -> AsksFor | None:
+    """What the source's recipes need, of those the viewer sees: counted by
+    the thing, an alternative counting as much as a first choice, as the
+    most-used ingredients are."""
+    seen = (Recipe.source_id == source_id, visibility.recipes_seen_by(viewer))
+    has_needs = exists().where(RecipeEquipment.recipe_id == Recipe.id)
+    recorded, nothing = (
+        await session.execute(
+            select(
+                func.count().filter(Recipe.equipment_checked | has_needs),
+                func.count().filter(Recipe.equipment_checked & ~has_needs),
+            ).where(*seen)
+        )
+    ).one()
+    if not equipment_known(recipes, recorded):
+        return None
+    needing = func.count(func.distinct(EquipmentOption.recipe_id))
+    rows = await session.execute(
+        select(Equipment.id, Equipment.name, needing)
+        .join(EquipmentOption, EquipmentOption.equipment_id == Equipment.id)
+        .join(Recipe, Recipe.id == EquipmentOption.recipe_id)
+        .where(*seen)
+        .group_by(Equipment.id, Equipment.name)
+        .order_by(needing.desc(), func.lower(Equipment.name))
+        .limit(ASKED_SHOWN)
+    )
+    return AsksFor(
+        nothing_special=nothing,
+        equipment=[Asked(id=i, name=n, recipes=c) for i, n, c in rows],
+    )
+
+
 @router.get("/{source_id}", response_model=Book)
 async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Book:
     work = await session.get(Source, source_id)
@@ -698,6 +768,19 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
         .order_by(uses.desc(), func.lower(Ingredient.name))
         .limit(TOP_INGREDIENTS)
     )
+    ratings = rated()
+    rated_rows = (
+        await session.execute(
+            select(Recipe.id, ratings.c.spoons, ratings.c.ratings)
+            .join(ratings, ratings.c.recipe_id == Recipe.id)
+            .where(Recipe.source_id == source_id, visibility.recipes_seen_by(viewer))
+            .order_by(*best_first(ratings), title_order.key(Recipe.title), Recipe.id)
+        )
+    ).all()
+    rating_of = {
+        recipe_id: (float(spoons), count, place)
+        for place, (recipe_id, spoons, count) in enumerate(rated_rows, start=1)
+    }
     isbndb_images = await edition_covers.isbndb_images(session, [e.id for e in editions])
     shown = (
         await isbndb_titles.titles(
@@ -808,9 +891,13 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
                 line_count=len(lines.get(r.id, [])),
                 component=r.id in components,
                 review=r.review,
+                spoons=rating_of[r.id][0] if r.id in rating_of else None,
+                ratings=rating_of[r.id][1] if r.id in rating_of else 0,
+                rated_place=rating_of[r.id][2] if r.id in rating_of else None,
             )
             for r in recipes
         ],
+        asks_for=await _asks_for(session, source_id, viewer, len(recipes)),
         ingredients=[TopIngredient(id=i, name=n, recipes=c) for i, n, c in top],
         top_rated=await top_rated(
             session, Recipe.source_id == source_id, visibility.recipes_seen_by(viewer)

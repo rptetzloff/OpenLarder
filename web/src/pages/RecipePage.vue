@@ -787,46 +787,6 @@ const buyLinks = computed(() => (edition.value ? arrange(edition.value.buy) : []
 .recipe-page :deep(.band-head) {
   align-items: flex-start;
 }
-/* Tags and the chapter: outline chips, drawn 32px tall, a tag's 44px to
-   tap. */
-.band-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.5rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.band-chips li {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  margin: 0;
-}
-.band-chips a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  text-decoration: none;
-}
-.band-chip {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 2rem;
-  padding: 0 0.875rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--fg);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
-}
-.band-chips a:hover .band-chip,
-.band-chips a:focus-visible .band-chip {
-  border-color: var(--fg);
-  text-decoration: underline;
-}
-
 .find-it {
   display: flex;
   gap: 1rem;

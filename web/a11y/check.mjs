@@ -224,6 +224,19 @@ const INDEX_ROWS = `(() => {
   return numbered ? "" : "No row in the list has a page number";
 })()`;
 const TOP_RATED_SHOWN = `document.querySelector("#top-rated-title + .top-rated li") ? "" : "Top rated isn't shown"`;
+// A source's page has it as an order its recipes can be put in (the
+// redesign's 3.4), offered once it has a top rated: chosen, the first
+// recipe is a rated one and says so.
+const CHOOSE_TOP_RATED = `(() => {
+  const order = document.getElementById("recipe-order");
+  order.value = "rated";
+  order.dispatchEvent(new Event("change", { bubbles: true }));
+})()`;
+const TOP_RATED_FIRST = `(() => {
+  if (document.getElementById("recipe-order")?.value !== "rated") return "The source's recipes can't be put in Top rated order";
+  const first = document.querySelector(".source-recipes .index-row .index-where");
+  return /of 5 spoons, from \\d+ rating/.test(first?.textContent ?? "") ? "" : "In Top rated order the first recipe doesn't say its rating";
+})()`;
 // The privacy page as it reads with ad clicks kept (adclicks.py), which is
 // how the check's site runs: the longer page, with a section, a cookie and
 // two sentences the other hasn't. Without this, a run with the setting
@@ -235,21 +248,22 @@ const AD_PRIVACY = `(() => {
   return cookies.includes("ol_ad_click") ? "" : "The privacy page's cookies don't list ol_ad_click";
 })()`;
 // A book Cy wants (routers/shelf.py): "I want this book" is pressed on its
-// page, and its shops are first on a phone, above the page's buttons, and
-// beside the cover on a wide screen. And his shelf, and Ada's view of it, have
-// what he wants under what he has.
+// page. Its shops are before its recipes where the page is one column, in
+// the document itself, and beside them on a wide screen: for any book,
+// since the redesign (they were first only for a wanted one). And his
+// shelf, and Ada's view of it, have what he wants under what he has.
 const WANTED_BOOK = `(() => {
   const want = [...document.querySelectorAll(".shelf-pills button")].find((b) => b.textContent.trim() === "I want this book");
   if (!want) return "There's no “I want this book” on the book's page";
   if (want.getAttribute("aria-pressed") !== "true") return "“I want this book” isn't pressed for a book that's wanted";
   const buy = document.querySelector(".source-buy");
   if (!buy) return "The wanted book has no shops to buy it from";
-  const narrow = matchMedia("(max-width: 40rem)").matches;
+  const stacked = !matchMedia("(min-width: 56rem)").matches;
   const first = !!buy.closest("#source-buy-first");
-  if (narrow && !first) return "On a phone the wanted book's shops aren't first";
-  if (!narrow && first) return "On a wide screen the wanted book's shops have left the cover's side";
-  if (narrow && !(buy.compareDocumentPosition(document.querySelector(".book-actions")) & Node.DOCUMENT_POSITION_FOLLOWING))
-    return "The wanted book's shops aren't before its buttons in the document";
+  if (stacked && !first) return "In one column the book's shops aren't before its recipes";
+  if (!stacked && first) return "On a wide screen the book's shops have left the recipes' side";
+  if (stacked && !(buy.compareDocumentPosition(document.querySelector(".source-recipes")) & Node.DOCUMENT_POSITION_FOLLOWING))
+    return "The book's shops aren't before its recipes in the document";
   return "";
 })()`;
 // A link to a shop is an outline button, on a recipe's page and a book's
@@ -278,7 +292,7 @@ const BUY_OUTLINED = `(() => {
 // its shop's name, and named in full for a screen reader: "Print" on a
 // button read as printing the page. Two to a row on a phone, where the box
 // is the screen's width, and one to a row beside the cover.
-const BUY_BY = (where, oneToARow) => `(() => {
+const BUY_BY = (where) => `(() => {
   const box = document.querySelector(${JSON.stringify(where)});
   if (!box) return "The book has no shops to buy it from";
   const said = { "Print book": "print book", "Ebook": "ebook" };
@@ -297,7 +311,6 @@ const BUY_BY = (where, oneToARow) => `(() => {
       const beside = Math.abs(shops[0].getBoundingClientRect().top - shops[1].getBoundingClientRect().top) < 2;
       const narrow = matchMedia("(max-width: 40rem)").matches;
       if (narrow && !beside) return "On a phone the book's shops aren't two to a row";
-      if (${oneToARow} && !narrow && beside) return "Beside the cover the book's shops aren't one to a row";
     }
   }
   if (links !== box.querySelectorAll("a.buy-button").length) return "A link to a shop isn't under a format's heading";
@@ -315,10 +328,52 @@ const FIRST_INGREDIENT_SEEN = `(() => {
   const foot = Math.round(row.getBoundingClientRect().bottom + scrollY);
   return foot <= innerHeight ? "" : "The first ingredient ends " + foot + "px down a screen " + innerHeight + "px tall";
 })()`;
-const BUY_BY_FORMAT = BUY_BY(".source-buy", true);
-// A recipe's page has them in its sidebar, "Get the book", the same way;
-// its sidebar has room for two to a row on a desktop as well.
-const RECIPE_BUY = BUY_BY(".recipe-buy", false);
+const BUY_BY_FORMAT = BUY_BY(".source-buy");
+// A recipe's page has them in its sidebar, "Get the book", the same way.
+const RECIPE_BUY = BUY_BY(".recipe-buy");
+// A book's page (the redesign's 3.4). Its cover hangs 70px below the band
+// on a desktop and is inside it on a phone; only the edition's line is
+// beside the cover's foot, and nothing under the band runs into it. Its
+// recipes are index rows under their chapters, in the book's order, two
+// columns on a desktop and one on a phone, each 44px to tap; one with no
+// chapter is under "Other recipes". And what the book asks for is counted.
+const BOOK_BAND = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const band = document.querySelector(".page-band");
+  const cover = band?.querySelector(".book-cover")?.getBoundingClientRect();
+  if (!cover?.height) return "The band has no cover";
+  const hangs = Math.round(cover.bottom - band.getBoundingClientRect().bottom);
+  const wide = matchMedia("(min-width: 56rem)").matches;
+  if (wide ? hangs !== 70 : hangs > 0) return "The cover's foot is " + hangs + "px below the band's";
+  for (const part of [".synopsis", ".source-tools", ".source-recipes", ".source-aside"]) {
+    const box = document.querySelector(part)?.getBoundingClientRect();
+    if (box && box.top < cover.bottom - 1 && box.left < cover.right - 1) return part + " runs into the cover";
+  }
+  const line = document.querySelector(".edition-line")?.getBoundingClientRect();
+  if (!line) return "The book has no edition's line under the band";
+  if (wide && line.left < cover.right) return "The edition's line is under the cover";
+  const heads = [...document.querySelectorAll(".source-recipes h3.chapter-name")].map(words);
+  if (heads.filter((h) => h !== "Other recipes").join(" | ") !== "Basics | Breads | Soups") return "The recipes are under “" + heads.join(" | ") + "”";
+  const rows = [...document.querySelectorAll(".source-recipes .index-row a.index-link")];
+  if (!rows.length) return "The book's recipes aren't index rows";
+  if (rows.some((a) => !a.closest(".recipe-group.named"))) return "A recipe is under no heading, in a book with chapters";
+  const low = rows.find((a) => a.getBoundingClientRect().height < 44);
+  if (low) return "“" + words(low) + "” is " + Math.round(low.getBoundingClientRect().height) + "px to tap";
+  const columns = new Set(rows.map((a) => Math.round(a.getBoundingClientRect().left))).size;
+  if (columns !== (wide ? 2 : 1)) return "The recipes are in " + columns + " columns";
+  const asks = [...document.querySelectorAll(".asks-for .asks-rows li")].map(words);
+  if (!/^Nothing special: \\d+ recipes?$/.test(asks[0] ?? "")) return "What it asks for begins “" + asks[0] + "”";
+  if (asks.length < 2) return "What it asks for lists no equipment";
+  return "";
+})()`;
+// On a phone a book's recipes start within two screens of the top (the
+// redesign's acceptance checks), for someone signed out.
+const RECIPES_WITHIN_TWO = `(() => {
+  const list = document.querySelector(".source-recipes");
+  if (!list) return "The source has no list of recipes";
+  const top = Math.round(list.getBoundingClientRect().top + scrollY);
+  return top <= 2 * innerHeight ? "" : "The recipes start " + top + "px down a screen " + innerHeight + "px tall";
+})()`;
 // A recipe's page (the redesign's 3.2): on the band, where to find it,
 // its page the largest words there after the title; a book's cover, hanging
 // below the band on a desktop and inside it on a phone; and in the sidebar
@@ -1109,25 +1164,27 @@ const ISBNDB_SHOWN = `(() => {
   const sub = words(document.querySelector(".page-band .subtitle"));
   if (!sub.endsWith("and Other Bakes")) return "The book's subtitle is “" + sub + "”, not ISBNdb's";
   if (!document.title.startsWith("Shown from ISBNdb · ")) return "The tab says “" + document.title + "”";
-  const facts = [...document.querySelectorAll(".edition-facts > div")].map((d) => words(d.querySelector("dt")) + " " + words(d.querySelector("dd")));
-  if (!facts.includes("Publisher Harbour Press") || !facts.includes("Published 2021")) return "The edition says “" + facts.join(" | ") + "”, not ISBNdb's publisher and year";
+  const line = words(document.querySelector(".edition-line"));
+  if (!line.startsWith("Harbour Press, 2021.")) return "The edition says “" + line + "”, not ISBNdb's publisher and year";
   // Its page count, binding and language, which we don't record.
-  for (const fact of ["Pages 1,240", "Binding Paperback", "Language French"]) {
-    if (!facts.includes(fact)) return "The edition says “" + facts.join(" | ") + "”, not “" + fact + "”";
+  for (const fact of ["Paperback, 1,240 pages.", "French."]) {
+    if (!line.includes(fact)) return "The edition says “" + line + "”, not “" + fact + "”";
   }
   // The publisher's description: its paragraphs, its list, and whose.
   const about = document.querySelector("section.synopsis");
   if (words(about?.querySelector("h2")) !== "About this book") return "There's no “About this book”";
   const said = [...about.querySelectorAll("p, li")].map(words);
-  const wanted = ["Bakes for every day, and Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph for the rest.", "Inside:", "Cakes", "Pies", "The publisher's description, from ISBNdb."];
-  if (said.join(" | ") !== wanted.join(" | ")) return "About this book reads “" + said.join(" | ") + "”";
+  // Whole: cut to four lines, its entry pressed "Read more" first.
+  const wanted = ["Bakes for every day, and Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph for the rest.", "Inside:", "Cakes", "Pies"];
+  if (said.slice(0, -1).join(" | ") !== wanted.join(" | ")) return "About this book reads “" + said.join(" | ") + "”";
+  if (!said.at(-1).startsWith("The publisher's description, from ISBNdb.")) return "About this book ends “" + said.at(-1) + "”";
   if (about.querySelectorAll("ul > li").length !== 2) return "The description's list isn't a list";
   const credit = words(document.querySelector(".credit-line"));
   if (!credit.includes("from ISBNdb and Open Library")) return "The credit line reads “" + credit + "”";
   // An author from ISBNdb a moderator accepted: named, with no author's
   // page to link to (isbndb_authors.py).
-  const credits = document.querySelector(".source-about .credits");
-  if (words(credits) !== "Tess Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph") return "The credits read “" + words(credits) + "”, not ISBNdb's author";
+  const credits = document.querySelector(".page-band .credits");
+  if (words(credits) !== "by Tess Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph") return "The credits read “" + words(credits) + "”, not ISBNdb's author";
   if (credits.querySelector("a")) return "ISBNdb's author links to an author's page";
 })()`;
 const ISBNDB_EXPLAINED = `(() => {
@@ -2336,7 +2393,7 @@ const COVERS_SHOWN = `(async () => {
 // A book's own cover, whole and padded as the grid's are (Ray, 2026-12-08).
 const BOOK_COVER_WHOLE = `(async () => {
   let img;
-  for (let i = 0; i < 100 && !(img = document.querySelector("img.source-cover"))?.complete; i++)
+  for (let i = 0; i < 100 && !(img = document.querySelector(".book-cover img"))?.complete; i++)
     await new Promise((r) => setTimeout(r, 50));
   if (!img || !img.naturalWidth) return "the book's cover didn't arrive";
   const fit = getComputedStyle(img).objectFit;
@@ -2381,18 +2438,19 @@ async function seed() {
   // What a recipe can't be made without, in its three states: the blend
   // is said to need nothing special, the biscuits have needs (one with a
   // choice, one with a size), and the rest aren't recorded.
-  const blend = await recipe("Biscuit Blend", "14", ["Glutinous rice flour", "Cornstarch"], { nothing_special: true });
+  const blend = await recipe("Biscuit Blend", "14", ["Glutinous rice flour", "Cornstarch"], { nothing_special: true, chapter: "Basics" });
   // Indexed well enough to be the home page's example (routers/recipes.py:
   // a page, six lines and its equipment recorded), so "What you get back"
   // is there to look at.
   await recipe("Harvest Soup", "31", ["Leeks", "Potatoes", "Carrots", "Celery", "Bay leaves", "Thyme", "Stock"], {
     nothing_special: true,
+    chapter: "Soups",
   });
   const biscuits = await recipe(
     "Cheddar Biscuits",
     "22",
     ["Biscuit Blend (p. 14)", "Aged cheddar", "Butter or coconut oil", "Pie crust (p. 99)"],
-    { equipment: ["biscuit cutter", "stand mixer or hand mixer", "10-inch cast-iron skillet"] },
+    { equipment: ["biscuit cutter", "stand mixer or hand mixer", "10-inch cast-iron skillet"], chapter: "Breads" },
   );
   // Tags on the recipe and on its book, so both kinds of chip show.
   const allTags = await api("/api/tags", "admin");
@@ -2892,7 +2950,10 @@ function pages(s) {
     ["/sources?mine=1", "admin", { expect: YOUR_BOOKS({ count: "2 of your books.", titles: [LONG, "The A11y Kitchen"].sort(), decade: "2020s (2)", cuisine: "Italian (1)" }) }],
     ["/sources?mine=1", null, { expect: `!document.getElementById("source-mine") && /^\\d+ sources/.test(document.querySelector(".results-count")?.textContent.trim() ?? "") ? "" : "Signed out, Sources doesn't show every source"` }],
     ["/shelf", "cook", { phone: true, expect: SHELF_THEMES(s.italian) }],
-    [`/sources/${s.book.id}`, null, { expect: `(${TOP_RATED_SHOWN}) || (${CRUMBS}) || (${BUY_BY_FORMAT}) || (${BUY_OUTLINED})` }],
+    [`/sources/${s.book.id}`, null, { expect: `(${CRUMBS}) || (${BUY_BY_FORMAT}) || (${BUY_OUTLINED})` }],
+    [`/sources/${s.book.id}`, null, { phone: true, then: CHOOSE_TOP_RATED, expect: onPhone(TOP_RATED_FIRST) }],
+    [`/sources/${s.book.id}`, null, { phone: true, expect: `(${BOOK_BAND}) || (${onPhone(RECIPES_WITHIN_TWO)})` }],
+    [`/sources/${s.book.id}`, "admin", { phone: true, expect: BOOK_BAND }],
     [`/sources/${s.book.id}`, "admin", { expect: `(${ADMIN_BAR("This book")}) || (document.getElementById("split") ? "A book of one edition offers a split" : "")` }],
     [`/sources/${s.twoInOne}`, "admin", { expect: SPLIT_OFFERED }],
     [`/sources/${s.twoInOne}`, "admin", { expect: COVERS_OFFERED }],
@@ -2909,7 +2970,7 @@ function pages(s) {
     [`/sources/${s.show.id}`, null],
     [`/sources/${s.box.id}`, "cook"],
     [`/sources/${s.book.id}/edit`, "admin"],
-    [`/sources/${s.fromIsbndb}`, null, { phone: true, expect: ISBNDB_SHOWN }],
+    [`/sources/${s.fromIsbndb}`, null, { phone: true, then: `document.querySelector(".synopsis button")?.click()`, expect: ISBNDB_SHOWN }],
     [`/sources/${s.fromIsbndb}/edit`, "admin", { phone: true, expect: ISBNDB_EXPLAINED }],
     [`/sources/${s.keptBack}/edit`, "admin", { phone: true, expect: TITLE_KEPT }],
     [`/recipes/${s.isbndbRecipe}`, null, { phone: true, expect: NAMED_AS_SHOWN }],
@@ -3100,7 +3161,7 @@ function pages(s) {
     ["/sign-in-failed", null],
     // A long book: on a phone its parts are in another order, with the
     // first thirty recipes; then with all of them shown.
-    [`/sources/${s.long.id}`, null, { phone: true, expect: TOP_RATED_SHOWN }],
+    [`/sources/${s.long.id}`, null, { phone: true, then: CHOOSE_TOP_RATED, expect: onPhone(TOP_RATED_FIRST) }],
     [
       `/sources/${s.long.id}`,
       "cook",

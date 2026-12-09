@@ -177,7 +177,19 @@ export interface Book {
     component: boolean;
     // published, or (for its maker and moderators) waiting or sent back.
     review: Review;
+    // Its average and how many rated it; and its place among the source's
+    // rated recipes, best first (routers/ratings.py). Null, not rated.
+    spoons: number | null;
+    ratings: number;
+    rated_place: number | null;
   }[];
+  // What its recipes need, counted: how many need nothing special, and
+  // the things most of the rest need. Null until half the recipes have
+  // theirs recorded (routers/sources.py: equipment_known).
+  asks_for: {
+    nothing_special: number;
+    equipment: { id: string; name: string; recipes: number }[];
+  } | null;
   // A magazine's or newspaper's issues, newest first.
   issues: { id: string; label: string; published_on: string | null }[];
   // A family collection only its owner sees; and whether you may add to and

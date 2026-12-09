@@ -20,7 +20,8 @@ const props = withDefaults(
     // Its source's cover color; no bar without one.
     color?: string;
     // The heading the title is, under the list's own heading.
-    level?: 2 | 3;
+    // 4 under a chapter's own heading, on a book's page.
+    level?: 2 | 3 | 4;
     // In a sidebar ("More from this book"): closer together, the title
     // at the weight of the words around it, and no rule between rows.
     compact?: boolean;
