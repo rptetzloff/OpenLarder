@@ -392,6 +392,9 @@ onMounted(async () => {
   --page-number: #b5532c;
   --leader: #c9c2ae;
   --shelf: #e8b866;
+  /* Under a cover that stands on the page (a recipe's, hanging from the
+     band): one shadow, the same in both themes. */
+  --cover-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 0.3);
   /* A spine's title, on its cover's color in either theme: whichever of the
      two reads better (spine.ts, which shifts the color until one reaches
      4.5:1). The same in dark, since a cover's colors don't change. */
@@ -1356,25 +1359,10 @@ main > :is(article, section):has(> .page-band) {
 .recipe-table .chapter-note {
   font-size: 0.8125rem;
 }
-.buy-links {
-  margin-top: 0.75rem;
-}
-.buy-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.75rem;
-  margin: 0;
-}
 .buy-note {
   margin: 0.375rem 0 0;
   color: var(--muted);
   font-size: 0.8125rem;
-}
-.find-chapter {
-  margin: 0.5rem 0 0;
-  color: var(--muted);
-  font-size: 0.875rem;
 }
 /* On a phone each row becomes a small card. */
 @media (max-width: 40rem) {
@@ -1491,66 +1479,6 @@ main > :is(article, section):has(> .page-band) {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
   }
-}
-.find-it {
-  display: flex;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
-  border-radius: 8px;
-  background: var(--surface);
-}
-.find-cover {
-  flex: none;
-  width: 4rem;
-  height: 6rem;
-  object-fit: cover;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--bg);
-}
-.find-about {
-  min-width: 0;
-}
-.find-about p {
-  margin: 0.125rem 0;
-}
-.find-label {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.find-source {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-.find-place {
-  margin-top: 0.375rem !important;
-  font-size: 1.375rem;
-  font-weight: 700;
-}
-.find-place .web-address {
-  font-size: 1rem;
-  font-weight: normal;
-}
-.find-edition {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-}
-.find-edition label,
-.find-edition-only {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.find-edition select {
-  font: inherit;
-  font-size: 0.9375rem;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
-  max-width: 100%;
 }
 .reference-note {
   color: var(--muted);
@@ -2806,7 +2734,8 @@ main h2 {
    and five at 820px, where the box is the page's width and one to a row
    made each button 723px wide. By the box's width and not the screen's,
    so there is no breakpoint to keep in step with where the box moves. */
-.source-buy .buy-format {
+.source-buy .buy-format,
+.recipe-buy .buy-format {
   margin: 0.375rem 0 0;
   color: var(--muted);
   font-size: var(--text-xs);
@@ -2814,12 +2743,14 @@ main h2 {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.source-buy .buy-shops {
+.source-buy .buy-shops,
+.recipe-buy .buy-shops {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
   gap: 0.5rem;
 }
-.source-buy .buy-button {
+.source-buy .buy-button,
+.recipe-buy .buy-button {
   justify-content: center;
   text-align: center;
 }

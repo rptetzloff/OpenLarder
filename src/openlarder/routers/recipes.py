@@ -6,6 +6,7 @@ see recipes.py.
 Reading is public. Writing is for admins until review exists, like books.
 """
 
+import re
 import uuid
 from datetime import date, datetime
 
@@ -768,6 +769,84 @@ async def as_signed_out(session, recipe_id: uuid.UUID) -> RecipeOut | None:
     except HTTPException:
         return None
     return await _out(session, recipe, None)
+
+
+# "More from this book" on a recipe's page (the redesign's section 3.2): a
+# few of its source's other recipes, the nearest first.
+MORE_SHOWN = 4
+
+
+class MoreOut(BaseModel):
+    recipes: list[UsedIn]
+    # How many recipes of the source the viewer sees, this one included.
+    total: int
+
+
+def _page_number(page: str | None) -> int | None:
+    """A page as a number, by its leading digits ("112-13" is 112); None for
+    no page and for one not numbered so ("xii")."""
+    digits = re.match(r"\d+", page or "")
+    return int(digits.group()) if digits else None
+
+
+def nearest(
+    this: uuid.UUID, listed: list[tuple[uuid.UUID, str, str | None]], shown: int
+) -> list[tuple[uuid.UUID, str, str | None]]:
+    """The recipes nearest this one in its source, the nearest first: by how
+    many pages away, where both have a numbered page, and then by how far
+    off in the source's own order (page, then title), which is all a source
+    without pages has."""
+    ordered = sorted(
+        listed,
+        key=lambda r: (
+            _page_number(r[2]) is None,
+            _page_number(r[2]) or 0,
+            title_order.of(r[1]),
+            str(r[0]),
+        ),
+    )
+    at = next((i for i, r in enumerate(ordered) if r[0] == this), None)
+    if at is None:
+        return []
+    here = _page_number(ordered[at][2])
+
+    def away(placed: tuple[int, tuple[uuid.UUID, str, str | None]]) -> tuple[int, int, int]:
+        i, r = placed
+        page = _page_number(r[2])
+        paged = here is not None and page is not None
+        return (0 if paged else 1, abs(page - here) if paged else 0, abs(i - at))
+
+    others = [(i, r) for i, r in enumerate(ordered) if i != at]
+    return [r for _, r in sorted(others, key=lambda placed: (away(placed), placed[0]))[:shown]]
+
+
+@router.get("/api/recipes/{recipe_id}/more", response_model=MoreOut)
+async def more_from_source(recipe_id: uuid.UUID, session: Session, viewer: Viewer) -> MoreOut:
+    """A few more recipes from this one's source, of those the viewer sees."""
+    recipe = await _recipe_or_404(session, recipe_id, viewer)
+    rows = (
+        await session.execute(
+            select(Recipe.id, Recipe.title).where(
+                Recipe.source_id == recipe.source_id, visibility.recipes_seen_by(viewer)
+            )
+        )
+    ).all()
+    # A recipe's page: its newest edition's, or its issue's.
+    pages: dict[uuid.UUID, str] = {}
+    for its_id, its_page in await session.execute(
+        select(RecipeLocation.recipe_id, RecipeLocation.page)
+        .outerjoin(Edition, Edition.id == RecipeLocation.edition_id)
+        .where(RecipeLocation.source_id == recipe.source_id, RecipeLocation.page.is_not(None))
+        .order_by(Edition.published_year.desc().nulls_last())
+    ):
+        pages.setdefault(its_id, its_page)
+    listed = [(r.id, r.title, pages.get(r.id)) for r in rows]
+    return MoreOut(
+        recipes=[
+            UsedIn(id=i, title=t, page=p) for i, t, p in nearest(recipe.id, listed, MORE_SHOWN)
+        ],
+        total=len(rows),
+    )
 
 
 class RecipeLines(BaseModel):
