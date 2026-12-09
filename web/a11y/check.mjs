@@ -3341,6 +3341,25 @@ async function runAxe(b) {
 // browser widens its layout viewport to fit what's too wide, so innerWidth
 // grows with the overflow and hides anything short of extreme.
 const overflowOf = (b, width) => b.evaluate(`document.documentElement.scrollWidth - ${width}`);
+// Which elements reach past the screen's right edge: the innermost of
+// them, so the one to fix is named rather than guessed at (a CI-only
+// overflow on the home page, 2026-12-09, gave only its 20px).
+const widest = (b, width) =>
+  b.evaluate(`(() => {
+    // Not what a box scrolls or clips: that doesn't widen the page.
+    const clipped = (e) => {
+      for (let p = e.parentElement; p && p !== document.body; p = p.parentElement)
+        if (getComputedStyle(p).overflowX !== "visible") return true;
+      return false;
+    };
+    const over = [...document.querySelectorAll("body *")].filter(
+      (e) => e.getBoundingClientRect().right > ${width} + 0.5 && !clipped(e),
+    );
+    const inner = over.filter((e) => !over.some((o) => o !== e && e.contains(o)));
+    const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + [...e.classList].map((c) => "." + c).join("");
+    const said = inner.slice(0, 4).map((e) => name(e) + " to " + Math.round(e.getBoundingClientRect().right) + "px");
+    return said.length ? ": " + said.join(", ") : "";
+  })()`);
 
 // The control: a page with problems planted in it must fail, or a clean run
 // means nothing (the checker isn't running, or isn't looking).
@@ -3471,7 +3490,7 @@ async function look(b, path, theme, width, how) {
       problems.push(`Chrome won't offer to install the site: ${e.errorId}`);
   }
   const overflow = await overflowOf(b, width);
-  if (overflow > 0) problems.push(`scrolls sideways by ${overflow}px at ${width}px wide`);
+  if (overflow > 0) problems.push(`scrolls sideways by ${overflow}px at ${width}px wide${await widest(b, width)}`);
   for (const word of await b.evaluate(BROKEN_WORDS)) problems.push(`breaks ${word} in two`);
   for (const cell of await b.evaluate(SQUEEZED_CELLS)) problems.push(`squeezes a table: ${cell}`);
   // axe once per theme and page, at desktop width; the phone pass is for
