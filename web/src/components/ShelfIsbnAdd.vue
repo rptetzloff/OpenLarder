@@ -62,7 +62,11 @@ async function chooseFile(event: Event) {
         : found.isbns.length
           ? `the ${found.isbns.length.toLocaleString()} with an ISBN are added to the box above`
           : "none has an ISBN") +
-      (found.without.length ? `; ${found.without.length.toLocaleString()} without one, listed below to add by hand.` : ".");
+      (found.without.length ? `; ${found.without.length.toLocaleString()} without one, listed below to add by hand.` : ".") +
+      // A spreadsheet opened the file and kept only the ISBN's first digits.
+      (found.asNumbers
+        ? ` ${found.asNumbers === 1 ? "One" : found.asNumbers.toLocaleString()} of those had an ISBN a spreadsheet saved as a number, which loses its last digits: export the file again and choose it without opening it first.`
+        : "");
   } catch (e) {
     fileFailed.value = true;
     fileSaid.value = e instanceof NotABookList ? e.message : "That file couldn't be read.";

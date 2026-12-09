@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import AgreementPanel from "../components/AgreementPanel.vue";
 import ShelfChooseBar from "../components/ShelfChooseBar.vue";
+import { keptTicks } from "../checkedBooks";
 import ShelfPicker from "../components/ShelfPicker.vue";
 import WhichBook from "../components/WhichBook.vue";
 import {
@@ -284,9 +285,9 @@ const reload = () => location.reload();
 // Ticking books to put on your shelf or want list at once (*Ray,
 // 2026-12-06: "tick books in lists"*). Books only: a website or a family
 // collection doesn't go on a shelf. Kept across "Show more" and a change of
-// words, so a list can be gathered from several searches.
-const choosing = ref(false);
-const ticked = ref<string[]>([]);
+// words, so a list can be gathered from several searches; and across a
+// reload, kept in the tab with search's (checkedBooks.ts).
+const { choosing, ticked } = keptTicks(() => props.user);
 const anyBooks = computed(() => books.value?.some((b) => b.kind === "book") ?? false);
 
 // Where the ISBN's Open Library work has been split here: which book it's

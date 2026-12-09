@@ -2308,7 +2308,13 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         counts. Kept across "Show more", search's pages and new words, so a
         batch can be gathered from several searches; at most 500 at once
         (*Claude's choices*).
-        - [ ] What's checked is lost on leaving the page or reloading it.
+        - [x] ~~What's checked is lost on leaving the page or reloading
+          it~~: kept in the tab while it's open (#269), under the
+          signed-in person's id, and shared by Sources and search, so a
+          batch can be gathered from both. *Claude's choices*: the tab's
+          storage, not the browser's, so a half-gathered list goes when the
+          tab closes and isn't found days later; and the bar comes back
+          open when books are checked. Not kept between tabs.
       - [x] **A file imported (#248): Goodreads, LibraryThing or
         StoryGraph.** After shelves in places and ordered, so a batch can
         go to a shelf of your choosing or be marked ordered from the start.
@@ -2325,8 +2331,11 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         shape as other tools describe them.
         - [ ] Not tried on a real export from any of the three: Ray to
           try one, and anything it gets wrong is the next fix.
-        - [ ] A spreadsheet that saved a long ISBN as a number
-          (9.78039E+12) has lost it: that row is listed as having none.
+        - [x] A spreadsheet that saved a long ISBN as a number
+          (9.78039E+12) has lost its last digits, which can't be got back:
+          the row is listed with the number it has, and the file's line
+          says to export again and choose the file without opening it
+          (#269).
 - [ ] **Shelves in places, and books ordered.** *Ray, 2026-12-06: "separate
       shelf locations for books (I have a shelf in kitchen and living room
       and loft, for example, and ordered but not delivered)". Asked:*
