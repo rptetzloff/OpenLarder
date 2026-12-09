@@ -14,8 +14,8 @@ async def mo(people):
     return await people("mo", role="moderator")
 
 
-async def _book(c, title: str) -> str:
-    made = await c.post("/api/sources/manual", json={"title": title, "authors": ["Ann Author"]})
+async def _book(c, title: str, by: str = "Ann Author") -> str:
+    made = await c.post("/api/sources/manual", json={"title": title, "authors": [by]})
     assert made.status_code == 200, made.text
     return made.json()["id"]
 
@@ -301,3 +301,89 @@ async def test_what_is_needed_with_it_counts_only_the_recipes_the_viewer_sees(
     for c in (con, mo, await people("ada", admin=True), ann):
         page = await _page(c, "equipment", kit["Stand mixer"])
         assert (_with(page), page["sources"]) == ([*seen, ("Wok", 1)], 3)
+
+
+# An author's page (routers/authors.py; the redesign's section 3.6)
+
+
+async def _ann(c, book: str) -> str:
+    credits = (await c.get(f"/api/sources/{book}")).json()["credits"]
+    return next(credit["author_id"] for credit in credits if credit["credited_as"] == "Ann Author")
+
+
+async def test_an_author_says_how_many_recipes_and_what_they_cook_most_with(
+    people, mo, client
+) -> None:
+    con = await people("con", role="contributor")
+    cakes, days = await _book(mo, "Plain Cakes"), await _book(mo, "Autumn Days")
+    await _recipe(mo, cakes, "Sponge", ["Quince", "Butter", "Egg"])
+    await _recipe(mo, cakes, "Tart", ["Quince or Pear", "Egg"])
+    await _recipe(mo, days, "Jelly", ["Quince", "Sugar"])
+    # Waiting to be looked at: its maker's and a moderator's.
+    await _recipe(con, days, "Hidden Stew", ["Moonsalt", "Egg", "Butter"])
+    # Somebody else's: no part of this author's.
+    await _recipe(mo, await _book(mo, "Other Bakes", by="Bea Baker"), "Loaf", ["Saffron", "Egg"])
+    ann = await _ann(client, cakes)
+    for c in (client, await people("plain")):
+        page = await _page(c, "authors", ann)
+        assert page["recipes"] == 3
+        # The most used first, an alternative as much as a first choice;
+        # alike in how often, A to Z.
+        assert [(w["name"], w["recipes"]) for w in page["cooks_with"]] == [
+            ("Quince", 3),
+            ("Egg", 2),
+            ("Butter", 1),
+            ("Pear", 1),
+            ("Sugar", 1),
+        ]
+    for c in (con, mo):
+        page = await _page(c, "authors", ann)
+        assert page["recipes"] == 4
+        assert [(w["name"], w["recipes"]) for w in page["cooks_with"]] == [
+            ("Egg", 3),
+            ("Quince", 3),
+            ("Butter", 2),
+            ("Moonsalt", 1),
+            ("Pear", 1),
+            ("Sugar", 1),
+        ]
+
+
+async def test_an_author_names_six_ingredients(mo, client) -> None:
+    book = await _book(mo, "Plain Cakes")
+    await _recipe(mo, book, "Sponge", ["Egg", "Flour", "Sugar", "Milk", "Salt", "Oats", "Rye"])
+    page = await _page(client, "authors", await _ann(client, book))
+    assert [w["name"] for w in page["cooks_with"]] == [
+        "Egg",
+        "Flour",
+        "Milk",
+        "Oats",
+        "Rye",
+        "Salt",
+    ]
+
+
+async def test_an_author_says_what_their_recipes_ask_for_once_half_are_recorded(
+    people, mo, client
+) -> None:
+    con = await people("con", role="contributor")
+    cakes, days = await _book(mo, "Plain Cakes"), await _book(mo, "Autumn Days")
+    await _recipe(mo, cakes, "Sponge", ["Egg"], ["stand mixer"])
+    await _recipe(mo, cakes, "Tart", ["Egg"])
+    await _recipe(mo, days, "Jelly", ["Egg"])
+    ann = await _ann(client, cakes)
+    # One of three has its equipment recorded: nothing is said.
+    assert (await _page(client, "authors", ann))["asks_for"] is None
+    await _recipe(mo, days, "Whip", ["Egg"], ["stand mixer", "wok"])
+    # Somebody else's, and one waiting to be looked at: its maker's and a
+    # moderator's.
+    await _recipe(mo, await _book(mo, "Other Bakes", by="Bea Baker"), "Stir", ["Egg"], ["wok"])
+    await _recipe(con, days, "Hidden Whisk", ["Egg"], ["stand mixer"])
+    for c, mixers in ((client, 2), (con, 3), (mo, 3)):
+        asks = (await _page(c, "authors", ann))["asks_for"]
+        # Over both books.
+        assert asks["nothing_special"] == 0
+        assert [(e["name"], e["recipes"]) for e in asks["equipment"]] == [
+            ("Stand mixer", mixers),
+            ("Wok", 1),
+        ]

@@ -629,11 +629,13 @@ async def as_signed_out(session, source_id: uuid.UUID) -> Book | None:
         return None
 
 
-async def _asks_for(session, source_id: uuid.UUID, viewer, recipes: int) -> AsksFor | None:
-    """What the source's recipes need, of those the viewer sees: counted by
-    the thing, an alternative counting as much as a first choice, as the
-    most-used ingredients are."""
-    seen = (Recipe.source_id == source_id, visibility.recipes_seen_by(viewer))
+async def asks_for(session, in_sources, viewer, recipes: int) -> AsksFor | None:
+    """What the recipes of a source need, or of several (an author's:
+    in_sources is the condition on Recipe that says which), of those the
+    viewer sees: counted by the thing, an alternative counting as much as a
+    first choice, as the most-used ingredients are. recipes: how many of
+    them the viewer sees; nothing is said until half have theirs recorded."""
+    seen = (in_sources, visibility.recipes_seen_by(viewer))
     has_needs = exists().where(RecipeEquipment.recipe_id == Recipe.id)
     recorded, nothing = (
         await session.execute(
@@ -897,7 +899,7 @@ async def get_book(source_id: uuid.UUID, session: Session, viewer: Viewer) -> Bo
             )
             for r in recipes
         ],
-        asks_for=await _asks_for(session, source_id, viewer, len(recipes)),
+        asks_for=await asks_for(session, Recipe.source_id == source_id, viewer, len(recipes)),
         ingredients=[TopIngredient(id=i, name=n, recipes=c) for i, n, c in top],
         top_rated=await top_rated(
             session, Recipe.source_id == source_id, visibility.recipes_seen_by(viewer)

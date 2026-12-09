@@ -322,7 +322,46 @@ const INDEX_ROWS = `(() => {
   }
   return numbered ? "" : "No row in the list has a page number";
 })()`;
-const TOP_RATED_SHOWN = `document.querySelector("#top-rated-title + .top-rated li") ? "" : "Top rated isn't shown"`;
+// An author's page (the redesign's 3.6). The band counts what's indexed.
+// Their books stand as covers while they fit side by side (six on a
+// desktop, three on a phone) and as spines past that, with every title
+// listed once either way: a cover is a picture, not a second link to hear.
+// Top rated is an index, each row with its source's color and its rating.
+// Beside those: a link of theirs, and what they cook with most, each a
+// search for it in their sources.
+const AUTHOR_PAGE = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const said = words(document.querySelector(".page-band .band-title .status"));
+  if (!/^\\d+ books? and \\d+ recipes? indexed$/.test(said)) return "The band says “" + said + "”";
+  const count = Number(said.split(" ")[0]);
+  const heading = words(document.getElementById("author-sources-title"));
+  if (heading !== said.split(" and ")[0]) return "The books' heading reads “" + heading + "”";
+  const listed = document.querySelectorAll('.author-books a[href^="/sources/"]').length;
+  if (listed !== count) return listed + " of the " + count + " books are listed";
+  const covers = [...document.querySelectorAll(".author-covers a")];
+  const spines = document.querySelectorAll(".author-shelf .spine").length;
+  const fits = innerWidth <= 640 ? 3 : innerWidth >= 1152 ? 6 : 4;
+  if (count <= fits ? covers.length !== count || spines > 0 : spines !== count || covers.length > 0) return count + " books are drawn as " + covers.length + " covers and " + spines + " spines at " + innerWidth + "px";
+  if (covers.some((a) => a.getAttribute("aria-hidden") !== "true" || a.tabIndex !== -1)) return "A cover is a second link to its book";
+  if (covers.some((a) => a.getBoundingClientRect().width < 90)) return "A cover is under 90px wide";
+  const rated = [...document.querySelectorAll("#top-rated-title")].length ? [...document.querySelectorAll(".author-rated .index-row")] : [];
+  if (!rated.length) return "Top rated isn't shown";
+  for (const li of rated) {
+    if (!li.querySelector(".index-bar")) return "A top rated recipe has no color bar";
+    if (!li.querySelector('.index-where a[href^="/sources/"]')) return "A top rated recipe doesn't say its source";
+    if (!/ · \\d(\\.\\d)? of 5 spoons, from \\d+ ratings?$/.test(words(li.querySelector(".index-where")))) return "A top rated recipe reads “" + words(li.querySelector(".index-where")) + "”";
+  }
+  const links = [...document.querySelectorAll(".author-about .author-links a")].map(words);
+  if (!links.includes("Ann's site")) return "About lists “" + links.join(" | ") + "”";
+  const chips = [...document.querySelectorAll(".cooks-with .band-chips a")];
+  if (!chips.length || chips.length > 6) return "Cooks most with names " + chips.length + " ingredients";
+  const wrong = chips.find((a) => !/^\\/search\\?i=[0-9a-f-]{36}(&source=[0-9a-f-]{36})+$/.test(a.getAttribute("href")));
+  if (wrong) return "“" + words(wrong) + "” leads to " + wrong.getAttribute("href");
+  if ((chips[0].getAttribute("href").match(/&source=/g) ?? []).length !== count) return "An ingredient's search isn't in all " + count + " books";
+  const small = chips.find((a) => a.getBoundingClientRect().height < 44);
+  if (small) return "“" + words(small) + "” is " + Math.round(small.getBoundingClientRect().height) + "px to tap";
+  return "";
+})()`;
 // A source's page has it as an order its recipes can be put in (the
 // redesign's 3.4), offered once it has a top rated: chosen, the first
 // recipe is a rated one and says so.
@@ -2739,6 +2778,8 @@ async function seed() {
   await api(`/api/groups/${group.id}/invites`, "cook", { role: "view" });
   await api(`/api/sources/${box.id}/groups`, "cook", { groups: [group.id] }, "PUT");
   const author = (await api(`/api/sources/${book.id}`, "admin")).credits[0].author_id;
+  // A link of theirs, so their page has its About.
+  await api(`/api/authors/${author}/links`, "admin", { url: "https://example.com/ann", label: "Ann's site" });
   // A contributor's book and recipe, waiting for review.
   const waiting = await api("/api/sources/manual", "cook", { title: "Cy's Kitchen Notebook", authors: ["Cy Cook"] });
   const waitingBook = await api(`/api/sources/${waiting.id}`, "cook");
@@ -2978,6 +3019,10 @@ async function seed() {
     });
   }
   const wordyAuthor = wordyPage.credits[0].author_id;
+  // A link with no label is shown as its address: one long word.
+  await api(`/api/authors/${wordyAuthor}/links`, "admin", {
+    url: "https://example.com/lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph",
+  });
   // A second author named as Ann Author is, and a second named the long
   // word, so each one's page offers the other to merge in its admin bar:
   // the bar's longest state, and the one with a typed name in it. A name
@@ -3232,7 +3277,7 @@ function pages(s) {
     [`/equipment/${s.stovetop}`, null, { expect: EQUIPMENT_SAYS("Expected in any kitchen, so recipes don't list it.") }],
     ["/authors", null],
     ["/authors?sort=recipes&kind=person", null],
-    [`/authors/${s.author}`, null, { expect: `(${TOP_RATED_SHOWN}) || (${CRUMBS})` }],
+    [`/authors/${s.author}`, null, { phone: true, expect: `(${AUTHOR_PAGE}) || (${CRUMBS})` }],
     [`/authors/${s.author}`, "admin", { expect: ADMIN_BAR("This author") }],
     ["/groups", "cook"],
     [`/groups/${s.group.id}`, "cook", { expect: CRUMBS }],

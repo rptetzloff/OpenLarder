@@ -640,6 +640,9 @@ export const KIND_NAMES: Record<string, string> = {
   family: "family collection",
 };
 
+// How many sources one search takes (routers/search.py: MAX_SOURCES).
+export const MAX_SEARCHED_SOURCES = 10;
+
 // A kind of source in the plural, as a heading says it: "Books", "TV shows".
 export function kindPlural(kind: string): string {
   const name = KIND_NAMES[kind] ?? "source";

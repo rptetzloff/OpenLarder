@@ -2131,9 +2131,44 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         named (cheese, and cheddar). Timed on a made-up catalog of the
         live one's size: 33 to 57 ms for an ingredient in a tenth of the
         recipes; not for one in half of them, nor on the live server.
-      - [ ] Author, saved and shelves; "Cooks most with". Shelves is
-        drawn as `Shelf`, with wanted and ordered books faded in a way
-        that still passes contrast (only the background, not the title).
+      - [x] **An author's page (#277).** On the band: the name and "2
+        books and 220 recipes indexed" ("sources" when they aren't all
+        one kind). Under it their books stand as covers on a shelf
+        board, the titles listed beside them with the year and how many
+        recipes are indexed; then "Top rated recipes" as an index, each
+        with its source's color and its rating. Beside those: About
+        (years, country and website, credited to Wikidata; their
+        links), "Cooks most with" (`cooks_with`: six ingredients as
+        chips, each a search for it in their sources), "What the recipes
+        ask for" (`asks_for`, as a source's page has it, once half their
+        recipes have equipment recorded) and "Credited with". Fixing
+        the author, reporting and the history are under both. `recipes`,
+        `cooks_with` and `asks_for` are new on `GET /api/authors/{id}`,
+        each of the recipes the viewer sees.
+        ~~"Person" or "Organization" over the name, and the years and
+        country under it.~~ *Moved to About by the redesign's 3.6, where
+        a person goes unsaid.* ~~The `TopRated` list.~~ *An index now, as
+        every list of recipes is; the component is gone.*
+        *Claude's choice:* covers while they fit side by side (six on a
+        desktop, as the spec says; four in the narrower column between;
+        three on a phone, where six would be 46px each) and spines on a
+        `Shelf` past that, with the titles listed under it either way.
+        The titles are beside the covers for one book, two beyond a
+        phone and three on a wide desktop, and under the board
+        otherwise. "What the recipes ask for", not the drawing's "What
+        her recipes ask for": the site doesn't guess a pronoun. A top
+        rated recipe says "4.5 of 5 spoons, from 12 ratings", as a
+        source's page does, not "rated 4.5". A website is shown as its
+        address ("example.com").
+        *Limits:* "Cooks most with" counts an ingredient as named, so
+        butter and unsalted butter are two; the search a chip leads to
+        counts what counts as it too. With more than ten sources (what
+        one search takes) a chip leads to the ingredient's page. The
+        heading reads "Cooks most with" for a photographer and an
+        organization too. Not timed on a catalog of the live one's size.
+      - [ ] Saved and shelves. Shelves is drawn as `Shelf`, with wanted
+        and ordered books faded in a way that still passes contrast
+        (only the background, not the title).
       - [ ] The admin overview; a sweep of every other page.
 - [ ] **Cookbook themes: year and country.** *Ray, 2026-12-06: "two
       different features for people to track cookbook themes: year and

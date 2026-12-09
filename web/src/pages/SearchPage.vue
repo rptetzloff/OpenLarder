@@ -14,7 +14,13 @@ import ShelfPicker from "../components/ShelfPicker.vue";
 import { myShelves, type Shelf, shelfName } from "../shelf";
 import { KINDS, listTags, type Tag } from "../tags";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
-import { type MineChoice, findBooks, shownAuthors, shownTitle } from "../books";
+import {
+  MAX_SEARCHED_SOURCES,
+  type MineChoice,
+  findBooks,
+  shownAuthors,
+  shownTitle,
+} from "../books";
 import { listEquipment } from "../equipment";
 import { type Example, findExamples } from "../examples";
 import {
@@ -42,7 +48,7 @@ document.title = "Search · OpenLarder";
 // (about 1,000px) before any result, folded to a line once it had run.
 // Nothing it could ask is gone, and a link made before opens the same search.
 const MAX_INGREDIENTS = 30;
-const MAX_SOURCES = 10;
+const MAX_SOURCES = MAX_SEARCHED_SOURCES;
 const MAX_EQUIPMENT = 30;
 // The wireframe's kinds of source, grouped as people think of them; the
 // first three show, the rest behind "More kinds".
