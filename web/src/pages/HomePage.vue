@@ -4,6 +4,7 @@ import { listSources, shownAuthors, shownTitle } from "../books";
 import { coverColor } from "../coverColor";
 import IndexRow from "../components/IndexRow.vue";
 import IngredientPicker from "../components/IngredientPicker.vue";
+import LiveIndex from "../components/LiveIndex.vue";
 import PageBand from "../components/PageBand.vue";
 import Shelf, { type ShelfBook } from "../components/Shelf.vue";
 import { type Example, findExamples } from "../examples";
@@ -17,6 +18,8 @@ import { exampleRecipe, type Recipe } from "../recipes";
 // The search is a plain form to /search, so it works before the page's
 // script has: words of a title go as q, as Search's own links send them.
 // Chosen ingredients go as i.
+// What's in the search box: LiveIndex's to read as it's typed.
+const q = ref("");
 const have = ref<Named[]>([]);
 // As many as Search takes.
 const MAX_INGREDIENTS = 30;
@@ -93,11 +96,12 @@ onMounted(async () => {
         </p>
       </div>
       <form class="home-search" role="search" action="/search" method="get">
-        <label for="home-q">Recipe title</label>
-        <div class="home-search-row">
-          <input id="home-q" name="q" type="search" autocomplete="off" maxlength="200" />
+        <label for="home-q">Recipe, ingredient or book</label>
+        <!-- The box answers as it's typed in (LiveIndex.vue); the form is
+             still what searches. -->
+        <LiveIndex v-model="q" class="home-search-row" input-id="home-q" name="q" large>
           <button type="submit" class="primary">Search</button>
-        </div>
+        </LiveIndex>
         <a href="#cook-with" class="home-jump">Cook with what you have</a>
       </form>
 
@@ -219,28 +223,10 @@ onMounted(async () => {
 .home-search label {
   font-weight: 600;
 }
+/* The box and its button are LiveIndex's row, which keeps the button on
+   the screen (its .live-bar). */
 .home-search-row {
-  /* A grid, not a flex row: the box's column can't be wider than what's
-     left beside the button, whatever width a browser gives a search box
-     of its own. As flex rows, the form and this put the button 20px (the
-     form's gap) past a 360px screen in CI's Chrome, and not in Windows'. */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   justify-self: stretch;
-  gap: 0.5rem;
-}
-.home-search input {
-  width: 100%;
-  min-width: 0;
-  height: 3.75rem;
-  box-sizing: border-box;
-  padding: 0 1rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--text-lg);
 }
 .home-search button.primary {
   min-height: 3.75rem;

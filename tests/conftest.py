@@ -195,8 +195,11 @@ AS_THE_SITE = {"Sec-Fetch-Site": "same-origin"}
 @pytest.fixture(autouse=True)
 def _fresh_rate_limits():
     from openlarder import crawlers, ratelimit, shops, switches, usage
+    from openlarder.routers import search_index
 
     ratelimit.reset()
+    # The live index keeps its answers a minute (routers/search_index.py).
+    search_index.reset()
     # The shops are kept a minute (shops.py), and the switches ten seconds
     # (switches.py): not from one test to the next.
     shops.reset()

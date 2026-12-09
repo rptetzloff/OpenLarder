@@ -71,6 +71,7 @@ from openlarder.routers import (
     review,
     saved,
     search,
+    search_index,
     shelf,
     shops,
     site,
@@ -274,6 +275,7 @@ app.include_router(review.router)
 app.include_router(ratings.router)
 app.include_router(saved.router)
 app.include_router(search.router)
+app.include_router(search_index.router)
 app.include_router(shelf.router)
 app.include_router(shops.router)
 app.include_router(site.router)

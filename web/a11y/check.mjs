@@ -185,6 +185,105 @@ const HOME_EXAMPLE = `(() => {
   if (!document.querySelector(".get-back .index-list .index-row")) return "No example recipe under What you get back";
   return "";
 })()`;
+// The live index (LiveIndex.vue; Ray's redesign spec, 2026-12-08, its 2.7):
+// typing in the box opens an index under it, a listbox of groups, each named
+// by its head term with the letters typed marked. The keys alone work it:
+// Down and Up mark an entry, Escape closes it and keeps the text. The count
+// is said once, after the typing stops. On a desktop it's a panel no wider
+// than 760px in two columns; on a phone it fills the screen in one, the box
+// at the top beside Cancel, each entry's book under it. It's left open, an
+// entry marked, for the checks that follow. `more`: where the last entry
+// under `term` leads, for an ingredient's or a source's.
+const LIVE_INDEX = (box, typed, term, more) => `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const typed = ${JSON.stringify(typed)};
+  const input = document.getElementById(${JSON.stringify(box)});
+  if (input?.getAttribute("role") !== "combobox") return "The search box isn't a combobox";
+  if (input.getAttribute("aria-expanded") !== "false") return "The index is said to be open before anything is typed";
+  input.focus();
+  input.value = typed;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const list = () => document.getElementById(input.getAttribute("aria-controls") ?? "-");
+  for (let i = 0; i < 80 && !list(); i++) await wait(100);
+  if (!list()) return "Typing “" + typed + "” in the box opens no index";
+  if (list().getAttribute("role") !== "listbox" || input.getAttribute("aria-expanded") !== "true")
+    return "The index isn't a listbox the box says is open";
+  const panel = list().closest(".live-panel");
+  const count = /^(\\d[\\d,]*) entr(y|ies) match(es)? “(.*)”$/.exec(words(panel.querySelector(".live-count span")));
+  if (count?.[4] !== typed) return "The index's count reads “" + words(panel.querySelector(".live-count span")) + "”";
+  if (panel.querySelector(".live-count a")?.getAttribute("href") !== "/search?q=" + encodeURIComponent(typed))
+    return "See them all doesn't lead to the search for what was typed";
+  const groups = [...list().children];
+  const heads = [];
+  for (const g of groups) {
+    const head = words(document.getElementById(g.getAttribute("aria-labelledby") ?? "-"));
+    if (g.getAttribute("role") !== "group" || !head) return "A group of the index has no name";
+    if (!g.querySelector('[role="option"]')) return "“" + head + "” has no entries";
+    heads.push(head);
+  }
+  const at = heads.indexOf(${JSON.stringify(term)});
+  if (at === -1) return "The index for “" + typed + "” has “" + heads.join(" | ") + "”, without “" + ${JSON.stringify(term)} + "”";
+  const marks = [...list().querySelectorAll(".live-term mark")].map((m) => m.textContent.toLowerCase());
+  if (marks.length !== groups.length || marks.some((m) => m !== typed)) return "The letters typed aren't marked in every head term: " + marks.join(" | ");
+  const options = [...list().querySelectorAll('[role="option"]')];
+  const stray = options.find((o) => !/^\\/(recipes|sources|ingredients)\\/[0-9a-f-]{36}$/.test(o.getAttribute("href")));
+  if (stray) return "An entry leads to " + stray.getAttribute("href");
+  const last = [...groups[at].querySelectorAll('[role="option"]')].at(-1);
+  const wanted = ${JSON.stringify(more ?? "/recipes/")};
+  if (!last.getAttribute("href").startsWith(wanted)) return "The last entry under “" + heads[at] + "” leads to " + last.getAttribute("href") + ", not " + wanted;
+  const entry = options.find((o) => o.querySelector(".live-page"));
+  if (!entry || !/, .+, page \\S+$/.test(words(entry))) return "An entry reads “" + words(entry) + "”, not its label, its book and its page";
+  // What's said: the count, once the typing has stopped.
+  const said = () => words(input.closest(".live-index").querySelector('[role="status"]'));
+  for (let i = 0; i < 30 && !said(); i++) await wait(100);
+  if (said() !== count[1] + (count[1] === "1" ? " entry" : " entries")) return "The count is said as “" + said() + "”";
+  // The keys.
+  const key = async (k) => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+    await wait(50);
+  };
+  const marked = () => document.getElementById(input.getAttribute("aria-activedescendant") ?? "-");
+  if (marked()) return "An entry is marked before a key is pressed";
+  await key("ArrowDown");
+  if (marked() !== options[0] || options[0].getAttribute("aria-selected") !== "true") return "Down doesn't mark the first entry";
+  await key("ArrowUp");
+  if (marked() !== options.at(-1) || options[0].getAttribute("aria-selected") !== "false") return "Up from the first entry doesn't mark the last";
+  await key("Escape");
+  if (list() || input.getAttribute("aria-expanded") !== "false") return "Escape doesn't close the index";
+  if (input.value !== typed) return "Escape emptied the box";
+  await key("ArrowDown");
+  await key("ArrowDown");
+  if (!list() || marked() !== list().querySelector('[role="option"]')) return "Down doesn't open the index again and mark its first entry";
+  // Where it is.
+  const root = input.closest(".live-index");
+  const shown = list().closest(".live-panel").getBoundingClientRect();
+  const box = input.getBoundingClientRect();
+  const lefts = new Set([...list().children].map((g) => Math.round(g.getBoundingClientRect().left)));
+  if (innerWidth < 640) {
+    const whole = root.getBoundingClientRect();
+    if (whole.top > 0 || whole.left > 0 || whole.right < innerWidth || whole.bottom < innerHeight) return "On a phone the index doesn't fill the screen";
+    if (box.top > 24) return "On a phone the box isn't at the top of the screen: " + Math.round(box.top) + "px down";
+    const cancel = [...root.querySelectorAll("button")].find((b) => words(b) === "Cancel");
+    if (!cancel || cancel.getBoundingClientRect().left < box.right) return "On a phone there's no Cancel beside the box";
+    if (lefts.size !== 1) return "On a phone the index is in " + lefts.size + " columns";
+    const e = list().querySelector('[role="option"]:has(.live-book)');
+    if (e.querySelector(".live-book").getBoundingClientRect().top < e.querySelector(".live-label").getBoundingClientRect().bottom - 1)
+      return "On a phone an entry's book isn't on a line under it";
+  } else {
+    if (shown.width > 760.5) return "The index's panel is " + Math.round(shown.width) + "px wide";
+    if (shown.top < box.bottom || Math.abs(shown.left - box.left) > 1) return "The index's panel isn't under the box";
+    if (groups.length > 1 && lefts.size !== 2) return "The index's " + groups.length + " groups are in " + lefts.size + " columns, not two";
+    const open = list().closest(".live-panel");
+    if (!words(open).includes("Arrow keys move through entries. Enter opens one.")) return "The panel doesn't say how the keys work";
+    // Its foot, where what's under the box on the page would show through.
+    open.scrollIntoView({ block: "end" });
+    const foot = open.getBoundingClientRect();
+    const under = document.elementFromPoint(foot.left + foot.width / 2, foot.bottom - 8);
+    if (!open.contains(under)) return "Something on the page is drawn over the index's panel: " + (under?.className || under?.tagName);
+  }
+  return "";
+})()`;
 // Choosing the first spine selects it (Shelf.vue): the first press doesn't
 // open it.
 const CHOOSE_SPINE = `document.querySelector(".shelf a.spine")?.click()`;
@@ -1596,8 +1695,10 @@ const MAKE_NOW = `(() => {
 // Search's filters (Ray's round 5 list, item 9, 2026-11-15: "Filters
 // probably makes sense under More options"). On a phone they are inside
 // that panel and not a landmark, and above the results there is one button
-// that opens anything, before a search and after. On a wide screen they
-// are the rail beside the results, a landmark called "Filters", as before.
+// that opens anything, before a search and after (the search box opens its
+// index by being typed in, and isn't a button: LiveIndex.vue). On a wide
+// screen they are the rail beside the results, a landmark called
+// "Filters", as before.
 const FILTERS_IN_MORE = `(() => {
   const results = document.querySelector("#results");
   const panel = document.querySelector("#search-more");
@@ -1609,7 +1710,7 @@ const FILTERS_IN_MORE = `(() => {
       : "On a wide screen the filters aren't the rail beside the results";
   if (!panel.contains(filters)) return "On a phone the filters aren't inside “More options”";
   if (filters.tagName === "ASIDE" || filters.hasAttribute("aria-label") || document.querySelector("main aside")) return "On a phone the filters are still a landmark";
-  const openers = [...document.querySelectorAll("main [aria-expanded], main summary")].filter(
+  const openers = [...document.querySelectorAll('main [aria-expanded]:not([role="combobox"]), main summary')].filter(
     (e) => e.getClientRects().length && !panel.contains(e) && e.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING,
   );
   if (openers.length !== 1 || !openers[0].textContent.trim().startsWith("More options"))
@@ -2892,6 +2993,10 @@ function pages(s) {
   return [
     ["/", null, { expect: HOME_EXAMPLE }],
     ["/", "admin"],
+    // The index that opens as the search box is typed in, on the home page
+    // and on Search: an ingredient's group ends with its own page.
+    ["/", null, { phone: true, expect: LIVE_INDEX("home-q", "bis", "Biscuit") }],
+    ["/search", null, { phone: true, expect: LIVE_INDEX("search-title", "chedd", "Aged cheddar", "/ingredients/") }],
     // A spine chosen on a phone: lifted, with its card under the shelf.
     ["/", null, { phone: true, then: CHOOSE_SPINE, expect: onPhone(SPINE_CHOSEN) }],
     ["/", null, { phone: true, installable: true, then: OFFER_INSTALL, expect: onPhone(INSTALL_OFFERED) }],
