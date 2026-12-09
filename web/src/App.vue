@@ -913,6 +913,12 @@ a.secondary.small::after {
 main {
   --page-fg: var(--fg);
   --page-muted: var(--muted);
+  --page-link: var(--link);
+  --page-focus: var(--focus);
+  --page-border: var(--border);
+  --page-accent: var(--accent);
+  --page-accent-hover: var(--accent-hover);
+  --page-on-accent: var(--on-accent);
 }
 main > :is(article, section):has(> .page-band) {
   padding-top: 0;
@@ -932,9 +938,21 @@ main > :is(article, section):has(> .page-band) {
   border-image: linear-gradient(var(--band) 0 0) fill 0 / / 0 100vmax;
   color: var(--fg);
 }
-.page-band :where(input, select, textarea) {
+/* A box on the band is the page's: drawn in --bg, which is
+   --field-on-band in both themes, with what's in it in the page's colors;
+   so are a chip, a list of choices hanging from a box, and a panel opened
+   from the band (.off-band: Search's More options). A box's edge against
+   the band is its fill in light (9.01) and, in dark, its --border (3.19). */
+.page-band :where(input, select, textarea, .chip-input, .chip, .options, .off-band) {
   --fg: var(--page-fg);
   --muted: var(--page-muted);
+  --link: var(--page-link);
+  --focus: var(--page-focus);
+  --border: var(--page-border);
+  --accent: var(--page-accent);
+  --accent-hover: var(--page-accent-hover);
+  --on-accent: var(--page-on-accent);
+  color: var(--fg);
 }
 .page-band a:not(.primary, .secondary) {
   color: var(--link);

@@ -2,8 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { coverColor } from "../coverColor";
 
-// A source's cover beside a recipe in a list (search results, saved
-// recipes, notes): the picture, on a block of the colour its drawn cover
+// A source's cover beside a recipe in a list (saved recipes, notes; search
+// shows its color as a bar instead, IndexRow.vue): the picture, on a block of the colour its drawn cover
 // has (Ray's round 5 list, item 3, 2026-11-15). A source with no picture
 // was an empty white box here, where everywhere else it's the drawn cover.
 // No words on it: at this size they couldn't be read, and the title is

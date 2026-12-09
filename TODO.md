@@ -914,7 +914,9 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         block is also what shows until a picture arrives, and when one
         fails, where the browser's broken picture was. The check plants a
         recipe in each of its two books with pictures and looks at both
-        thumbnails.
+        thumbnails. *Search's thumbnails are a color bar now (#271): Ray's
+        redesign answer, 2026-12-08, "Color bar only". Saved recipes and
+        Notes keep theirs until their own step.*
       - [x] 4. Breadcrumbs stop at the parent, since the last one repeated
         the title under it (#199). "Sources / Fiery Ferments" above a
         recipe, "Sources / Books" above a book, "Ingredients" above an
@@ -1983,7 +1985,23 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         whole trail is still in the pages' structured data. Not yet: home,
         whose top is redone with its shelf (step 4), and Search, whose box
         moves onto the band with its results (step 3).
-      - [ ] Index rows and have-bars; search results.
+      - [x] **Index rows and have-bars; search results (#271).** A recipe
+        in Search's results is an index entry: its title, a line of dots
+        and its page number in terracotta, one link, the number on the
+        title's last line however it wraps; no dots and no number where the
+        source has no page. Beside it a bar of its source's cover color;
+        under it the source and authors (the source only on a phone), and
+        a row of bars, one for each thing you have and filled for each the
+        recipe uses, before the words that already said so. Past eight
+        things, the words alone. The equipment a recipe needs is on that
+        line too, its own on a phone. The search form is on the band, and
+        the count of what it found is the page's heading, over a rule.
+        *Claude's choice:* the words beside the bars are the ones the
+        results already used ("Uses your cheddar", "Missing: ricotta"),
+        not the spec's mockup wording; and the color is still the drawn
+        cover's, from the title, until covers get theirs (the next step).
+        Not yet: the spec's "if the cook doesn't own it, say so" beside a
+        result's equipment; a recipe's page says it already.
       - [ ] Cover color; spines and the shelf; home without the live index.
       - [ ] The recipe page.
       - [ ] The book page.

@@ -1,6 +1,7 @@
 // The colour a source's drawn cover has, picked from its title so a shelf of
 // them isn't one colour, and the same wherever the source is shown: on its
-// drawn cover (CoverBlank.vue) and in a result's thumbnail (CoverThumb.vue).
+// drawn cover (CoverBlank.vue), a saved recipe's thumbnail (CoverThumb.vue)
+// and the bar beside a search result (IndexRow.vue).
 
 // Each dark enough for the cream and gold text (4.5:1 or better).
 const COLOURS = ["#2e4a3b", "#7a3418", "#2b3f57", "#5a3350", "#3d4a1e"];
