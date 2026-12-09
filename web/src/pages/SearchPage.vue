@@ -9,7 +9,7 @@ import ShelfPicker from "../components/ShelfPicker.vue";
 import { myShelves, type Shelf, shelfName } from "../shelf";
 import { KINDS, listTags, type Tag } from "../tags";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
-import { type MineChoice, findBooks } from "../books";
+import { type MineChoice, findBooks, shownAuthors, shownTitle } from "../books";
 import { listEquipment } from "../equipment";
 import { type Example, findExamples } from "../examples";
 import {
@@ -516,7 +516,8 @@ const ingredientFind = finder(
   () => [...chosen.value, ...unwanted.value],
 );
 const sourceFind = finder(
-  async (q) => (await findBooks(q)).map((b) => ({ ...b, name: b.title })),
+  // Named as the book's page names it (isbndb_titles.py).
+  async (q) => (await findBooks(q)).map((b) => ({ ...b, name: shownTitle(b).title })),
   () => shelf.value,
 );
 
@@ -634,7 +635,7 @@ onMounted(async () => {
       // Sources, before anything to search by: their names are all to show.
       for (const id of sources) {
         const res = await fetch(`/api/sources/${id}`);
-        if (res.ok) shelf.value.push({ id, name: (await res.json()).title });
+        if (res.ok) shelf.value.push({ id, name: shownTitle(await res.json()).title });
       }
       const leftOut = params.getAll("x").slice(0, MAX_INGREDIENTS);
       for (const id of leftOut) {
@@ -941,8 +942,8 @@ const anyBooks = computed(
           for="search-source"
           @pick="addSource"
         >
-          {{ b.title }}
-          <span v-if="b.authors.length" class="page-ref">{{ b.authors.join(", ") }}</span>
+          {{ b.name }}
+          <span v-if="shownAuthors(b).length" class="page-ref">{{ shownAuthors(b).join(", ") }}</span>
         </OptionList>
 
         <template v-if="user">

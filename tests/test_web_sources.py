@@ -120,6 +120,7 @@ async def test_a_recipe_is_on_a_page_of_its_site(admin, client) -> None:
         "title": "smittenkitchen.com",
         "kind": "website",
         "credits": [],
+        "isbndb_authors": [],
     }
     assert recipe["web_address"] == "https://smittenkitchen.com/2024/04/rhubarb-cake/"
     assert recipe["pages"] == []

@@ -1068,6 +1068,8 @@ const NAMED_AS_SHOWN = `(() => {
   const named = [...document.querySelectorAll("a")].filter((a) => /^\\/sources\\/[0-9a-f-]{36}$/.test(a.getAttribute("href") ?? "")).map(words);
   if (!named.length || named.some((n) => n !== "Shown from ISBNdb")) return "The recipe names its book “" + named.join(" | ") + "”, not as its page does";
   if (!document.title.includes(" · Shown from ISBNdb · ")) return "The tab says “" + document.title + "”";
+  const credits = words(document.querySelector(".find-credits"));
+  if (!credits.endsWith("Tess Lopadotemachoselachogaleokranioleipsanodrimhypotrimmatosilph")) return "The recipe credits its book “" + credits + "”, without the name ISBNdb gives that a moderator accepted";
 })()`;
 const PICK_ISBNDB_TITLES = `(() => { const s = document.querySelector("#suggestion-kind"); s.value = "isbndb_title"; s.dispatchEvent(new Event("change")); })()`;
 const SUGGESTED_ISBNDB_TITLE = `(() => {

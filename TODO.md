@@ -2183,8 +2183,14 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             - [ ] Two are still suggested that are ours or not an author: a
               last name spelled differently on each side (one book), and
               a bakery ISBNdb names. A moderator dismisses them.
-            - [ ] Beside a recipe (search, a recipe's page) and in the HTML
-              for search engines, a book's authors are ours alone.
+            - [x] ~~Beside a recipe (search, a recipe's page)~~, a book's
+              authors were ours alone: a recipe's page credits its book as
+              the book's page does, and search's book finder names a book
+              and its authors so too (#267). *Claude's choice*, as titles
+              there (#262). The swap form's book finder still names ours,
+              as the edit forms do.
+            - [ ] In the HTML for search engines, a book's authors are ours
+              alone: that JSON is data any program can read.
           - [x] Its synopsis on a book's page, "About this book", and each
             edition's page count, binding and (not English) language, on
             the site's pages only (#264, migration 0098). *Ray,
