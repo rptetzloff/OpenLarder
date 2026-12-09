@@ -1010,6 +1010,45 @@ main > :is(article, section):has(> .page-band) {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* Tags on the band (a recipe's, with its chapter; a source's): outline
+   chips, drawn 32px tall, a tag's 44px to tap. */
+.band-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.band-chips li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin: 0;
+}
+.band-chips a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration: none;
+}
+.band-chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.band-chips a:hover .band-chip,
+.band-chips a:focus-visible .band-chip {
+  border-color: var(--fg);
+  text-decoration: underline;
+}
 /* The link back: the parent only, on one line however long its name, and
    44px to tap: 12px of the link above and below its words, which the
    margins take back (as the breadcrumb's was, round 2 spec, 2026-11-13). */
@@ -1049,46 +1088,16 @@ main > :is(article, section):has(> .page-band) {
 }
 
 /* A source's page. */
-.source-head {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) 16rem;
-  gap: 1.5rem;
-  align-items: start;
-}
-@media (max-width: 56rem) {
-  .source-head {
-    grid-template-columns: 6rem minmax(0, 1fr);
-  }
-  .source-side {
-    grid-column: 1 / -1;
-  }
-}
-/* Beside the cover: where to buy the selected edition, then elsewhere. */
-.source-side {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
+/* Where to buy a book, on its page (BookPage.vue). */
 .source-buy {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.75rem 1rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.source-buy h2 {
-  margin: 0;
-  font-size: 1rem;
 }
 .source-buy .buy-edition {
   margin: -0.25rem 0 0.25rem;
   color: var(--muted);
   font-size: 0.8125rem;
-}
-.source-buy a.secondary {
-  display: block;
-  text-align: center;
 }
 .source-buy .buy-note {
   margin: 0.125rem 0 0;
@@ -1129,19 +1138,6 @@ main > :is(article, section):has(> .page-band) {
   display: flex;
   gap: 0.25rem;
 }
-.source-cover {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  /* Whole and padded, as in the grid (.cover-card). */
-  object-fit: contain;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
-  box-sizing: border-box;
-}
-.source-about p {
-  margin: 0.25rem 0;
-}
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -1156,83 +1152,6 @@ main > :is(article, section):has(> .page-band) {
   border-radius: 4px;
   background: var(--surface);
   font-size: 0.8125rem;
-}
-.source-about .actions,
-.book-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-/* In a row with the search, the shelf's button starts where the row does. */
-.source-about .book-actions > .shelf-button {
-  margin: 0;
-}
-@media (max-width: 40rem) {
-  /* The title has the page's width, over the cover and what's beside it:
-     beside a 6rem cover a long one was seven lines (Ray's round 4 list,
-     B12). The kind and the title are in the band above now (Ray's
-     redesign spec, 2026-12-08). What's in .source-about is laid out here, a
-     row each: beside the cover, and from the buttons on, across. */
-  .source-head {
-    column-gap: 1rem;
-    row-gap: 0;
-  }
-  .source-about {
-    display: contents;
-  }
-  .source-about > * {
-    grid-column: 2;
-  }
-  .source-about > #source-buy-first,
-  .source-about > .book-actions,
-  .source-about > .book-actions ~ * {
-    grid-column: 1 / -1;
-  }
-  /* The shops, for a book that's wanted (BookPage.vue): empty otherwise,
-     and then it takes no room. */
-  .source-about > #source-buy-first:not(:empty) {
-    margin: 0.75rem 0 0.25rem;
-  }
-  .source-head > .source-cover {
-    grid-column: 1;
-    grid-row: 1 / span 9;
-    align-self: start;
-  }
-  .source-head > .source-side {
-    margin-top: 1.5rem;
-  }
-  /* Having it and searching in it share a row while both fit. */
-  .book-actions > * {
-    flex: 1 1 0;
-  }
-  .book-actions > a.secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
-    text-align: center;
-  }
-  .source-about > .fold-toggle {
-    justify-self: start;
-  }
-  .source-about .actions:not(.open) {
-    display: none;
-  }
-}
-.source-elsewhere {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.source-elsewhere h2 {
-  margin: 0 0 0.375rem;
-  font-size: 1rem;
-}
-.source-elsewhere p {
-  margin: 0.25rem 0;
 }
 .source-section {
   margin-top: 2rem;
@@ -1261,19 +1180,6 @@ main > :is(article, section):has(> .page-band) {
   border-bottom-color: var(--accent);
   color: var(--fg);
   font-weight: 700;
-}
-.edition-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem 1.5rem;
-  margin: 0.75rem 0 0;
-}
-.edition-facts dt {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.edition-facts dd {
-  margin: 0;
 }
 .ingredient-chips {
   display: flex;
@@ -1355,9 +1261,6 @@ main > :is(article, section):has(> .page-band) {
 }
 .recipe-table .lines {
   color: var(--muted);
-}
-.recipe-table .chapter-note {
-  font-size: 0.8125rem;
 }
 .buy-note {
   margin: 0.375rem 0 0;
@@ -1443,19 +1346,6 @@ main > :is(article, section):has(> .page-band) {
   border-radius: 4px;
   color: var(--muted);
   font-size: 0.75rem;
-}
-.table-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-  margin-top: 0.5rem;
-}
-.table-foot .status {
-  margin: 0;
-}
-.credit-line {
-  margin-top: 2rem;
 }
 
 /* A recipe's page. */

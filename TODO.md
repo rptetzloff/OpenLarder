@@ -2043,7 +2043,31 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         only when Shop is at its end. Cooking for a diet still asks which
         diet and never says a recipe suits one; the drawing's "Fits
         vegetarian" is not built.
-      - [ ] The book page.
+      - [x] **The book page (#274).** On the band: the cover, the title,
+        who wrote it, having it and searching in it, and its tags as chips.
+        A book's cover hangs 70px below the band on a desktop and is
+        beside the title on a phone; another kind of source has its cover
+        inside the band. Under the band: the edition in a line (publisher,
+        year, binding, pages, language, ISBN) and the publisher's summary,
+        four lines and then "Read more". The recipes are an index: a count,
+        an order ("As in the book", "A to Z", "Top rated") and a title
+        filter; in the book's order they are under their chapters, two
+        columns on a desktop; thirty, then "Show all N", on every screen.
+        Beside them: "Get the book"; the editions as tabs, saying which the
+        page numbers are for; "Most used in this book" as chips; and "What
+        it asks for", its recipes counted by equipment, once half of them
+        have theirs recorded (`asks_for` on `GET /api/sources/{id}`). In
+        one column, "Get the book" comes before the recipes.
+        *Claude's choice:* the shelf's three buttons keep their words on
+        the band ("I have this book", pressed), not "On your kitchen
+        shelf": a button whose name changes when pressed is read out as a
+        different button. "Top rated" is offered once the source has a top
+        rated, and replaces the Top rated list here. A magazine's recipes
+        are under their issues and a show's under its episodes. The table's
+        chapter box and its column of ingredient lines are gone with the
+        table. The summary keeps "The publisher's description, from
+        ISBNdb." beside it, so a publisher's words aren't read as the
+        site's.
       - [ ] The live index and `GET /api/search/index`, on home and search;
         then home's box is labelled "Recipe, ingredient or book".
       - [ ] Ingredient, equipment, author, saved and shelves; "Most often
