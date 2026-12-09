@@ -138,6 +138,21 @@ async def test_suggested_accepted_and_shown_on_the_sites_pages_only(
     }
     assert names == {"(ISBNdb's name: shown on the site only)"}
 
+    # Beside a recipe from the book, the same.
+    edition = await adb.scalar(text("SELECT id FROM editions WHERE source_id = :s"), {"s": book})
+    made = await mo.post(
+        f"/api/sources/{book}/recipes",
+        json={"title": "Harbour Stew", "editions": [{"edition_id": str(edition)}]},
+    )
+    assert made.status_code == 201, made.text
+    recipe = made.json()["id"]
+    ours = (await client.get(f"/api/recipes/{recipe}")).json()["source"]
+    assert ([c["name"] for c in ours["credits"]], ours["isbndb_authors"]) == (
+        ["Ann Author"],
+        ["Tess Cowriter"],
+    )
+    assert (await outside.get(f"/api/recipes/{recipe}")).json()["source"]["isbndb_authors"] == []
+
 
 async def test_a_dump_has_ours_alone(store, people, adb) -> None:  # noqa: F811
     ada = await people("ada", admin=True)

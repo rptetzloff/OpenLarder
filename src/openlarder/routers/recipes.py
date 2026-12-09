@@ -21,6 +21,7 @@ from openlarder import (
     edition_covers,
     equipment_rules,
     ingredients,
+    isbndb_authors,
     isbndb_titles,
     needs,
     recipes,
@@ -274,6 +275,9 @@ class SourceRef(BaseModel):
     kind: str
     # Who it credits, in order, as it prints them.
     credits: list[CreditRef] = []
+    # Names from ISBNdb a moderator accepted, shown after ours on the
+    # site's pages (isbndb_authors.py); none for a program.
+    isbndb_authors: list[str] = []
 
 
 class RecipeLink(BaseModel):
@@ -573,6 +577,8 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
     isbndb_images = await edition_covers.isbndb_images(session, [e.id for _, e in pages])
     # ISBNdb's title where the book's page shows it (isbndb_titles.py).
     named = await isbndb_titles.shown_titles(session, [work.id])
+    # And the authors after ours, as its page shows them (isbndb_authors.py).
+    also = await isbndb_authors.shown_authors(session, [work.id])
     return RecipeOut(
         id=recipe.id,
         title=recipe.title,
@@ -586,6 +592,7 @@ async def _out(session, recipe: Recipe, viewer) -> RecipeOut:
                 CreditRef(author_id=a, credited_as=printed, name=name)
                 for a, printed, name in credits
             ],
+            isbndb_authors=also.get(work.id, []),
         ),
         web_address=page.url if page else None,
         issue=IssueOut(

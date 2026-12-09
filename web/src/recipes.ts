@@ -30,6 +30,9 @@ export interface Recipe {
     kind: "book" | "website" | "magazine" | "newspaper" | "tv_show" | "podcast" | "video_channel" | "social" | "packaging" | "family";
     // Who it credits, in order, as it prints them.
     credits: { author_id: string; credited_as: string; name: string }[];
+    // Names from ISBNdb a moderator accepted, after ours, on the site's
+    // pages (isbndb_authors.py).
+    isbndb_authors?: string[];
   };
   pages: RecipePage[];
   // A website's recipe: the page it's on.
