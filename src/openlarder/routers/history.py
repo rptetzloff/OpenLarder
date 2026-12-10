@@ -431,13 +431,11 @@ async def author_history(author_id: uuid.UUID, session: Session, viewer: Viewer)
     )
 
 
-@router.get("/api/changes", response_model=list[Change])
-async def recent_changes(
-    moderator: ModeratorUser, session: Session, by: str | None = Query(None, max_length=32)
-) -> list[Change]:
-    """The latest changes to the catalog, for moderators; optionally one
-    person's. Family collections are left out, and ingredients and authors
-    only theirs to see."""
+def shown_to(moderator: User):
+    """The revisions a moderator's list of changes shows: family collections
+    are left out, and ingredients, equipment and authors only theirs to
+    see. The admin overview counts by it too (routers/overview.py), so the
+    count is of what the list shows and nothing else."""
     seen_ingredients = select(Ingredient.id).where(visibility.ingredients_seen_by(moderator))
     seen_authors = select(Author.id).where(visibility.authors_seen_by(moderator))
     seen_equipment = select(Equipment.id).where(visibility.equipment_seen_by(moderator))
@@ -447,7 +445,7 @@ async def recent_changes(
     listed = func.coalesce(
         Revision.changes["listed"][1].astext, Revision.changes["listed"][0].astext
     )
-    shown = and_(
+    return and_(
         Revision.family.is_(false()),
         ~_hidden(moderator),
         or_(
@@ -483,7 +481,16 @@ async def recent_changes(
             and_(Revision.table_name == "author_links", Revision.parent_id.in_(seen_authors)),
         ),
     )
-    query = select(Revision).where(shown)
+
+
+@router.get("/api/changes", response_model=list[Change])
+async def recent_changes(
+    moderator: ModeratorUser, session: Session, by: str | None = Query(None, max_length=32)
+) -> list[Change]:
+    """The latest changes to the catalog, for moderators; optionally one
+    person's. Family collections are left out, and ingredients and authors
+    only theirs to see."""
+    query = select(Revision).where(shown_to(moderator))
     if by:
         query = query.join(User, User.id == Revision.user_id).where(User.display_name == by)
     return await _changes(session, moderator, query)

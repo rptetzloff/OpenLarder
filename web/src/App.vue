@@ -2415,65 +2415,6 @@ main h2 {
   color: var(--fg);
   font-weight: 600;
 }
-/* Admin's tools: a row each, the whole row a link, with what's waiting
-   there at its right; and what it's for under that, where something is.
-   A grid of them on a wide screen. */
-.admin-rows {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  gap: 0.75rem;
-  margin: 1.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.admin-rows li {
-  margin: 0;
-}
-.admin-rows a {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.125rem 1rem;
-  box-sizing: border-box;
-  height: 100%;
-  min-height: 3.5rem;
-  padding: 0.625rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--fg);
-  text-decoration: none;
-}
-.admin-rows a:hover {
-  border-color: var(--border);
-  background: var(--surface);
-}
-.admin-rows .tool-name {
-  color: var(--link);
-  font-weight: 600;
-  text-decoration: underline;
-}
-.admin-rows .tool-count {
-  font-weight: 600;
-  white-space: nowrap;
-}
-.admin-rows .tool-about {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-@media (max-width: 40rem) {
-  .admin-rows {
-    gap: 0.5rem;
-    margin-top: 1rem;
-  }
-  /* One line of it, as the row is one tool: the page it leads to says the
-     rest. */
-  .admin-rows .tool-about {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
 .section-title {
   margin: 2.5rem 0 1rem;
   font-size: 1.25rem;

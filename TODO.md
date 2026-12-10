@@ -2219,7 +2219,56 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         a phone (Saved recipes is the first page to use them); and on a
         phone a shelf of a few books stood its bookend 60px from the
         last one.
-      - [ ] The admin overview; a sweep of every other page.
+      - [x] The admin overview (#279). The band says how many things are
+        waiting, and the share of recipes with equipment recorded. Under
+        it three columns of rows as an index has them, a count where the
+        page number would be: *Waiting on you* (the review queue,
+        suggestions, proposed changes, flagged recipes, reports,
+        takedown requests, book requests), *Catalog* (the import and its
+        runs, ingredient links, merged books, shops and producers,
+        people, cuisines, API usage, buy-link clicks, all changes) and
+        *Outside sources* (ISBNdb's and Hardcover's figures, "Ask
+        ISBNdb" and "Ask Hardcover", and the Public API and Data dumps
+        as two switches). A queue with
+        something in it is bold with its count in the page number's
+        color. The rest of what the page did ("Catching up") is under
+        the columns as it was.
+        ~~A grid of the tools, those with something waiting first and
+        only they saying what they're for (round 4, B4).~~ *The rows
+        keep their places; none says what it's for.* ~~The two switches
+        as a box each under "Open to everyone", with what off does
+        under its name.~~ *A row each with the switch at its right and
+        since when under it; what off does is folded under them.*
+        ~~Hardcover's and ISBNdb's panels under "Catching up".~~ *Their
+        buttons are in the third column, what asking does folded under
+        them.*
+        *New counts* (`/api/admin/overview`): open proposed changes,
+        open book requests, changes in the last 24 hours, people above
+        user, merges still standing and shops listed; the last two are
+        null for a moderator. Each counts what its own page lists, by
+        that page's rule: a change in a family collection is counted
+        for nobody. `/api/covers` says how many editions ISBNdb was
+        asked about in 24 hours, and when last.
+        *Claude's choice:* "24 hours" where the drawing says "today"
+        (the server's day isn't the reader's). Book requests are never
+        bold and aren't among the things waiting: they wait for whoever
+        has the book. Cuisines, API usage and Buy-link clicks aren't in
+        the drawing and are rows of the catalog, with nothing counted.
+        The band keeps the two numbers the share is of.
+        *Limits:* the drawing's "ISBNdb calls today, 212 of 1,000"
+        is "ISBNdb asked in 24 hours, 212 editions": no count of calls
+        is kept, one call can ask about many editions, and the plan's
+        daily allowance isn't known to the site. "Without an ISBNdb
+        record" is bold only while some editions haven't been asked
+        about. The check has no moderator, so a moderator's two
+        columns are covered by the server's tests alone. `IndexRow`
+        takes `counted` (the number isn't read out as a page) and may
+        have no link.
+      - [ ] A sweep of every other page (the spec's 3.10): the
+        Ingredients and Equipment lists as compact rows with the recipe
+        count; the Sources and Authors lists' filter in the band; every
+        page checked for one `h1` and a link back where it has a
+        parent.
 - [ ] **Cookbook themes: year and country.** *Ray, 2026-12-06: "two
       different features for people to track cookbook themes: year and
       country". Asked what each means: year is when it was published;

@@ -248,6 +248,12 @@ async def test_an_administrator_asks_for_the_rest(people, adb, openlib, ib) -> N
         1,
         1,
     )
+    # For the overview: how many it was asked about in a day, and when last.
+    assert status["isbndb_day"] == 1 and status["isbndb_last"]
+    await adb.execute(text("UPDATE isbndb_records SET checked_at = now() - interval '25 hours'"))
+    later = (await ada.get("/api/covers")).json()
+    assert later["isbndb_day"] == 0 and later["isbndb_asked"] == 1
+    assert later["isbndb_last"] < status["isbndb_last"]
 
 
 async def test_without_a_key_the_button_says_so(people) -> None:

@@ -95,3 +95,113 @@ async def test_equipment_recorded_counts_what_anyone_can_see(people, client, adb
     # A recipe deleted leaves with what it had recorded.
     assert (await mo.delete(f"/api/recipes/{plain}")).status_code == 204
     assert await now() == (recorded + 3, recipes + 3)
+
+
+async def test_the_rows_count_what_their_pages_list(people, client, adb) -> None:
+    mo = await people("mo", role="moderator")
+    con = await people("con", role="contributor")
+
+    async def now(who=mo) -> dict:
+        return (await who.get(GET)).json()
+
+    start = await now()
+    # People: everyone above user, as the page lists with nothing typed.
+    await people("una")
+    assert (await now())["people"] == start["people"]
+    await people("mel", role="moderator")
+    assert (await now())["people"] == start["people"] + 1
+
+    # A book asked for is open until somebody takes it up.
+    asked = await client.post("/api/requests", json={"title": "Jerusalem"})
+    assert asked.status_code == 200, asked.text
+    assert (await now())["requests"] == start["requests"] + 1
+    claimed = await con.post(f"/api/requests/{asked.json()['request']['id']}/claim")
+    assert claimed.status_code == 200, claimed.text
+    assert (await now())["requests"] == start["requests"]
+
+    # A proposed change waits until a moderator decides it.
+    book = (await mo.post("/api/sources/manual", json={"title": "Plenty", "authors": []})).json()[
+        "id"
+    ]
+    edition = str(
+        await adb.scalar(text("SELECT id FROM editions WHERE source_id = :s"), {"s": book})
+    )
+    recipe = await _recipe(mo, book, edition, "Shakshuka")
+    edit = {
+        "title": "Shakshuka",
+        "editions": [{"edition_id": edition, "page": "14"}],
+        "ingredients": ["eggs", "tomatoes"],
+    }
+    proposed = await con.post(f"/api/recipes/{recipe}/proposals", json=edit)
+    assert proposed.status_code == 201, proposed.text
+    assert (await now())["proposals"] == start["proposals"] + 1
+    declined = await mo.post(
+        f"/api/proposals/{proposed.json()['id']}",
+        json={"action": "decline", "note": "The page is 12 in every printing."},
+    )
+    assert declined.status_code == 200, declined.text
+    assert (await now())["proposals"] == start["proposals"]
+
+
+async def test_changes_are_a_days_and_never_a_family_collections(people, adb) -> None:
+    mo, ad, ann = (
+        await people("mo", role="moderator"),
+        await people("ad", admin=True),
+        await people("ann"),
+    )
+
+    async def now(who=mo) -> int:
+        return (await who.get(GET)).json()["changes"]
+
+    # Eggs are in the catalog already: an ingredient first named in a
+    # family collection has a rule of its own (test_history.py).
+    first = (await mo.post("/api/sources/manual", json={"title": "Simple", "authors": []})).json()
+    edition = await adb.scalar(
+        text("SELECT id FROM editions WHERE source_id = :s"), {"s": first["id"]}
+    )
+    await _recipe(mo, first["id"], str(edition), "Omelette")
+    start = await now()
+    made = await mo.post("/api/sources/manual", json={"title": "Plenty", "authors": []})
+    book = made.json()["id"]
+    assert await now() == start + 1
+    # The count is of what the list of changes shows.
+    listed = (await mo.get("/api/changes")).json()
+    assert await now() == len(listed)
+    # A family collection's changes are counted for nobody: not for an
+    # administrator, and not for a moderator whose own collection it is.
+    for whose in (ann, mo):
+        box = (
+            await whose.post("/api/sources/family", json={"title": "Box", "acknowledged": True})
+        ).json()["id"]
+        await _recipe(whose, box, None, "Nana's")
+    assert await now() == start + 1 and await now(ad) == start + 1
+    # More than a day ago is not today's.
+    await adb.execute(
+        text("UPDATE revisions SET at = now() - interval '25 hours' WHERE source_id = :s"),
+        {"s": book},
+    )
+    assert await now() == start
+
+
+async def test_administrators_pages_are_counted_for_them_alone(people, adb) -> None:
+    mo, ad = await people("mo", role="moderator"), await people("ad", admin=True)
+    said = (await mo.get(GET)).json()
+    assert said["merges"] is None and said["shops"] is None
+
+    async def now() -> dict:
+        return (await ad.get(GET)).json()
+
+    start = await now()
+    shops = sum(len(g["shops"]) for g in (await ad.get("/api/admin/shops")).json())
+    assert shops and start["shops"] == shops
+    gone, kept = [
+        (await mo.post("/api/sources/manual", json={"title": t, "authors": []})).json()["id"]
+        for t in ("Plenty", "Plenty!")
+    ]
+    merged = await mo.post(f"/api/sources/{gone}/merge", json={"into": kept})
+    assert merged.status_code == 200, merged.text
+    assert (await now())["merges"] == start["merges"] + 1
+    # One undone is no longer a merged book.
+    merge = (await ad.get("/api/merges")).json()[0]["id"]
+    assert (await ad.post(f"/api/merges/{merge}/unmerge")).status_code == 200
+    assert (await now())["merges"] == start["merges"]
