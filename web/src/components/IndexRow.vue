@@ -140,8 +140,12 @@ const page = computed(() => [...new Set(props.pages)].join(" / "));
   .index-bar {
     width: 8px;
   }
-  /* Their own row, under the entry, from beside the bar. */
+  /* Their own row, under the entry, from beside the bar. The row's width
+     with the space beside the bar inside it: added to it, the row was
+     20px wider than a phone (found on Saved recipes, the first to have
+     actions). */
   .index-actions {
+    box-sizing: border-box;
     flex-basis: 100%;
     padding-left: calc(8px + 0.75rem);
   }

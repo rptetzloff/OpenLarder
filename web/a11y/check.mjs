@@ -140,27 +140,16 @@ const COVER =
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR42mPY6qUDRAwoFABM4AcD1RnCuAAAAABJRU5ErkJggg==";
 // A source's page and an author's have their Top rated, which a change to
 // what it waits for could quietly take out of the check.
-// A recipe in a list has its source's cover beside it: the picture, or a
+// ~~A recipe in a list has its source's cover beside it: the picture, or a
 // block of the colour its drawn cover has (Ray's round 5 list, item 3,
-// 2026-11-15). Where there was no picture it was an empty box, white on
-// the page, and nearly every source here has no picture.
-const THUMBS_DRAWN = `(() => {
-  const thumbs = [...document.querySelectorAll(".hit .hit-cover")];
-  if (!thumbs.length) return "No recipe in the list has a cover beside it";
-  const page = getComputedStyle(document.body).backgroundColor;
-  for (const thumb of thumbs) {
-    if (thumb.querySelector("img.arrived")) continue;
-    const colour = getComputedStyle(thumb).backgroundColor;
-    if (!thumb.style.getPropertyValue("--cover") || colour === page || colour === "rgba(0, 0, 0, 0)")
-      return "A recipe's cover is an empty box (" + colour + "), not its source's colour";
-  }
-  return "";
-})()`;
+// 2026-11-15).~~ Saved recipes was the last list with them, and has the
+// bar now.
 // Search shows each recipe's source as its cover's color, a bar, not a
-// thumbnail (Ray, 2026-12-08: "Color bar only", the redesign spec's 2.4).
+// thumbnail (Ray, 2026-12-08: "Color bar only", the redesign spec's 2.4);
+// so do Saved recipes and its notes.
 const COLOR_BARS = `(() => {
   const rows = [...document.querySelectorAll(".index-list .index-row")];
-  if (!rows.length) return "The search lists no recipes";
+  if (!rows.length) return "The page lists no recipes";
   if (document.querySelector(".index-list img")) return "A recipe in the results has a picture beside it, not its cover's color";
   const page = getComputedStyle(document.body).backgroundColor;
   for (const row of rows) {
@@ -544,12 +533,15 @@ const RECIPE_BAND = (place) => `(() => {
 // Your shelf, Your larder and Saved recipes (Ray's round 5 list, item 8,
 // 2026-11-15): one sentence under the heading, who can see it, and how the
 // page works folded under it. Closed where there's something on the page;
-// open where there's nothing, which is when it's wanted.
-const HOW_FOLDED = (open) => `(() => {
-  const intro = document.querySelector("main .page-band .band-title > p");
-  const how = document.querySelector("main .page-band + details.how");
-  if (!intro) return "The page has no sentence under its heading";
-  if (!how) return "The page has no “How this works” under its heading";
+// open where there's nothing, which is when it's wanted. foot: on Your
+// shelves and Saved recipes both are under the list since the redesign,
+// whose band says what the page holds (its spec's 3.7 and 3.8).
+const HOW_FOLDED = (open, foot = false) => `(() => {
+  const intro = document.querySelector(${JSON.stringify(foot ? "main .yours-foot .foot-note" : "main .page-band .band-title > p")});
+  const how = document.querySelector(${JSON.stringify(foot ? "main .yours-foot .foot-note + details.how" : "main .page-band + details.how")});
+  if (!intro) return "The page has no sentence saying who sees it";
+  if (!how) return "The page has no “How this works” after that sentence";
+  if (${foot} && !document.querySelector("main .page-band .band-title > p")?.textContent.trim()) return "The band has no line under its heading";
   const words = intro.textContent.trim();
   if (!words.startsWith("Only you see") || words.split(". ").length > 1)
     return "Under the heading isn't the one sentence, who can see it: " + JSON.stringify(words.slice(0, 60));
@@ -583,6 +575,72 @@ const AGREEMENT_FOLDED = `(() => {
   if (innerWidth >= 640 && fold.open) return "The accepted agreement is open before it's asked for";
   return "";
 })()`;
+// Your shelves (the redesign spec's 3.7): the band counts the books and has
+// the two buttons; each shelf is its name, how many and who sees it, and
+// its books as spines, with no covers until "Edit shelf" is pressed.
+const SHELVES_DRAWN = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const said = words(document.querySelector(".shelf-page .page-band .band-title > p"));
+  if (!/^\\d+ books? on (one shelf|\\d+ shelves)(, and \\d+ (on order|wanted)|, \\d+ on order and \\d+ wanted)?\\.$/.test(said)) return "The band says “" + said + "”";
+  const buttons = [...document.querySelectorAll(".shelf-page .band-actions button")].map(words).join(" | ");
+  if (buttons !== "Add a book by ISBN | New shelf") return "The band's buttons are “" + buttons + "”";
+  const first = document.querySelector(".shelf-page .shelf-section");
+  const name = words(first?.querySelector("h2"));
+  if (!/^\\d+ books?, shared with .+$/.test(words(first?.querySelector(".shelf-about")))) return "“" + name + "” says “" + words(first?.querySelector(".shelf-about")) + "”";
+  const spines = [...first.querySelectorAll(".shelf a.spine")];
+  if (spines.length < 2) return "“" + name + "” has " + spines.length + " spines, not its two books";
+  if (spines.some((a) => a.classList.contains("faded"))) return "A book that is here is drawn faded";
+  const search = first.querySelector(".shelf-links a");
+  if (!words(search).startsWith("Search these books") || !/^\\/search\\?own=1&sh=[0-9a-f-]{36}$/.test(search.getAttribute("href"))) return "“Search these books” leads to " + search?.getAttribute("href");
+  const edit = first.querySelector(".shelf-links button");
+  if (words(edit) !== "Edit shelf: " + name || edit.getAttribute("aria-expanded") !== "false") return "“" + name + "” has no “Edit shelf”, closed";
+  const low = [...document.querySelectorAll(".shelf-page .shelf-links > *")].find((e) => e.getBoundingClientRect().height < 44);
+  if (low) return "“" + words(low) + "” is " + Math.round(low.getBoundingClientRect().height) + "px to tap";
+  if (document.querySelector(".shelf-page .cover-grid")) return "A shelf shows covers before “Edit shelf” is pressed";
+  if (document.querySelector(".shelf-page details.shelf-isbn-add")?.getClientRects().length) return "Adding by ISBN is open before its button is pressed";
+  // On a phone the bookend stands against the last book: the card under
+  // the board once made the row as wide as its words.
+  const last = spines.at(-1).getBoundingClientRect();
+  const bookend = first.querySelector(".bookend").getBoundingClientRect();
+  if (bookend.left - last.right > 12) return "The bookend stands " + Math.round(bookend.left - last.right) + "px from the last book";
+  return "";
+})()`;
+// The books that aren't here yet stand on shelves of their own after the
+// rest, faded: the background only, so the title still reads, which this
+// measures on each; and a book that is also had is a different color there.
+const NOT_HERE_YET = (title, about) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const found = [...document.querySelectorAll(".shelf-page .shelf-section")].filter((s) => words(s.querySelector("h2")) === ${JSON.stringify(title)});
+  if (found.length !== 1) return "The shelf page has " + found.length + " shelves called “${title}”, not one";
+  if (words(found[0].querySelector(".shelf-about")) !== ${JSON.stringify(about)}) return "“${title}” says “" + words(found[0].querySelector(".shelf-about")) + "”";
+  const spines = [...found[0].querySelectorAll(".shelf.faded a.spine.faded")];
+  if (spines.length !== 1) return "“${title}” has " + spines.length + " faded spines, not the one planted";
+  const light = (rgb) => {
+    const [r, g, b] = rgb.match(/[\\d.]+/g).slice(0, 3).map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const spine of spines) {
+    const [ink, ground] = [getComputedStyle(spine).color, getComputedStyle(spine).backgroundColor].map(light);
+    const ratio = (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);
+    if (ratio < 4.5) return "A faded spine's title is " + ratio.toFixed(2) + ":1 on it";
+    const had = [...document.querySelectorAll(".shelf-page .shelf:not(.faded) a.spine")].find((a) => a.getAttribute("aria-label") === spine.getAttribute("aria-label"));
+    if (had && getComputedStyle(had).backgroundColor === getComputedStyle(spine).backgroundColor) return "A faded spine is the color it is where the book is had";
+  }
+  return "";
+})()`;
+// "Edit shelf" pressed on every shelf that has one: each then shows its
+// books as covers, with what can be done to each under it.
+const EDIT_SHELVES = `document.querySelectorAll('.shelf-page .shelf-links button[aria-expanded="false"]').forEach((b) => b.click())`;
+// The band's button opens adding by ISBN, and puts the cursor in its box.
+const PRESS_ISBN = `[...document.querySelectorAll(".shelf-page .band-actions button")].find((b) => b.textContent.trim() === "Add a book by ISBN").click()`;
+const ISBN_OPENED = `(() => {
+  const panel = document.querySelector(".shelf-page details.shelf-isbn-add");
+  if (!panel?.open || !panel.getClientRects().length) return "“Add a book by ISBN” doesn't open the box to add them in";
+  const button = [...document.querySelectorAll(".shelf-page .band-actions button")].find((b) => b.textContent.trim() === "Add a book by ISBN");
+  if (button.getAttribute("aria-expanded") !== "true") return "“Add a book by ISBN” doesn't say it's open";
+  return document.activeElement?.id === "shelf-isbns" ? "" : "The cursor isn't in the ISBNs' box once it's opened";
+})()`;
+// A shelf being edited lists its wanted books under "Wanted".
 const WANTS_ON_SHELF = `(() => {
   const heads = [...document.querySelectorAll(".shelf-wants")];
   if (heads.length !== 1) return "The shelf page has " + heads.length + " lists of wanted books, not one";
@@ -1733,7 +1791,7 @@ const DUPLICATE_SAID = `document.querySelector("#admin-bar").textContent.include
 // toggles, named with the recipe; and on a phone a card whose title is one
 // line is under 150px tall (it was 209px, with the two pills stacked).
 const SAVED_CARDS = (move) => `(() => {
-  const cards = [...document.querySelectorAll(".saved-page .hits .hit")].filter((c) => c.querySelector("h3") && c.querySelector("button"));
+  const cards = [...document.querySelectorAll(".saved-page .index-list .index-row")].filter((c) => c.querySelector("h3") && c.querySelector("button"));
   if (!cards.length) return "Saved recipes shows no card with buttons";
   for (const card of cards) {
     const heading = card.querySelector("h3");
@@ -1752,11 +1810,11 @@ const SAVED_CARDS = (move) => `(() => {
   return "";
 })()`;
 // A list shared with you that you can't change has no buttons.
-const SAVED_READ_ONLY = `document.querySelector(".saved-page .hits .hit") && !document.querySelector(".saved-page .hits button") ? "" : "A saved list that can't be changed shows no cards, or shows buttons"`;
+const SAVED_READ_ONLY = `document.querySelector(".saved-page .index-list .index-row") && !document.querySelector(".saved-page .index-list button") ? "" : "A saved list that can't be changed shows no cards, or shows buttons"`;
 // A click is only made on a phone (how.then), so what it should leave is
 // only asked there.
 const onPhone = (expect) => `innerWidth >= 640 ? "" : (${expect})`;
-const OPEN_COOKED = `[...document.querySelectorAll(".saved-page .kind-filter button")].find((b) => b.textContent.trim().startsWith("Cooked")).click()`;
+const OPEN_COOKED = `[...document.querySelectorAll(".saved-page .band-tabs button")].find((b) => b.textContent.trim().startsWith("Cooked")).click()`;
 // Pressing a card's button, without the server being told: four browsers
 // look at this page at once, in both themes, and a real press would move
 // the recipe for all of them. The page changes itself first and isn't
@@ -1774,19 +1832,42 @@ const SAVED_PRESS = (words) => `(() => {
       : real(url, init);
   const later = window.setTimeout;
   window.setTimeout = (f, ms, ...rest) => later(f, ms >= 5000 ? 50 : ms, ...rest);
-  [...document.querySelectorAll(".saved-page .hits .hit button")].find((b) => b.textContent.trim() === ${JSON.stringify(words)}).click();
+  [...document.querySelectorAll(".saved-page .index-list .index-row button")].find((b) => b.textContent.trim() === ${JSON.stringify(words)}).click();
 })()`;
-// And what it shows then: a line where the card was, with the same words
-// in the live region, and focus on its Undo.
-const SAVED_DONE = (words) => `(() => {
+// And what it shows then: a line where the card was, which names the
+// recipe (says: its words, as a pattern with the title in brackets), with
+// the same words in the live region, and focus on its Undo.
+const SAVED_DONE = (says) => `(() => {
+  const words = (e) => (e?.innerText ?? "").replace(/\\s+/g, " ").trim();
   const line = document.querySelector(".saved-page .done-line");
   if (!line) return "Saved recipes shows no line where the card was";
-  if (line.innerText.trim() !== ${JSON.stringify(words + " Undo")}) return "The line where a saved recipe was says " + JSON.stringify(line.innerText.trim());
+  const said = words(line).match(new RegExp(${JSON.stringify("^(" + says + ") Undo$")}));
+  if (!said) return "The line where a saved recipe was says " + JSON.stringify(words(line));
   const live = document.querySelector(".saved-page [aria-live]").textContent.trim();
-  if (live !== ${JSON.stringify(words)}) return "The live region says " + JSON.stringify(live) + ", not the line's words";
+  if (live !== said[1]) return "The live region says " + JSON.stringify(live) + ", not the line's words";
   const focus = document.activeElement;
   if (!line.contains(focus) || focus.textContent.trim() !== "Undo") return "Focus isn't on Undo after a saved recipe's card goes";
-  if (!(focus.getAttribute("aria-label") ?? "").startsWith("Undo: ")) return "Undo isn't named with its recipe";
+  if (focus.getAttribute("aria-label") !== "Undo: " + said[2]) return "Undo isn't named with its recipe";
+  if (focus.getBoundingClientRect().right > innerWidth || line.getBoundingClientRect().height < 44) return "The line with Undo is under 44px tall, or Undo is off the screen";
+  return "";
+})()`;
+// Saved recipes (the redesign spec's 3.8): the tabs on the band, standing
+// on its lower edge, one pressed, each with its count and 44px to tap; the
+// list no wider than 900px; and each recipe says when it was saved.
+const SAVED_BAND = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const tabs = [...document.querySelectorAll(".saved-page .page-band .band-tabs button")];
+  if (tabs.map(words).join(" | ").replace(/\\d+/g, "N") !== "Want to cook N | Cooked N | Notes N") return "The band's tabs are “" + tabs.map(words).join(" | ") + "”";
+  const pressed = tabs.filter((b) => b.getAttribute("aria-pressed") === "true");
+  if (pressed.length !== 1 || !words(pressed[0]).startsWith("Want to cook")) return "The pressed tab is “" + pressed.map(words).join() + "”";
+  const low = tabs.find((b) => b.getBoundingClientRect().height < 44);
+  if (low) return "The tab “" + words(low) + "” is " + Math.round(low.getBoundingClientRect().height) + "px to tap";
+  const band = document.querySelector(".saved-page .page-band").getBoundingClientRect();
+  if (Math.abs(pressed[0].getBoundingClientRect().bottom - band.bottom) > 1) return "The tabs don't stand on the band's lower edge";
+  const list = document.querySelector(".saved-page .index-list")?.getBoundingClientRect();
+  if (!list || list.width > 900) return "The list is " + Math.round(list?.width ?? 0) + "px wide, not 900px at most";
+  const where = [...document.querySelectorAll(".saved-page .index-row .index-where")].map(words);
+  if (where.some((w) => !/ · saved \\S.*\\d$/.test(w))) return "A saved recipe doesn't say when it was saved: “" + where.join(" | ") + "”";
   return "";
 })()`;
 // Focus taken off Undo, and the line's time left to pass: the line has
@@ -1795,7 +1876,7 @@ const SAVED_LEAVE = `(async () => {
   // Once the page has put focus on Undo, which it does after it has drawn
   // the line.
   await new Promise((r) => setTimeout(r, 100));
-  const cards = document.querySelectorAll(".saved-page .hits .hit").length;
+  const cards = document.querySelectorAll(".saved-page .index-list > li").length;
   if (document.activeElement.textContent.trim() !== "Undo") throw new Error("Focus isn't on Undo to take off it");
   document.activeElement.blur();
   await new Promise((r) => setTimeout(r, 400));
@@ -1803,7 +1884,7 @@ const SAVED_LEAVE = `(async () => {
 })()`;
 const SAVED_GONE = `(() => {
   if (document.querySelector(".saved-page .done-line")) return "The line where a saved recipe was is still there after focus left Undo";
-  const cards = document.querySelectorAll(".saved-page .hits .hit").length;
+  const cards = document.querySelectorAll(".saved-page .index-list > li").length;
   return cards === window.cardsWithLine - 1 ? "" : "With the line gone there are " + cards + " cards, not one fewer than the " + window.cardsWithLine + " with it";
 })()`;
 // Search, kept to what can be made now: every recipe listed has everything,
@@ -2049,7 +2130,7 @@ const REVIEW_CUISINE = `(() => {
 // what's typed, once each, not the rest (not pressed here: views run at
 // once on the same shelf).
 const TYPE_ISBNS = `(() => {
-  document.querySelector("details.shelf-isbn-add").open = true;
+  [...document.querySelectorAll(".shelf-page .band-actions button")].find((b) => b.textContent.trim() === "Add a book by ISBN").click();
   const box = document.getElementById("shelf-isbns");
   box.value = "Love Is a Pink Cake 978-0-393-54111-3\\n0393541119\\nnot one\\n9780393541113";
   box.dispatchEvent(new Event("input"));
@@ -2077,7 +2158,7 @@ const ISBNS_TYPED = `(() => {
 // handed to the file box as a person's choosing would. Not added: views run
 // at once, and adding would change the cook's shelf for the rest.
 const CHOOSE_FILE = (name, lines, pasted = "") => `(async () => {
-  document.querySelector("details.shelf-isbn-add").open = true;
+  [...document.querySelectorAll(".shelf-page .band-actions button")].find((b) => b.textContent.trim() === "Add a book by ISBN").click();
   const box = document.getElementById("shelf-isbns");
   box.value = ${JSON.stringify(pasted)};
   box.dispatchEvent(new Event("input"));
@@ -2457,7 +2538,7 @@ const SHELF_ASKS_WHICH = `(async () => {
           { id: "00000000-0000-0000-0000-000000000002", title: "${LONG}", subtitle: null, editions: ["${LONG} · 2014 · 9781607746218"] },
         ] }), { status: 200, headers: { "Content-Type": "application/json" } }))
     : real(url, init);
-  document.querySelector("details.shelf-isbn-add").open = true;
+  [...document.querySelectorAll(".shelf-page .band-actions button")].find((b) => b.textContent.trim() === "Add a book by ISBN").click();
   const box = document.getElementById("shelf-isbns");
   box.value = "9780393541113";
   box.dispatchEvent(new Event("input"));
@@ -2547,11 +2628,12 @@ const MOVE_BOOKS = `(async () => {
   await wait(said);
 })()`;
 // Your shelves in your order (Ray, 2026-12-08): each of yours has Move up
-// and Move down, named for it; the first can't go up, the last down. Not
-// pressed here: other views are of the same shelves.
+// and Move down, named for it, once "Edit shelf" is pressed; the first
+// can't go up, the last down. Not pressed here: other views are of the same
+// shelves.
 const SHELVES_ORDERED = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
-  const heads = [...document.querySelectorAll(".shelf-section .larder-list-head")].filter((h) => h.querySelector("span button"));
+  const heads = [...document.querySelectorAll(".shelf-page .shelf-section")].filter((h) => h.querySelector(".shelf-edit-tools button"));
   if (heads.length < 2) return "The cook's shelves show " + heads.length + " with buttons, not two or more";
   for (const [i, h] of heads.entries()) {
     const name = words(h.querySelector("h2"));
@@ -2561,6 +2643,7 @@ const SHELVES_ORDERED = `(() => {
     if (up.disabled !== (i === 0)) return "“" + name + "”'s Move up is " + (up.disabled ? "off" : "on");
     if (down.disabled !== (i === heads.length - 1)) return "“" + name + "”'s Move down is " + (down.disabled ? "off" : "on");
   }
+  return "";
 })()`;
 const BOOKS_MOVING = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
@@ -3338,26 +3421,27 @@ function pages(s) {
     ["/search?equipment=mine", "cook", { phone: true, expect: OWN_EQUIPMENT({ lists: ["Kitchen", "Cabin"], has: "Cheddar Biscuits", all: true }) }],
     [`/search?q=cheddar&el=${s.kitchenList}&el=${s.cabinList}`, "cook", { expect: OWN_EQUIPMENT({ lists: ["Kitchen", "Cabin"], has: "Cheddar Biscuits" }) }],
     [`/search?q=cheddar&el=${s.kitchenList}`, "cook", { phone: true, expect: OWN_EQUIPMENT({ lists: ["Kitchen"], hasnt: "Cheddar Biscuits" }) }],
-    ["/shelf", "cook", { phone: true, expect: `(${WANTS_ON_SHELF}) || (${ORDERED_ON_SHELF}) || (${HOW_FOLDED(false)})` }],
+    ["/shelf", "cook", { phone: true, expect: `(${SHELVES_DRAWN}) || (${NOT_HERE_YET("Wanted", "1 book, not ordered yet")}) || (${NOT_HERE_YET("On order", "1 book, not here yet")}) || (${HOW_FOLDED(false, true)})` }],
     ["/shelf", "cook", { phone: true, then: MOVE_BOOKS, expect: onPhone(BOOKS_MOVING) }],
-    ["/shelf", "cook", { phone: true, expect: SHELVES_ORDERED }],
-    ["/shelf", "admin", { phone: true, expect: WANTS_ON_SHELF }],
-    ["/shelf", null, { phone: true, expect: HOW_FOLDED(true) }],
+    ["/shelf", "cook", { phone: true, then: EDIT_SHELVES, expect: onPhone(`(${WANTS_ON_SHELF}) || (${ORDERED_ON_SHELF}) || (${SHELVES_ORDERED})`) }],
+    ["/shelf", "cook", { phone: true, then: PRESS_ISBN, expect: onPhone(ISBN_OPENED) }],
+    ["/shelf", "admin", { phone: true, expect: NOT_HERE_YET("Wanted", "1 book, not ordered yet") }],
+    ["/shelf", null, { phone: true, expect: HOW_FOLDED(true, true) }],
     // The book Cy wants: its shops first, on a phone.
     [`/sources/${s.long.id}`, "cook", { phone: true, expect: `(${WANTED_BOOK}) || (${BUY_BY_FORMAT})` }],
-    ["/saved", "cook", { expect: `(${THUMBS_DRAWN}) || (${SAVED_CARDS("Cooked it")}) || (${HOW_FOLDED(false)})` }],
+    ["/saved", "cook", { expect: `(${COLOR_BARS}) || (${SAVED_BAND}) || (${SAVED_CARDS("Cooked it")}) || (${HOW_FOLDED(false, true)})` }],
     ["/saved", "admin", { expect: SAVED_READ_ONLY }],
     // Its other tab, and a card's two buttons pressed, each of which leaves
     // a line with Undo where the card was.
     ["/saved", "cook", { phone: true, then: OPEN_COOKED, expect: onPhone(SAVED_CARDS("Cook again")) }],
-    ["/saved", "cook", { phone: true, then: SAVED_PRESS("Cooked it"), expect: onPhone(SAVED_DONE("Moved to Cooked.")) }],
-    ["/saved", "cook", { phone: true, then: SAVED_PRESS("Remove"), expect: onPhone(SAVED_DONE("Removed.")) }],
+    ["/saved", "cook", { phone: true, then: SAVED_PRESS("Cooked it"), expect: onPhone(SAVED_DONE("Moved “(.+)” to Cooked\\.")) }],
+    ["/saved", "cook", { phone: true, then: SAVED_PRESS("Remove"), expect: onPhone(SAVED_DONE("Removed “(.+)”\\.")) }],
     [
       "/saved",
       "cook",
       { phone: true, then: `${SAVED_PRESS("Cooked it")}; ${SAVED_LEAVE}`, expect: onPhone(SAVED_GONE) },
     ],
-    ["/saved", null, { expect: HOW_FOLDED(true) }],
+    ["/saved", null, { expect: HOW_FOLDED(true, true) }],
     // "How this works" opened by hand on each, on a phone.
     ["/shelf", "cook", { phone: true, then: OPEN_HOW }],
     ["/shelf", "cook", { phone: true, then: TYPE_ISBNS, expect: onPhone(ISBNS_TYPED) }],
@@ -3372,7 +3456,7 @@ function pages(s) {
     ["/equipment/mine", "cook", { phone: true, then: `[...document.querySelectorAll(".equipment-lists-page .larder-items > li")].find((li) => li.querySelector("strong").textContent.trim() === "Nana's cauldron").querySelector(".larder-item-name button").click()`, expect: onPhone(CHOOSE_EQUIPMENT) }],
     ["/equipment/mine", "cook", { phone: true, then: `[...document.querySelectorAll(".equipment-lists-page .larder-list-head button")].find((b) => b.textContent.trim() === "Share").click()`, expect: onPhone(`document.querySelector(".equipment-lists-page fieldset.larder-share legend")?.textContent.trim() === "Who else sees it" ? "" : "Share opens nothing to choose a group in"`) }],
     ["/saved", "cook", { phone: true, then: OPEN_HOW }],
-    ["/saved#notes", "cook", { expect: THUMBS_DRAWN }],
+    ["/saved#notes", "cook", { expect: COLOR_BARS }],
     ["/saved#notes", "admin"],
     ["/search?sv=1", "cook"],
     [`/sources/${s.book.id}`, "cook"],

@@ -24,10 +24,13 @@ export interface SpineBook {
   color?: string | null;
 }
 
-const props = defineProps<{ book: SpineBook; selected?: boolean }>();
+// faded: a book that isn't here yet (spine.ts), its background only.
+const props = defineProps<{ book: SpineBook; selected?: boolean; faded?: boolean }>();
 
 const size = computed(() => spineSize(props.book.id));
-const colors = computed(() => spineColors(coverColor(props.book.title, props.book.color)));
+const colors = computed(() =>
+  spineColors(coverColor(props.book.title, props.book.color), props.faded),
+);
 // 13px on the narrowest, 15px on the widest.
 const type = computed(() => (size.value.width < 46 ? 13 : size.value.width < 56 ? 14 : 15));
 const name = computed(() => (props.book.by ? `${props.book.title}, by ${props.book.by}` : props.book.title));
@@ -37,7 +40,7 @@ const name = computed(() => (props.book.by ? `${props.book.title}, by ${props.bo
   <a
     :href="book.href"
     class="spine"
-    :class="[`ink-${colors.ink}`, { selected }]"
+    :class="[`ink-${colors.ink}`, { selected, faded }]"
     :aria-label="name"
     :style="{
       '--w': size.width,
