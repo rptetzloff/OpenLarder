@@ -6,6 +6,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { coverColor } from "../coverColor";
 import { aboutIt } from "../ingredients";
 import type { Me } from "../me";
+import { useNarrow } from "../narrow";
 import { allNotes, type NotedRecipe } from "../notes";
 import { mySaved, save, type Saved, type SavedRecipe, shareSaved, type State, unsave } from "../saved";
 
@@ -16,6 +17,10 @@ const props = defineProps<{ user: Me | null | undefined }>();
 document.title = "Saved recipes · OpenLarder";
 
 const saved = ref<Saved | null>(null);
+// On a phone a row's button is the small one, still 44px to tap: with the
+// full one a row whose second line wraps ("saved Dec 10" did, where "Dec 9"
+// hadn't) was 150px tall, and round 5's item 6 wants it under that.
+const narrow = useNarrow();
 const error = ref("");
 const busy = ref(false);
 const sharing = ref(false);
@@ -357,6 +362,7 @@ watch(
                       v-if="tab === 'want'"
                       type="button"
                       class="secondary"
+                      :class="{ small: narrow }"
                       :aria-label="`Cooked it: ${row.recipe.title}`"
                       @click="change(l, row.recipe, 'cooked')"
                     >
@@ -366,6 +372,7 @@ watch(
                       v-else
                       type="button"
                       class="secondary"
+                      :class="{ small: narrow }"
                       :aria-label="`Cook again: ${row.recipe.title}`"
                       @click="change(l, row.recipe, 'want')"
                     >
