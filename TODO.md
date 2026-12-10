@@ -2166,9 +2166,59 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         one search takes) a chip leads to the ingredient's page. The
         heading reads "Cooks most with" for a photographer and an
         organization too. Not timed on a catalog of the live one's size.
-      - [ ] Saved and shelves. Shelves is drawn as `Shelf`, with wanted
-        and ordered books faded in a way that still passes contrast
-        (only the background, not the title).
+      - [x] **Saved recipes and Your shelves (#278).**
+        *Saved recipes:* on the band, the heading, "What you mean to
+        cook, and what you have", "Search my saved recipes", and the
+        three tabs with their counts, standing on the band's lower edge
+        with the chosen one over a mustard line. Under it the recipes
+        are an index no wider than 900px: the source's color, the page
+        number, the source, the rating and "saved Dec 9", with "Cooked
+        it" or "Cook again" and "Remove" beside each. The line where a
+        recipe was is in the chips' color and names it: "Moved “Cheddar
+        Biscuits” to Cooked. Undo". Notes are index rows too.
+        *Your shelves:* the band counts the books ("16 books on 2
+        shelves, 2 on order and 1 wanted.") and has "Add a book by ISBN"
+        and "New shelf", each opening its box under the band. Each shelf
+        is its name, how many books and who sees it ("9 books, shared
+        with Household"; "5 books, only you"), "Search these books", and
+        its books as spines on a board. The books that aren't here yet
+        stand on two shelves of their own after the rest, "On order" and
+        "Wanted", faded: the cover's color mixed 55 to 45 with the
+        page's, and the title then given its ink as any spine's is, so
+        it still reads at 4.5:1 (the check measures each). "Edit shelf"
+        shows that shelf's books as the covers they were, with what was
+        under each (Arrived, I've ordered it, Take off) and the shelf's
+        own buttons (up, down, Rename, Share, Remove).
+        ~~A saved recipe's source as a thumbnail beside it (round 5,
+        item 3).~~ *The color bar, as search has; `CoverThumb` is gone.*
+        ~~Who sees the page as the one sentence under its heading, with
+        "How this works" folded under that (round 5, item 8).~~ *On
+        these two pages both are under the list now: the band says what
+        the page holds.* ~~"Moved to Cooked." where a saved recipe
+        was.~~ *It names the recipe, as the drawing does.* ~~Covers on
+        Your shelves, with Ordered and Wanted under each shelf's own
+        books.~~ *Spines; the covers are under "Edit shelf".*
+        *Claude's choice:* "On order" and "Wanted" gather those books
+        from every shelf you see, as the drawing has one "On order"; a
+        book there says which shelf it's for once "Edit shelf" is
+        pressed. "Move books between shelves" still checks and moves
+        several, and opens every shelf you can change as covers; the
+        drawing's line about dragging is left out, as the spec says.
+        "Search my shelves", "See them on a map" and the filter stay,
+        in a row under the band; the decades and cuisines moved under
+        the shelves. "Search my saved recipes" is the band's one
+        button. Sharing a saved list is under the list, not over it.
+        The drawing's "needs an ice cream maker you don't have" on a
+        saved recipe isn't built: the list isn't told what a recipe
+        needs.
+        *Limits:* "Search these books" on "On order" and "Wanted" names
+        the books one by one, so it is there for ten books at most; a
+        shelf's own keeps to the books had. A faded spine's color is
+        worked out when it's drawn and again when the theme changes.
+        *Found on the way:* an index row's actions were 20px wider than
+        a phone (Saved recipes is the first page to use them); and on a
+        phone a shelf of a few books stood its bookend 60px from the
+        last one.
       - [ ] The admin overview; a sweep of every other page.
 - [ ] **Cookbook themes: year and country.** *Ray, 2026-12-06: "two
       different features for people to track cookbook themes: year and

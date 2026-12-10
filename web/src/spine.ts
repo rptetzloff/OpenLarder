@@ -1,5 +1,6 @@
 // A book drawn as a spine on a shelf (BookSpine.vue, the redesign's section
 // 2.3): its size and its colors.
+import { ref } from "vue";
 
 // Its size, from a hash of the source's id, so each book is its own and the
 // same on every visit. In pixels, at desktop size; a phone draws them at 75%
@@ -55,6 +56,41 @@ function mix(hex: string, toward: number, amount: number): string {
   );
 }
 
+function blend(hex: string, into: string, amount: number): string {
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16);
+        const to = parseInt(into.slice(i, i + 2), 16);
+        return Math.round(c + (to - c) * amount)
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("")
+  );
+}
+
+// A book that isn't here yet, ordered or wanted, is drawn faded (the same
+// section: "55% opacity"). Only its background is: at 55% the title failed
+// contrast on most covers, so the cover's color is mixed with the page's,
+// 55 parts to 45, and the title is then given its ink as any spine's is.
+const KEPT = 0.55;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+// The page's color is the theme's (theme.ts), which can change while a
+// shelf is on the screen: what reads it here is told when it does.
+const theme = ref(document.documentElement.dataset.theme);
+new MutationObserver(() => (theme.value = document.documentElement.dataset.theme)).observe(
+  document.documentElement,
+  { attributes: true, attributeFilter: ["data-theme"] },
+);
+function pageColor(): string | null {
+  void theme.value;
+  const page = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  return HEX.test(page) ? page : null;
+}
+
 // The inks, read once from the tokens so the hex lives in App.vue alone.
 let inks: { dark: string; light: string } | null = null;
 function readInks() {
@@ -68,11 +104,16 @@ function readInks() {
   return inks;
 }
 
-export function spineColors(cover: string): { background: string; ink: "dark" | "light" } {
+export function spineColors(
+  cover: string,
+  faded = false,
+): { background: string; ink: "dark" | "light" } {
   const { dark, light } = readInks();
-  if (!/^#[0-9a-f]{6}$/i.test(dark) || !/^#[0-9a-f]{6}$/i.test(light)) {
+  if (!HEX.test(dark) || !HEX.test(light)) {
     return { background: cover, ink: "light" };
   }
+  const page = faded ? pageColor() : null;
+  if (page && HEX.test(cover)) cover = blend(cover, page, 1 - KEPT);
   const ink = contrast(cover, dark) >= contrast(cover, light) ? "dark" : "light";
   // Dark ink wants a lighter background, light ink a darker one.
   const toward = ink === "dark" ? 255 : 0;

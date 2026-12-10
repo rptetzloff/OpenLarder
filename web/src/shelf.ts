@@ -31,6 +31,8 @@ export interface ShelfBook {
   // From ISBNdb, accepted by a moderator (isbndb_authors.py).
   isbndb_authors?: string[];
   cover_url: string | null;
+  // That cover's color (cover_colors.py), where it has been taken.
+  cover_color?: string | null;
   editions: number;
   recipes: number;
   private: boolean;

@@ -796,52 +796,6 @@ a.secondary.small::after {
   color: var(--muted);
   font-weight: normal;
 }
-.hits {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.hits .hit {
-  display: flex;
-  gap: 1rem;
-  margin: 0 0 0.75rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-/* A source's cover beside a recipe (CoverThumb.vue): its picture, on a
-   block of its drawn cover's colour, which is what shows where there's no
-   picture or it hasn't come. */
-.hit-cover {
-  position: relative;
-  flex: none;
-  width: 3rem;
-  height: 4.5rem;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--cover, #2e4a3b);
-}
-.hit-cover img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-}
-.hit-cover img.arrived {
-  opacity: 1;
-}
-.hit h3 {
-  margin: 0 0 0.125rem;
-  font-size: 1.0625rem;
-}
-.hit p {
-  margin: 0.125rem 0 0;
-  font-size: 0.9375rem;
-}
-.hit-where,
 .hit-needs {
   color: var(--muted);
 }
@@ -2402,6 +2356,22 @@ main h2 {
   .how > p {
     margin: 0 0 0.5rem;
   }
+}
+/* Under what's yours (Saved recipes, Your shelves): who sees it, and how
+   the page works, folded. It was under the heading; the redesign's band
+   says there what the page holds. */
+.yours-foot {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.yours-foot .foot-note {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.yours-foot .how {
+  margin-bottom: 0;
 }
 /* Cards that are links: the account page's. */
 .link-cards {

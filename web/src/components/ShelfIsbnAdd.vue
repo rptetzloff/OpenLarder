@@ -15,6 +15,8 @@ import { type ShelfState, type ShelvedByIsbn, isbnsIn, shelveByIsbn } from "../s
 
 const props = defineProps<{ publishesDirectly: boolean }>();
 const emit = defineEmits<{ done: [] }>();
+// Whether it's open: Your shelves opens it from a button on its band.
+const open = defineModel<boolean>("open", { default: false });
 
 const text = ref("");
 const state = ref<ShelfState>("have");
@@ -150,7 +152,11 @@ async function run() {
 </script>
 
 <template>
-  <details class="add-panel shelf-isbn-add">
+  <details
+    class="add-panel shelf-isbn-add"
+    :open="open"
+    @toggle="open = ($event.target as HTMLDetailsElement).open"
+  >
     <summary>Add books by ISBN, or from a file</summary>
     <form @submit.prevent="run">
       <label for="shelf-isbns">ISBNs, one per line</label>

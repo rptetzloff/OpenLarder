@@ -22,6 +22,8 @@ const props = defineProps<{
   books: ShelfBook[];
   // The heading's id, to name the row.
   labelledby: string;
+  // Books that aren't here yet, ordered or wanted: drawn faded.
+  faded?: boolean;
 }>();
 
 const id = useId();
@@ -66,7 +68,7 @@ const count = (n: number) => `${n} ${n === 1 ? "recipe" : "recipes"} indexed`;
 </script>
 
 <template>
-  <div class="shelf">
+  <div class="shelf" :class="{ faded }">
     <p :id="`${id}-how`" class="visually-hidden">
       Choose a book to see it beside the shelf; choose it again, or press Enter, to open it.
     </p>
@@ -88,6 +90,7 @@ const count = (n: number) => `${n} ${n === 1 ? "recipe" : "recipes"} indexed`;
               <BookSpine
                 :book="b"
                 :selected="b.id === selected"
+                :faded="faded"
                 :aria-describedby="b.id === selected ? `${id}-card` : undefined"
                 @keydown="onKey"
                 @click="onClick($event, b)"
@@ -171,6 +174,10 @@ li {
   height: 150px;
   background: var(--shelf);
 }
+/* The bookend of books not here yet, as faded as they are. */
+.faded .bookend {
+  background: color-mix(in srgb, var(--shelf) 55%, var(--shelf-under));
+}
 .board {
   grid-column: 1 / -1;
   grid-row: 2;
@@ -204,10 +211,13 @@ li {
   min-height: 2.75rem;
   font-weight: 600;
 }
-/* A phone: three-quarters size, a 12px board, and the card under it. */
+/* A phone: three-quarters size, a 12px board, and the card under it. The
+   third column is what the card's words widen: with two, a shelf of two
+   books was made as wide as the card, and its bookend stood 60px from the
+   last book. */
 @media (max-width: 40rem) {
   .shelf-line {
-    grid-template-columns: minmax(0, max-content) auto;
+    grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
   }
   .bookend {
     width: 12px;
