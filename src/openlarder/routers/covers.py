@@ -17,6 +17,7 @@ import random
 import re
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 import httpx2
@@ -206,6 +207,11 @@ class CoverStatus(BaseModel):
     isbndb_configured: bool = False
     isbndb_asked: int = 0
     isbndb_found: int = 0
+    # Editions it was asked about in the last 24 hours, and when it was
+    # last asked about any: null before the first. Editions and not calls:
+    # no count of calls is kept, and one call can ask about many.
+    isbndb_day: int = 0
+    isbndb_last: datetime | None = None
     # The covers editions show, and those whose color has been taken
     # (cover_colors.py).
     covers_shown: int = 0
@@ -236,9 +242,14 @@ async def _status(session, configured: bool, isbndb_configured: bool = False) ->
             .where(isbn)
         )
     ).one()
-    ib_asked, ib_found = (
+    ib_asked, ib_found, ib_day, ib_last = (
         await session.execute(
-            select(func.count(), func.count().filter(IsbndbRecord.found))
+            select(
+                func.count(),
+                func.count().filter(IsbndbRecord.found),
+                func.count().filter(IsbndbRecord.checked_at > func.now() - timedelta(hours=24)),
+                func.max(IsbndbRecord.checked_at),
+            )
             .select_from(IsbndbRecord)
             .join(Edition, Edition.id == IsbndbRecord.edition_id)
             .join(Source, Source.id == Edition.source_id)
@@ -257,6 +268,8 @@ async def _status(session, configured: bool, isbndb_configured: bool = False) ->
         isbndb_configured=isbndb_configured,
         isbndb_asked=ib_asked,
         isbndb_found=ib_found,
+        isbndb_day=ib_day,
+        isbndb_last=ib_last,
     )
 
 

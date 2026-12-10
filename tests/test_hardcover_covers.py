@@ -140,6 +140,8 @@ async def test_an_administrator_asks_for_the_rest(people, adb, openlib, hc) -> N
         "isbndb_configured": False,
         "isbndb_asked": 0,
         "isbndb_found": 0,
+        "isbndb_day": 0,
+        "isbndb_last": None,
         # Open Library's cover of one of them (test_cover_colors.py).
         "covers_shown": 1,
         "colors_taken": 0,
@@ -154,6 +156,8 @@ async def test_an_administrator_asks_for_the_rest(people, adb, openlib, hc) -> N
         "isbndb_configured": False,
         "isbndb_asked": 0,
         "isbndb_found": 0,
+        "isbndb_day": 0,
+        "isbndb_last": None,
         "covers_shown": 2,
         "colors_taken": 0,
     }

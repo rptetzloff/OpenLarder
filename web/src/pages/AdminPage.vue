@@ -3,6 +3,7 @@ import PageBand from "../components/PageBand.vue";
 import { computed, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import DietAvoids from "../components/DietAvoids.vue";
+import IndexRow from "../components/IndexRow.vue";
 import { type WikidataRun, checkWikidata } from "../authors";
 import { type BookSummary, listSources } from "../books";
 import { buildDump, size } from "../dumps";
@@ -18,7 +19,7 @@ import type { Me } from "../me";
 const props = defineProps<{ user: Me | null | undefined }>();
 document.title = "Admin · OpenLarder";
 
-// What's waiting, on each tool's row; null until known, or if it couldn't be.
+// What's waiting, on each row; null until known, or if it couldn't be.
 const openFlags = ref<number | null>(null);
 const openSuggestions = ref<number | null>(null);
 const waiting = ref<number | null>(null);
@@ -26,9 +27,21 @@ const reported = ref<number | null>(null);
 const takedowns = ref<number | null>(null);
 const imports = ref<number | null>(null);
 const linksWaiting = ref<number | null>(null);
-// How much of the published catalog has equipment recorded
-// (routers/overview.py, which words the share); null if it couldn't be had.
-const kit = ref<{ recipes: number; recorded: number; share: string } | null>(null);
+// The counts no other request here gives (routers/overview.py, which says
+// what each counts): how much of the published catalog has equipment
+// recorded, and a number for a row each. Merged books and shops are null
+// for a moderator, whose pages they aren't.
+type Overview = {
+  equipment: { recipes: number; recorded: number; share: string };
+  proposals: number;
+  requests: number;
+  changes: number;
+  people: number;
+  merges: number | null;
+  shops: number | null;
+};
+const overview = ref<Overview | null>(null);
+const kit = computed(() => overview.value?.equipment ?? null);
 const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
 const n = (v: number | null, one: string, many: string) =>
   v === null ? "" : `${v.toLocaleString()} ${v === 1 ? one : many}`;
@@ -50,83 +63,94 @@ async function loadCounts() {
       .then((p) => (linksWaiting.value = p.counts.likely)),
     fetch("/api/admin/overview")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((o) => (kit.value = o.equipment)),
+      .then((o) => (overview.value = o)),
   ]);
   if (flags.status === "fulfilled") openFlags.value = sum(flags.value.open_by_kind);
   if (suggestions.status === "fulfilled") openSuggestions.value = sum(suggestions.value.open_by_kind);
   if (runs.status === "fulfilled") imports.value = runs.value.length;
   counted.value = true;
 }
-// The tools, a row each: its name, and what's waiting there. Those with
-// something waiting come first, and only they say what they're for (Ray's
-// round 4 list, B4, 2026-11-14: thirteen cards with a description each were
-// 4,744px on a phone, and said again what the bar above them says). Drawn
-// once the counts are in, so the rows don't change places as they arrive.
+// The overview is three columns of rows as a book's index has them (Ray's
+// redesign spec, 2026-12-08, its 3.9): a name, dots, and a count where the
+// page number would be. ~~A row each in a grid, those with something
+// waiting first and only they saying what they're for (round 4, B4).~~
+// The rows keep their places now, and a queue with something in it is
+// bold with its count in the page number's color. Drawn once the counts
+// are in, so no row fills in after the others.
 const counted = ref(false);
-const tools = computed(() => {
-  const rows = [
-    {
-      href: "/admin/reports",
-      name: "Reports",
-      count: reported.value,
-      unit: "open",
-      about: "Problems people have reported with recipes, sources, ingredients, equipment and authors.",
-    },
-    {
-      href: "/admin/takedowns",
-      name: "Takedown requests",
-      count: takedowns.value,
-      unit: "open",
-      about: "Asked from the takedown form: something that copies someone's work, or taken down by mistake.",
-      run: true,
-    },
-    {
-      href: "/admin/review",
-      name: "Review",
-      count: waiting.value,
-      unit: "waiting",
-      about: "Books and recipes contributors have added, for a moderator to approve.",
-    },
-    {
-      href: "/admin/flags",
-      name: "Flagged recipes",
-      count: openFlags.value,
-      unit: "open",
-      about: "Anything an entry or import flagged for a look.",
-    },
-    {
-      href: "/admin/suggestions",
-      name: "Suggestions",
-      count: openSuggestions.value,
-      unit: "open",
-      about: "Ingredients a local model thinks are the same, or count as another.",
-    },
+type Row = {
+  href?: string;
+  name: string;
+  // What stands where the page number would; none for a page with nothing
+  // to count, or whose count couldn't be had.
+  said?: string;
+  // How many things wait here to be done: bold with any, its count colored.
+  waits?: number;
+  // An administrator's page.
+  run?: boolean;
+};
+const count = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString());
+const mine = (rows: Row[]) => rows.filter((r) => !r.run || props.user?.may_run);
+// A queue: its count, and bold when there's something in it.
+const queue = (href: string, name: string, v: number | null | undefined, run = false): Row => ({
+  href,
+  name,
+  said: count(v),
+  waits: v ?? 0,
+  run,
+});
+const queues = computed(() =>
+  mine([
+    queue("/admin/review", "Review queue", waiting.value),
+    queue("/admin/suggestions", "Suggestions", openSuggestions.value),
+    // On the review page, under what's been added.
+    queue("/admin/review", "Proposed changes", overview.value?.proposals),
+    queue("/admin/flags", "Flagged recipes", openFlags.value),
+    queue("/admin/reports", "Reports", reported.value),
+    queue("/admin/takedowns", "Takedown requests", takedowns.value, true),
+  ]),
+);
+// How many things wait in them all, for the band's line. Books asked for
+// aren't among them: they wait for anyone who has the book, not for a
+// moderator, and their row is never bold.
+const things = computed(() => {
+  const total = queues.value.reduce((a, r) => a + (r.waits ?? 0), 0);
+  if (!total) return "Nothing is waiting.";
+  return total === 1 ? "1 thing is waiting." : `${total.toLocaleString()} things are waiting.`;
+});
+const waitingRows = computed<Row[]>(() => [
+  ...queues.value,
+  { href: "/requests", name: "Book requests", said: count(overview.value?.requests) },
+]);
+const catalog = computed(() =>
+  mine([
+    { href: "/admin/import", name: "Import a book list", run: true },
+    { href: "/admin/imports", name: "Imports", said: n(imports.value, "run", "runs"), run: true },
     {
       href: "/admin/links",
       name: "Ingredient links",
-      count: linksWaiting.value,
-      unit: "likely",
-      about: "The USDA FoodData Central food and Wikidata item each ingredient is probably the same as.",
+      said: linksWaiting.value === null ? "" : `${count(linksWaiting.value)} likely`,
     },
-    { href: "/admin/import", name: "Bulk import", run: true },
-    { href: "/admin/api", name: "API usage", run: true },
-    { href: "/admin/clicks", name: "Buy-link clicks", run: true },
-    { href: "/admin/shops", name: "Shops", run: true },
-    { href: "/admin/changes", name: "Recent changes" },
-    { href: "/admin/merges", name: "Merged books", run: true },
-    { href: "/admin/people", name: "People and roles" },
+    { href: "/admin/merges", name: "Merged books", said: count(overview.value?.merges), run: true },
+    {
+      href: "/admin/shops",
+      name: "Shops and producers",
+      said: count(overview.value?.shops),
+      run: true,
+    },
+    { href: "/admin/people", name: "People", said: count(overview.value?.people) },
     // The countries each cuisine is of, for the map of someone's cookbooks.
     { href: "/admin/cuisines", name: "Cuisines" },
-    // How many there have been, not something waiting: it keeps its place.
-    { href: "/admin/imports", name: "Import history", run: true, said: n(imports.value, "import", "imports") },
-  ].filter((t) => !t.run || props.user?.may_run);
-  const waits = (t: (typeof rows)[number]) => (t.count ?? 0) > 0;
-  return [...rows.filter(waits), ...rows.filter((t) => !waits(t))].map((t) => ({
-    ...t,
-    said: t.said ?? (t.unit && t.count != null ? `${t.count.toLocaleString()} ${t.unit}` : ""),
-    about: waits(t) ? t.about : "",
-  }));
-});
+    { href: "/admin/api", name: "API usage", run: true },
+    { href: "/admin/clicks", name: "Buy-link clicks", run: true },
+    {
+      href: "/admin/changes",
+      name: "All changes",
+      // The last 24 hours, not "today": the server's day isn't the reader's.
+      said: overview.value ? `${count(overview.value.changes)} in 24 hours` : "",
+    },
+  ]),
+);
 // Who's signed in arrives after the page mounts.
 watch(
   () => props.user?.may_edit,
@@ -145,6 +169,10 @@ type CoverCounts = {
   isbndb_configured: boolean;
   isbndb_asked: number;
   isbndb_found: number;
+  // Editions ISBNdb was asked about in the last 24 hours, and when it was
+  // last asked about any (null before the first).
+  isbndb_day: number;
+  isbndb_last: string | null;
   // Covers the site shows, and how many have had their color taken for a
   // book's spine and bar (cover_colors.py).
   covers_shown: number;
@@ -168,6 +196,7 @@ async function askCovers(of: "hardcover" | "isbndb" | "colors" = "hardcover") {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "That didn't work.");
     covers.value = body;
+    coversDone.value = of;
   } catch (e) {
     coversError.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -181,6 +210,57 @@ watch(
   },
   { immediate: true },
 );
+// What an "Ask" just did, under its button: said once one has been pressed.
+const coversDone = ref<"hardcover" | "isbndb" | "colors" | "">("");
+const coversSaid = computed(() => {
+  const c = covers.value;
+  if (!c || !coversDone.value || coversDone.value === "colors") return "";
+  const asked = (v: number) =>
+    `${v.toLocaleString()} of ${c.editions.toLocaleString()} editions with an ISBN asked about`;
+  return coversDone.value === "isbndb"
+    ? `ISBNdb: ${asked(c.isbndb_asked)}; it knows ${c.isbndb_found.toLocaleString()}.`
+    : `Hardcover: ${asked(c.asked)}; it has a cover for ${c.with_cover.toLocaleString()}.`;
+});
+// The day and month, and the year when it isn't this one.
+const day = (at: string) => {
+  const d = new Date(at);
+  return d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+  });
+};
+// ISBNdb's and Hardcover's figures, as rows with nowhere to lead. Editions
+// and not calls: no count of calls is kept, and one call can ask about
+// many. The editions without a record are bold while some haven't been
+// asked about, which "Ask ISBNdb" would settle; those ISBNdb doesn't know
+// stay without one whatever is pressed. (The row said how many weren't
+// asked yet as well, "4, 4 not asked yet", and its name then took two
+// lines of a column beside six dots.)
+const outside = computed<Row[]>(() => {
+  const c = covers.value;
+  if (!c) return [];
+  const rows: Row[] = [];
+  if (c.isbndb_configured) {
+    const unasked = c.editions - c.isbndb_asked;
+    const without = c.editions - c.isbndb_found;
+    rows.push(
+      { name: "ISBNdb asked in 24 hours", said: n(c.isbndb_day, "edition", "editions") },
+      {
+        name: "Without an ISBNdb record",
+        said: n(without, "edition", "editions"),
+        waits: Math.max(unasked, 0),
+      },
+      { name: "ISBNdb last asked", said: c.isbndb_last ? day(c.isbndb_last) : "never" },
+    );
+  }
+  if (c.configured)
+    rows.push({
+      name: "Hardcover has a cover for",
+      said: `${count(c.with_cover)} of ${count(c.editions)}`,
+    });
+  return rows;
+});
 // FoodData Central's generic foods, to link ingredients to (fdc.py).
 const foods = ref<{ foods: number; loaded_at: string | null } | null>(null);
 const loadingFoods = ref(false);
@@ -226,6 +306,22 @@ const SWITCH_ABOUT: Record<SiteSwitch["key"], string> = {
 // unknown for the switch as it started, or once their account is gone.
 const switchWhen = (s: SiteSwitch) =>
   `${s.enabled ? "On" : "Off"} since ${new Date(s.updated_at).toLocaleDateString(undefined, { dateStyle: "long" })}${s.updated_by ? `, switched by ${s.updated_by}` : ""}.`;
+// Both at a glance, under the switches; and what neither changes.
+const SWITCH_IS: Record<SiteSwitch["key"], string> = {
+  api: "The Public API is",
+  dumps: "Data dumps are",
+};
+const switchesSaid = computed(() => {
+  const list = switchList.value ?? [];
+  const on = list.filter((s) => s.enabled).length;
+  const both =
+    on === list.length
+      ? "Both are on."
+      : on === 0
+        ? "Both are off."
+        : list.map((s) => `${SWITCH_IS[s.key]} ${s.enabled ? "on" : "off"}.`).join(" ");
+  return `${both} Licensed book details never leave either way.`;
+});
 async function loadSwitches() {
   try {
     switchList.value = await listSwitches();
@@ -354,60 +450,134 @@ async function archiveAll() {
   <article class="wide admin-page">
     <PageBand>
       <h1>Admin</h1>
-      <p class="muted">Keeping the catalog in order: what's been flagged or suggested, and imports.</p>
+      <!-- What's waiting; and Ray's equipment spec, 2026-11-15: "how many
+           recipes have equipment recorded, as a percentage". -->
+      <p v-if="user?.may_edit && counted" class="admin-state">
+        <span class="waiting-said">{{ things }}</span>
+        <span v-if="kit?.recipes" class="catalog-stat">
+          Equipment is recorded on {{ kit.share }} of published recipes:
+          {{ kit.recorded.toLocaleString() }} of {{ kit.recipes.toLocaleString() }}.
+        </span>
+      </p>
     </PageBand>
     <p v-if="!user?.may_edit" class="status">This is for moderators.</p>
     <template v-else>
       <p v-if="!counted" class="status">Loading…</p>
-      <ul v-else class="admin-rows">
-        <li v-for="t in tools" :key="t.href">
-          <a :href="t.href">
-            <span class="tool-name">{{ t.name }}</span>
-            <span v-if="t.said" class="tool-count">{{ t.said }}</span>
-            <span v-if="t.about" class="tool-about">{{ t.about }}</span>
-          </a>
-        </li>
-      </ul>
+      <div v-else class="admin-columns">
+        <section aria-labelledby="admin-waiting">
+          <h2 id="admin-waiting">Waiting on you</h2>
+          <ul class="admin-index">
+            <IndexRow
+              v-for="r in waitingRows"
+              :key="r.name"
+              compact
+              counted
+              :class="{ waits: r.waits }"
+              :href="r.href"
+              :title="r.name"
+              :pages="r.said ? [r.said] : []"
+            />
+          </ul>
+        </section>
+        <section aria-labelledby="admin-catalog">
+          <h2 id="admin-catalog">Catalog</h2>
+          <ul class="admin-index">
+            <IndexRow
+              v-for="r in catalog"
+              :key="r.name"
+              compact
+              counted
+              :href="r.href"
+              :title="r.name"
+              :pages="r.said ? [r.said] : []"
+            />
+          </ul>
+        </section>
+        <section v-if="user.may_run" aria-labelledby="admin-outside">
+          <h2 id="admin-outside">Outside sources</h2>
+          <ul v-if="outside.length" class="admin-index">
+            <IndexRow
+              v-for="r in outside"
+              :key="r.name"
+              compact
+              counted
+              :class="{ waits: r.waits }"
+              :title="r.name"
+              :pages="r.said ? [r.said] : []"
+            />
+          </ul>
+          <template v-if="covers">
+            <p v-if="!covers.isbndb_configured" class="status outside-off">
+              ISBNdb isn't set up: OPENLARDER_ISBNDB_KEY, in Coolify.
+            </p>
+            <p v-if="!covers.configured" class="status outside-off">
+              Hardcover isn't set up: OPENLARDER_HARDCOVER_TOKEN, in Coolify.
+            </p>
+          </template>
+          <p class="outside-ask">
+            <button
+              type="button"
+              class="secondary"
+              :disabled="askingCovers"
+              @click="askCovers('isbndb')"
+            >
+              {{ askingCovers && coversAsked === "isbndb" ? "Asking…" : "Ask ISBNdb" }}
+            </button>
+            <button type="button" class="secondary" :disabled="askingCovers" @click="askCovers()">
+              {{ askingCovers && coversAsked === "hardcover" ? "Asking…" : "Ask Hardcover" }}
+            </button>
+          </p>
+          <p v-if="coversSaid" class="status" aria-live="polite">{{ coversSaid }}</p>
+          <p v-if="coversError && coversAsked !== 'colors'" class="error" role="alert">
+            {{ coversError }}
+          </p>
+          <details class="how">
+            <summary>What asking does</summary>
+            <p>
+              ISBNdb's cover of an edition comes first, on this site's pages only: never in the data
+              dump or to a program reading the API, as its license asks. A book added is looked up
+              as it's added; “Ask ISBNdb” looks up the rest, 500 at a time. Everything from it is
+              deleted with <code>python -m openlarder.isbndb --forget</code> if the subscription
+              ends.
+            </p>
+            <p>
+              Books show Hardcover's cover of an edition where ISBNdb has none, else Open Library's.
+              “Ask Hardcover” looks up the editions not asked about yet, then those asked longest
+              ago, 500 at a time.
+            </p>
+          </details>
 
-      <!-- Ray's equipment spec, 2026-11-15: "how many recipes have equipment
-           recorded, as a percentage". -->
-      <template v-if="counted && kit">
-        <h2 class="section-title">The catalog</h2>
-        <p v-if="kit.recipes" class="catalog-stat">
-          Equipment is recorded on <strong>{{ kit.share }}</strong> of published recipes:
-          {{ kit.recorded.toLocaleString() }} of {{ kit.recipes.toLocaleString() }}.
-        </p>
-        <p v-else class="status">No published recipes yet.</p>
-      </template>
-
-      <template v-if="user.may_run">
-        <h2 class="section-title">Open to everyone</h2>
-        <p v-if="!switchList && !switchError" class="status">Loading…</p>
-        <div v-else-if="switchList" class="tool-panels">
-          <section
-            v-for="s in switchList"
-            :key="s.key"
-            class="tool-panel"
-            :aria-labelledby="`switch-${s.key}-title`"
-          >
-            <h3 :id="`switch-${s.key}-title`">{{ s.label }}</h3>
-            <p class="muted">{{ SWITCH_ABOUT[s.key] }}</p>
-            <label class="check">
+          <h3 id="admin-public">Public access</h3>
+          <p v-if="!switchList && !switchError" class="status">Loading…</p>
+          <template v-else-if="switchList">
+            <div v-for="s in switchList" :key="s.key" class="switch-row" :data-switch-row="s.key">
+              <label :for="`switch-${s.key}`">{{ s.label }}</label>
+              <span class="switch-state" aria-hidden="true">{{ s.enabled ? "On" : "Off" }}</span>
               <input
+                :id="`switch-${s.key}`"
                 type="checkbox"
+                role="switch"
+                class="switch"
                 :data-switch="s.key"
                 :checked="s.enabled"
                 :disabled="switching"
+                :aria-describedby="`switch-${s.key}-when`"
                 @change="flip(s, ($event.target as HTMLInputElement).checked)"
               />
-              On<span class="visually-hidden">: {{ s.label }}</span>
-            </label>
-            <p class="muted">{{ switchWhen(s) }}</p>
-          </section>
-        </div>
-        <p v-if="switchSaid" class="status" aria-live="polite">{{ switchSaid }}</p>
-        <p v-if="switchError" class="error" role="alert">{{ switchError }}</p>
-      </template>
+              <p :id="`switch-${s.key}-when`" class="switch-when">{{ switchWhen(s) }}</p>
+            </div>
+            <p class="switch-both">{{ switchesSaid }}</p>
+            <details class="how">
+              <summary>What off does</summary>
+              <p v-for="s in switchList" :key="s.key">
+                <strong>{{ s.label }}.</strong> {{ SWITCH_ABOUT[s.key] }}
+              </p>
+            </details>
+          </template>
+          <p v-if="switchSaid" class="status" aria-live="polite">{{ switchSaid }}</p>
+          <p v-if="switchError" class="error" role="alert">{{ switchError }}</p>
+        </section>
+      </div>
 
       <h2 class="section-title">Catching up</h2>
       <div class="tool-panels">
@@ -477,60 +647,6 @@ async function archiveAll() {
           </button>
           <p v-if="foodsError" class="error" role="alert">{{ foodsError }}</p>
         </section>
-        <section v-if="user.may_run" class="tool-panel" aria-labelledby="hardcover-title">
-          <h3 id="hardcover-title">Covers from Hardcover</h3>
-          <p class="muted">
-            Books show Hardcover's cover of an edition where it has one, else Open Library's. A book
-            added is looked up as it's added; this looks up the editions not asked about yet, then
-            those asked longest ago, 500 at a time.
-          </p>
-          <p v-if="covers" class="status">
-            <template v-if="!covers.configured"
-              >Hardcover isn't set up: OPENLARDER_HARDCOVER_TOKEN, in Coolify.</template
-            >
-            <template v-else
-              >{{ covers.asked.toLocaleString() }} of {{ covers.editions.toLocaleString() }} editions
-              with an ISBN asked about; Hardcover has a cover for
-              {{ covers.with_cover.toLocaleString() }}.</template
-            >
-          </p>
-          <button type="button" class="primary" :disabled="askingCovers" @click="askCovers()">
-            {{ askingCovers ? "Asking…" : "Ask Hardcover" }}
-          </button>
-          <p v-if="coversError && coversAsked === 'hardcover'" class="error" role="alert">
-            {{ coversError }}
-          </p>
-        </section>
-        <section v-if="user.may_run" class="tool-panel" aria-labelledby="isbndb-title">
-          <h3 id="isbndb-title">Details and covers from ISBNdb</h3>
-          <p class="muted">
-            ISBNdb's cover of an edition comes first, on this site's pages only: never in the data
-            dump or to a program reading the API, as its license asks. A book added is looked up as
-            it's added; this looks up the rest, 500 at a time. Everything from it is deleted with
-            <code>python -m openlarder.isbndb --forget</code> if the subscription ends.
-          </p>
-          <p v-if="covers" class="status">
-            <template v-if="!covers.isbndb_configured"
-              >ISBNdb isn't set up: OPENLARDER_ISBNDB_KEY, in Coolify.</template
-            >
-            <template v-else
-              >{{ covers.isbndb_asked.toLocaleString() }} of
-              {{ covers.editions.toLocaleString() }} editions with an ISBN asked about; ISBNdb
-              knows {{ covers.isbndb_found.toLocaleString() }}.</template
-            >
-          </p>
-          <button
-            type="button"
-            class="primary"
-            :disabled="askingCovers"
-            @click="askCovers('isbndb')"
-          >
-            {{ askingCovers ? "Asking…" : "Ask ISBNdb" }}
-          </button>
-          <p v-if="coversError && coversAsked === 'isbndb'" class="error" role="alert">
-            {{ coversError }}
-          </p>
-        </section>
         <section v-if="user.may_run" class="tool-panel" aria-labelledby="colors-title">
           <h3 id="colors-title">Cover colors</h3>
           <p class="muted">
@@ -569,3 +685,129 @@ async function archiveAll() {
     </template>
   </article>
 </template>
+
+<style scoped>
+.admin-state span + span {
+  margin-left: 0.25em;
+}
+/* Three columns where there's room for three, and one under another where
+   there isn't: 17rem is the narrowest a row's name, dots and count keep
+   to one line ("Books without an ISBNdb record" wraps before that). */
+.admin-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 2rem 3.5rem;
+  align-items: start;
+  margin-top: 2rem;
+}
+.admin-columns h2 {
+  margin: 0 0 0.25rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--fg);
+  font-size: 1.25rem;
+}
+.admin-columns h3 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1rem;
+}
+.admin-index {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A count is the words' color: the page number's is kept for a queue
+   with something in it, which is bold as well, so it isn't color alone
+   that says so. */
+.admin-index :deep(.index-page) {
+  color: var(--fg);
+}
+.admin-index .waits :deep(.index-title) {
+  font-weight: 700;
+}
+.admin-index .waits :deep(.index-page) {
+  color: var(--page-number);
+}
+.outside-off {
+  margin: 0.5rem 0 0;
+}
+.outside-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.5rem;
+}
+/* A switch: its name, whether it's on in a word, and the switch, with
+   since when under them. The whole row is the label's and the switch's to
+   press, 44px tall. */
+.switch-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 0.625rem;
+  min-height: 2.75rem;
+}
+.switch-row label {
+  padding-block: 0.6875rem;
+  cursor: pointer;
+}
+.switch-state {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.switch-when {
+  grid-column: 1 / -1;
+  margin: -0.375rem 0 0.375rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+/* Off: an input's edge and a knob of the same color, each 3:1 on the
+   page (--border on --bg). On: the button's color with its words' color
+   for the knob (--accent on --bg, --on-accent on --accent). The knob's
+   place says which as well as the color, and the word beside it. */
+.switch {
+  position: relative;
+  flex: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 3.25rem;
+  height: 1.75rem;
+  margin: 0;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--border);
+  transition: transform 0.15s;
+}
+.switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.switch:checked::before {
+  background: var(--on-accent);
+  transform: translateX(1.5rem);
+}
+.switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch::before {
+    transition: none;
+  }
+}
+.switch-both {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+</style>

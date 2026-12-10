@@ -79,6 +79,12 @@ def _status():
     return case((_lapsed(), "open"), else_=BookRequest.status)
 
 
+def is_open():
+    """A request anyone may take up: open, or claimed and gone quiet. The
+    admin overview counts by it (routers/overview.py)."""
+    return _status() == "open"
+
+
 def _voter(request: Request, viewer: User | None) -> str:
     return f"user:{viewer.id}" if viewer else f"ip:{usage.pseudonym(_address(request))}"
 

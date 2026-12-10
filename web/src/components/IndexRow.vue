@@ -10,13 +10,20 @@
 //
 // The color bar on its left is its source's cover color; decoration too.
 // Rows are an <li>: the list they're in is the page's.
+//
+// A list of other things borrows it with a count where the page number
+// would be (the admin overview's rows): `counted` says so, and then the
+// number isn't read out as a page. A row with nowhere to lead (a figure
+// and no page of its own) has no `href`, and is words, not a link.
 import { computed } from "vue";
 
 const props = withDefaults(
   defineProps<{
-    href: string;
+    href?: string;
     title: string;
     pages?: string[];
+    // The number is a count of something, not a page.
+    counted?: boolean;
     // Its source's cover color; no bar without one.
     color?: string;
     // The heading the title is, under the list's own heading.
@@ -26,7 +33,7 @@ const props = withDefaults(
     // at the weight of the words around it, and no rule between rows.
     compact?: boolean;
   }>(),
-  { pages: () => [], color: undefined, level: 3, compact: false },
+  { href: undefined, pages: () => [], color: undefined, level: 3, compact: false },
 );
 const page = computed(() => [...new Set(props.pages)].join(" / "));
 </script>
@@ -35,13 +42,16 @@ const page = computed(() => [...new Set(props.pages)].join(" / "));
   <li class="index-row" :class="{ compact }">
     <span v-if="color" class="index-bar" aria-hidden="true" :style="{ '--cover': color }"></span>
     <div class="index-body">
-      <a :href="href" class="index-link">
+      <component :is="href ? 'a' : 'div'" :href="href" class="index-link">
         <component :is="`h${level}`" class="index-title">{{ title }}</component>
         <template v-if="page">
           <span class="index-dots" aria-hidden="true"></span>
-          <span class="index-page"><span class="visually-hidden">, page </span>{{ page }}</span>
+          <span class="index-page"
+            ><span class="visually-hidden">{{ counted ? ", " : ", page " }}</span
+            >{{ page }}</span
+          >
         </template>
-      </a>
+      </component>
       <p v-if="$slots.where" class="index-where"><slot name="where" /></p>
       <slot />
     </div>
@@ -106,7 +116,7 @@ const page = computed(() => [...new Set(props.pages)].join(" / "));
   font-size: var(--text-md);
   font-weight: 400;
 }
-.index-link:hover .index-title {
+a.index-link:hover .index-title {
   text-decoration: underline;
 }
 .index-dots {

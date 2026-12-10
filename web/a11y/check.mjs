@@ -1212,6 +1212,75 @@ const REPORTED_EQUIPMENT = `(() => {
 // recorded (Ray's equipment spec, 2026-11-15), as a share and as the two
 // numbers it's a share of. The numbers are the server's, pinned in
 // tests/test_overview.py: here, that they're said and agree with each other.
+// The admin overview (Ray's redesign spec, 2026-12-08, its 3.9): three
+// columns of rows as an index has them, a count where the page number
+// would be. A queue with something in it is bold with its count in the
+// page number's color, and one with nothing isn't; the band says how many
+// things wait in them all. As an administrator sees it: the check has no
+// moderator, who has no Outside sources and none of an administrator's
+// pages (tests/test_overview.py has what the server tells each).
+const ADMIN_OVERVIEW = `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const admin = true;
+  const columns = [...document.querySelectorAll(".admin-columns > section")];
+  const titles = columns.map((c) => words(c.querySelector("h2"))).join(", ");
+  const wanted = admin ? "Waiting on you, Catalog, Outside sources" : "Waiting on you, Catalog";
+  if (titles !== wanted) return "The overview's columns are: " + titles;
+  if (innerWidth >= 1280) {
+    const tops = new Set(columns.map((c) => Math.round(c.getBoundingClientRect().top)));
+    if (tops.size !== 1) return "On a desktop the overview's columns aren't side by side";
+  }
+  const rows = (c) => [...c.querySelectorAll(".admin-index > .index-row")].map((r) => ({
+    name: words(r.querySelector(".index-title")),
+    said: words(r.querySelector(".index-page")).replace(/^, /, ""),
+    href: r.querySelector("a.index-link")?.getAttribute("href") ?? null,
+    weight: Number(getComputedStyle(r.querySelector(".index-title")).fontWeight),
+    color: r.querySelector(".index-page") ? getComputedStyle(r.querySelector(".index-page")).color : "",
+    dots: !!r.querySelector(".index-dots"),
+    page: words(r.querySelector(".index-page .visually-hidden")),
+  }));
+  const queues = rows(columns[0]);
+  const names = queues.map((r) => r.name).join(", ");
+  const expected = admin
+    ? "Review queue, Suggestions, Proposed changes, Flagged recipes, Reports, Takedown requests, Book requests"
+    : "Review queue, Suggestions, Proposed changes, Flagged recipes, Reports, Book requests";
+  if (names !== expected) return "Waiting on you lists: " + names;
+  const ink = getComputedStyle(document.querySelector(".admin-columns h2")).color;
+  let total = 0;
+  let some = 0;
+  for (const r of queues) {
+    if (!r.href) return r.name + " isn't a link";
+    if (!/^[\\d,]+$/.test(r.said)) return r.name + "'s count reads “" + r.said + "”";
+    if (r.page.includes("page")) return r.name + "'s count is read out as a page";
+    const count = Number(r.said.replaceAll(",", ""));
+    const queue = r.name !== "Book requests";
+    if (queue) total += count;
+    const bold = r.weight >= 700;
+    if (bold !== (queue && count > 0)) return r.name + ", with " + count + ", is " + (bold ? "" : "not ") + "bold";
+    if ((r.color !== ink) !== (queue && count > 0)) return r.name + ", with " + count + ", has its count in " + r.color;
+    if (queue && count > 0) some++;
+  }
+  // Book requests, with one planted, is the plain row beside them.
+  if (!some) return "The check's queues are all empty: nothing tells a bold row from a plain one";
+  const state = words(document.querySelector(".page-band .waiting-said"));
+  const says = total === 1 ? "1 thing is waiting." : total.toLocaleString() + " things are waiting.";
+  if (state !== says) return "The band says “" + state + "” with " + total + " in the queues";
+  const catalog = rows(columns[1]);
+  const listed = catalog.map((r) => r.name).join(", ");
+  const pages = admin
+    ? "Import a book list, Imports, Ingredient links, Merged books, Shops and producers, People, Cuisines, API usage, Buy-link clicks, All changes"
+    : "Ingredient links, People, Cuisines, All changes";
+  if (listed !== pages) return "Catalog lists: " + listed;
+  const by = Object.fromEntries(catalog.map((r) => [r.name, r]));
+  if (!/^[\\d,]+ in 24 hours$/.test(by["All changes"].said)) return "All changes says “" + by["All changes"].said + "”";
+  if (!/^[\\d,]+$/.test(by["People"].said) || by["People"].said === "0") return "People says “" + by["People"].said + "”";
+  // A page with nothing to count has no dots and no number.
+  if (by["Cuisines"].said || by["Cuisines"].dots) return "Cuisines, which counts nothing, has dots or a number";
+  if (admin && !/^[\\d,]+$/.test(by["Shops and producers"].said)) return "Shops and producers says “" + by["Shops and producers"].said + "”";
+  if (catalog.some((r) => r.weight >= 700)) return "A row of the catalog is bold";
+  if (document.querySelector(".admin-rows")) return "The old grid of tools is still drawn";
+  return "";
+})()`;
 const EQUIPMENT_RECORDED = `(() => {
   const line = [...document.querySelectorAll(".admin-page .catalog-stat")].map((p) => p.textContent.replace(/\\s+/g, " ").trim())[0] ?? "";
   const said = line.match(/^Equipment is recorded on (under 1%|over 99%|\\d+%) of published recipes: ([\\d,]+) of ([\\d,]+)\\.$/);
@@ -2351,16 +2420,34 @@ const COVERS_OFFERED = `(() => {
 // Admin for an administrator: both on, each box named with its switch.
 const SWITCHES_PANEL = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
-  const panels = ["api", "dumps"].map((k) => document.getElementById("switch-" + k + "-title")?.closest("section"));
-  if (panels.some((p) => !p)) return "Admin hasn't both switches, Public API and Data dumps";
-  for (const p of panels) {
-    const name = words(p.querySelector("h3"));
-    const box = p.querySelector("input[type=checkbox]");
-    if (!box?.checked) return name + " isn't shown on";
-    if (words(box.closest("label")) !== "On: " + name) return "Its box is named “" + words(box.closest("label")) + "”";
-    const since = words(p.querySelector("p:last-of-type"));
+  const rows = ["api", "dumps"].map((k) => document.querySelector('[data-switch-row="' + k + '"]'));
+  if (rows.some((r) => !r)) return "Admin hasn't both switches, Public API and Data dumps";
+  const light = (rgb) => {
+    const [r, g, b] = rgb.match(/[\\d.]+/g).slice(0, 3).map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (one, other) => {
+    const [a, b] = [one, other].map(light);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+  for (const r of rows) {
+    const box = r.querySelector("input[type=checkbox][role=switch]");
+    const name = words(document.querySelector('label[for="' + box?.id + '"]'));
+    if (!["Public API", "Data dumps"].includes(name)) return "A switch is named “" + name + "”";
+    if (!box.checked) return name + " isn't shown on";
+    if (words(r.querySelector(".switch-state")) !== "On") return name + " is on, and the word beside it is “" + words(r.querySelector(".switch-state")) + "”";
+    const since = words(r.querySelector(".switch-when"));
     if (!since.startsWith("On since ")) return name + " says “" + since + "”";
+    if (box.getAttribute("aria-describedby") !== r.querySelector(".switch-when").id) return name + "'s switch isn't described by since when";
+    // The switch is drawn: an edge 3:1 against the page, and a knob at
+    // its right when on.
+    const drawn = getComputedStyle(box);
+    if (drawn.appearance !== "none" || parseFloat(drawn.width) < 44) return name + "'s switch is drawn as a " + Math.round(parseFloat(drawn.width)) + "px box";
+    const edges = contrast(drawn.borderTopColor, getComputedStyle(document.body).backgroundColor);
+    if (edges < 3) return name + "'s switch is " + edges.toFixed(2) + ":1 against the page";
   }
+  const both = words(document.querySelector(".switch-both"));
+  if (both !== "Both are on. Licensed book details never leave either way.") return "Under the switches it says “" + both + "”";
   return "";
 })()`;
 // Pressing the API's box, without the server being told: four browsers
@@ -2381,11 +2468,14 @@ const FLIP_API = `(() => {
 })()`;
 const API_FLIPPED = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
-  const p = document.getElementById("switch-api-title")?.closest("section");
+  const p = document.querySelector('[data-switch-row="api"]');
   const box = p?.querySelector("input[type=checkbox]");
-  if (!box || box.checked) return "Pressed, the Public API's box is still on";
-  const since = words(p.querySelector("p:last-of-type"));
+  if (!box || box.checked) return "Pressed, the Public API's switch is still on";
+  if (words(p.querySelector(".switch-state")) !== "Off") return "Switched off, the word beside it is “" + words(p.querySelector(".switch-state")) + "”";
+  const since = words(p.querySelector(".switch-when"));
   if (!/^Off since .+, switched by Ada\\.$/.test(since)) return "Switched off, it says “" + since + "”";
+  const both = words(document.querySelector(".switch-both"));
+  if (!both.startsWith("The Public API is off. Data dumps are on.")) return "With one off, under the switches it says “" + both + "”";
   if (![...document.querySelectorAll("p.status")].some((s) => words(s) === "Public API: off.")) return "Nothing says the Public API is off";
   return "";
 })()`;
@@ -2415,15 +2505,17 @@ const SWITCHED_OFF_SHOWN = `(() => {
 })()`;
 const COVERS_PANEL = `(() => {
   const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
-  const panel = document.getElementById("hardcover-title")?.closest("section");
-  if (!panel) return "Admin has no Covers from Hardcover";
+  const panel = document.getElementById("admin-outside")?.closest("section");
+  if (!panel) return "Admin has no Outside sources";
   if (!words(panel).includes("Hardcover isn't set up: OPENLARDER_HARDCOVER_TOKEN")) return "Without a token it says: " + words(panel.querySelector(".status"));
-  if (![...panel.querySelectorAll("button")].some((b) => words(b) === "Ask Hardcover")) return "There's no “Ask Hardcover”";
   // ISBNdb's beside it (Ray, 2026-12-08), set up in the check without a key.
-  const ib = document.getElementById("isbndb-title")?.closest("section");
-  if (!ib) return "Admin has no Details and covers from ISBNdb";
-  if (!words(ib).includes("ISBNdb isn't set up: OPENLARDER_ISBNDB_KEY")) return "Without a key ISBNdb's panel says: " + words(ib.querySelector(".status"));
-  if (![...ib.querySelectorAll("button")].some((b) => words(b) === "Ask ISBNdb")) return "There's no “Ask ISBNdb”";
+  if (!words(panel).includes("ISBNdb isn't set up: OPENLARDER_ISBNDB_KEY")) return "Without a key it says: " + words(panel.querySelector(".status"));
+  const asks = [...panel.querySelectorAll(".outside-ask button")].map(words);
+  if (asks.join(", ") !== "Ask ISBNdb, Ask Hardcover") return "Its buttons are: " + asks.join(", ");
+  // Neither set up, there's no figure of theirs to show.
+  if (panel.querySelector(".admin-index .index-row")) return "With neither set up it shows: " + words(panel.querySelector(".admin-index"));
+  const how = panel.querySelector("details.how");
+  if (!how || how.open || words(how.querySelector("summary")) !== "What asking does") return "What asking does isn't folded under the buttons";
   return "";
 })()`;
 // The takedown form (*Ray, 2026-12-06: "just have an admin page/form for
@@ -3276,6 +3368,7 @@ function pages(s) {
     [`/sources/${s.book.id}`, "admin", { expect: `(${ADMIN_BAR("This book")}) || (document.getElementById("split") ? "A book of one edition offers a split" : "")` }],
     [`/sources/${s.twoInOne}`, "admin", { expect: SPLIT_OFFERED }],
     [`/sources/${s.twoInOne}`, "admin", { expect: COVERS_OFFERED }],
+    ["/admin", "admin", { phone: true, expect: ADMIN_OVERVIEW }],
     ["/admin", "admin", { expect: COVERS_PANEL }],
     ["/admin", "admin", { expect: SWITCHES_PANEL }],
     ["/admin", "admin", { phone: true, then: FLIP_API, expect: onPhone(API_FLIPPED) }],
