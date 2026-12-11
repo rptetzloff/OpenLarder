@@ -3466,7 +3466,7 @@ function pages(s) {
     [`/recipes/${s.blend.id}/edit`, "admin", { expect: FORM_NEEDS([]) }],
     ["/ingredients", null, { phone: true, expect: `(${IN_HEADER("Ingredients")}) || (${NAME_INDEX("ingredient-list")}) || (${FIND_ON_BAND("ingredient-filter")})` }],
     ["/ingredients?top=true&sort=name", null, { expect: COUNT_SAID("/^\\d+ main ingredients\\.$/") }],
-    ["/ingredients?q=cheddar", null, { expect: `(${COUNT_SAID("/^1 ingredient matches “cheddar”\\.$/")}) || (document.querySelector('ul.ingredient-list .index-where a[href^="/ingredients/"]')?.parentElement.textContent.trim().startsWith("Counts as Cheese") ? "" : "Cheddar's line doesn't say what it counts as, with a link to it")` }],
+    ["/ingredients?q=cheddar", null, { expect: `(${COUNT_SAID("/^1 ingredient matches “cheddar”\\.$/")}) || (document.querySelector('ul.ingredient-list .index-where a[href^="/ingredients/"]')?.parentElement.textContent.trim().startsWith("Counts as Butter") ? "" : "Aged cheddar's line doesn't say what it counts as, with a link to it")` }],
     [`/ingredients/${s.cheddar}`, null, { expect: `(${COUNTS_AS}) || (${CRUMBS})` }],
     [`/ingredients/${s.cheddar}`, "admin", { expect: `(${COUNTS_AS}) || (${ADMIN_BAR("This ingredient")}) || (${SHOP_TERM({ name: "Aged cheddar", term: "aged cheddar cheese" })})` }],
     [`/ingredients/${s.cheese}`, null, { expect: `(${INCLUDES}) || (${ALLERGEN_NOTICE})` }],
@@ -3952,7 +3952,12 @@ const widest = (b, width) =>
 // search box where a title would be (the spec's 3.3). Looked for on every
 // page the check opens, in whatever state the entry leaves it: a source
 // that isn't there had neither until this looked.
+//
+// Not the page for no connection (OFFLINE_PAGE): it isn't the app's. The
+// service worker hands it over whole, and it may ask for nothing, the
+// stylesheet with the band's colors included.
 const BAND = `(() => {
+  if (document.title === "No connection · OpenLarder" && !document.querySelector(".site-header")) return "";
   const bands = document.querySelectorAll("main .page-band").length;
   if (bands !== 1) return "has " + bands + " bands under the header, not one";
   const headings = [...document.querySelectorAll("h1")];
