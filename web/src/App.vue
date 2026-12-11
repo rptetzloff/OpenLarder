@@ -1750,7 +1750,58 @@ main > :is(article, section):has(> .page-band) {
   justify-content: space-between;
   align-items: flex-end;
   gap: 0.75rem 1.5rem;
-  margin: 1.5rem 0 0.75rem;
+  margin: 0 0 0.75rem;
+}
+/* Under the ways to add one, where someone has them. */
+.add-panels + .list-tools {
+  margin-top: 1rem;
+}
+/* On the band, under the title and its line (the redesign's 3.10). */
+.page-band > .list-find {
+  margin-top: 1.25rem;
+}
+.page-band .request-prompt {
+  margin: 0;
+}
+/* A list of names as an index (the Ingredients and Equipment lists):
+   the count of what's found on the left, and over the numbers what they
+   count. 44rem wide, not the page's column: that is 69rem on a 1280px
+   screen, and a short name was then most of the screen from its number. */
+.name-index-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 44rem;
+  margin-bottom: 0.25rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--fg);
+}
+.name-index-head .results-count {
+  margin: 0;
+}
+.name-index-counts {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.name-index {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The line under a name is its name's: close under it, and apart from
+   the next. Its links are 44px to tap, as the name is. */
+ul.name-index .index-where {
+  margin: -0.5rem 0 0;
+  padding-bottom: 0.25rem;
+  font-size: var(--text-sm);
+}
+ul.name-index .index-where a {
+  display: inline-block;
+  margin-block: -0.75rem;
+  padding-block: 0.75rem;
 }
 .list-find {
   display: flex;

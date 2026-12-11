@@ -742,32 +742,86 @@ const IN_HEADER = (here) => `(() => {
 // The Equipment list is what a recipe can list. What any kitchen has is
 // there only when asked for (the switch, or its name typed), and says so.
 // A thing that counts as two says both, each a link. How many recipes need
-// each is a column, with a way to sort by it, where any on the page is
-// needed by one: each thing a recipe can list then has its count, and
-// what any kitchen has has none. The whole list has it, the biscuits
+// each is a number on its row, with a way to sort by it, where any on the
+// page is needed by one: each thing a recipe can list then has its count,
+// and what any kitchen has has none. The whole list has it, the biscuits
 // needing three things.
+//
+// Its rows are an index's (the redesign's 3.10, as the Ingredients list's
+// are: NAME_INDEX): the count where a recipe's page number would be, and
+// no dots and no number on a row with no count.
 const EQUIPMENT_LIST = (assumed, atLeast = 50) => `(() => {
-  const rows = [...document.querySelectorAll(".equipment-list tbody tr")];
+  const rows = [...document.querySelectorAll("ul.equipment-list > li.index-row")];
   if (rows.length < ${atLeast}) return "The equipment list has " + rows.length + " rows";
   const said = (r) => r.textContent.replace(/\\s+/g, " ").trim();
+  const name = (r) => r.querySelector(".index-title").textContent.trim();
+  // As it's read out: "1 recipe", the unit unseen.
+  const count = (r) => (r.querySelector(".index-page")?.textContent ?? "").replace(/\\s+/g, " ").replace(/^, /, "").trim();
   const any = rows.filter((r) => said(r).includes("Expected in any kitchen"));
   if (${assumed} !== any.length > 0) return any.length + " rows are of what any kitchen has";
-  const column = !!document.querySelector(".equipment-list th.numeric");
-  if (column !== !!document.querySelector("#equipment-sort")) return "The list has a Recipes column without a way to sort by it, or the other way round";
+  const column = document.querySelector(".name-index-counts")?.textContent.trim() === "Recipes";
+  if (column !== !!document.querySelector("#equipment-sort")) return "The list has Recipes over its numbers without a way to sort by them, or the other way round";
+  if (!column && rows.some((r) => r.querySelector(".index-page"))) return "A row has a number with nothing over the list to say what it counts";
   if (column) {
-    const counted = any.find((r) => r.querySelector("td.numeric")?.textContent.trim());
-    if (counted) return "“" + counted.querySelector("a").textContent.trim() + "” is any kitchen's, with a count";
-    const bare = rows.find((r) => !any.includes(r) && !/^\\d/.test(r.querySelector("td.numeric")?.textContent.trim() ?? ""));
-    if (bare) return "“" + bare.querySelector("a").textContent.trim() + "” has no count";
+    const counted = any.find((r) => r.querySelector(".index-page, .index-dots"));
+    if (counted) return "“" + name(counted) + "” is any kitchen's, with a count or dots to one";
+    const bare = rows.find((r) => !any.includes(r) && !/^\\d[\\d,]* recipes?$/.test(count(r)));
+    if (bare) return "“" + name(bare) + "” has the count “" + count(bare) + "”";
   }
   if (rows.length < 50) return "";
   if (!column) return "The list doesn't count the recipes that need each thing";
-  const stand = rows.find((r) => r.querySelector("a.strong").textContent.trim() === "Stand mixer");
-  if (!/^1/.test(stand?.querySelector("td.numeric")?.textContent.trim() ?? "")) return "Stand mixer isn't counted as needed by one recipe";
-  const multi = rows.find((r) => r.querySelector("a.strong").textContent.trim() === "Multicooker");
+  const stand = rows.find((r) => name(r) === "Stand mixer");
+  if (!stand || count(stand) !== "1 recipe") return "Stand mixer isn't counted as needed by one recipe";
+  const multi = rows.find((r) => name(r) === "Multicooker");
   if (!multi) return "Multicooker isn't in the list";
-  if (multi.querySelectorAll('.more a[href^="/equipment/"]').length !== 2 || !said(multi).includes("Counts as Pressure cooker and Slow cooker"))
+  if (multi.querySelectorAll('.index-where a[href^="/equipment/"]').length !== 2 || !said(multi).includes("Counts as Pressure cooker and Slow cooker"))
     return "Multicooker's line reads “" + said(multi) + "”";
+  return "";
+})()`;
+// The Ingredients and Equipment lists are an index's rows (the redesign's
+// 3.10), not a table: a name, dots, and how many recipes where a recipe's
+// page number would be, each name a link 44px tall; "Recipes" over the
+// numbers, and to a screen reader "Butter, 12 recipes", never "page 12".
+// A name's line under it is its own: nearer its name than the next one.
+const NAME_INDEX = (list) => `(() => {
+  if (document.querySelector("main table")) return "The list is still a table";
+  const rows = [...document.querySelectorAll("ul.${list} > li.index-row")];
+  if (!rows.length) return "The list has no rows";
+  const name = (r) => r.querySelector(".index-title").textContent.trim();
+  const short = rows.find((r) => r.querySelector("a.index-link")?.getBoundingClientRect().height < 44);
+  if (short) return "“" + name(short) + "” is " + Math.round(short.querySelector("a.index-link").getBoundingClientRect().height) + "px to tap";
+  const numbered = rows.filter((r) => r.querySelector(".index-page"));
+  if (!numbered.length) return "No row has a count";
+  const read = (r) => r.querySelector("a.index-link").textContent.replace(/\\s+/g, " ").trim();
+  const wrong = numbered.find((r) => !/, \\d[\\d,]* recipes?$/.test(read(r)) || read(r).includes("page"));
+  if (wrong) return "A row reads “" + read(wrong) + "”";
+  const undotted = numbered.find((r) => !r.querySelector(".index-dots"));
+  if (undotted) return "“" + name(undotted) + "” has a count and no dots to it";
+  const over = document.querySelector(".name-index-counts");
+  if (over?.textContent.trim() !== "Recipes") return "Nothing over the numbers says what they count";
+  // The word is over the numbers: their right edges are the same.
+  const edge = numbered[0].querySelector(".index-page").getBoundingClientRect().right;
+  if (Math.abs(over.getBoundingClientRect().right - edge) > 1) return "“Recipes” ends " + Math.round(over.getBoundingClientRect().right - edge) + "px from the numbers under it";
+  const i = rows.findIndex((r) => r.querySelector(".index-where"));
+  if (i >= 0 && rows[i + 1]) {
+    const line = rows[i].querySelector(".index-where").getBoundingClientRect();
+    const above = line.top - rows[i].querySelector(".index-title").getBoundingClientRect().bottom;
+    const below = rows[i + 1].querySelector(".index-title").getBoundingClientRect().top - line.bottom;
+    // Twice as near, at least: 4px and 21px as drawn. Left where the row's
+    // own spacing put it, it was 12px and 21px, and read as between the two.
+    if (above * 2 > below) return "“" + name(rows[i]) + "”’s line is " + Math.round(above) + "px under its name and " + Math.round(below) + "px over the next";
+  }
+  return "";
+})()`;
+// The box a list is searched with is on the band, under its title (the
+// redesign's 3.10: "band with title and filter"), with its label; what
+// orders the list is not.
+const FIND_ON_BAND = (id) => `(() => {
+  const box = document.querySelector(".page-band #${id}");
+  if (!box) return "The box to find one with isn't on the band";
+  if (!document.querySelector('.page-band label[for="${id}"]')) return "The box on the band has no label there";
+  if (!(document.querySelector(".page-band h1").compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)) return "The box is over the title";
+  if (document.querySelector(".page-band select")) return "What orders the list is on the band too";
   return "";
 })()`;
 // A recipe's page says what it can't be made without, above its
@@ -3345,7 +3399,7 @@ function pages(s) {
     [`/search?q=${LONG}`, null, { phone: true, expect: INDEX_ROWS }],
     ["/sources", null, { expect: COVERS_SHOWN }],
     [`/sources/${s.pictured}`, null, { expect: BOOK_COVER_WHOLE }],
-    ["/sources", "cook"],
+    ["/sources", "cook", { expect: FIND_ON_BAND("book-filter") }],
     ["/sources", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
     ["/sources", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(TICKS_KEPT) }],
     ["/sources", "admin"],
@@ -3410,14 +3464,14 @@ function pages(s) {
     [`/recipes/${s.biscuits.id}/edit`, "admin", { phone: true, then: TYPE_NEED("8-inch wafle iron"), expect: onPhone(NEED_ASKED("Waffle iron", "8-inch Waffle iron")) }],
     [`/recipes/${s.word.id}/edit`, "admin", { phone: true, then: TYPE_NEED(LONG.slice(0, -2)), expect: onPhone(NEED_ASKED(LONG, LONG)) }],
     [`/recipes/${s.blend.id}/edit`, "admin", { expect: FORM_NEEDS([]) }],
-    ["/ingredients", null, { expect: IN_HEADER("Ingredients") }],
+    ["/ingredients", null, { phone: true, expect: `(${IN_HEADER("Ingredients")}) || (${NAME_INDEX("ingredient-list")}) || (${FIND_ON_BAND("ingredient-filter")})` }],
     ["/ingredients?top=true&sort=name", null, { expect: COUNT_SAID("/^\\d+ main ingredients\\.$/") }],
-    ["/ingredients?q=cheddar", null, { expect: COUNT_SAID("/^1 ingredient matches “cheddar”\\.$/") }],
+    ["/ingredients?q=cheddar", null, { expect: `(${COUNT_SAID("/^1 ingredient matches “cheddar”\\.$/")}) || (document.querySelector('ul.ingredient-list .index-where a[href^="/ingredients/"]')?.parentElement.textContent.trim().startsWith("Counts as Cheese") ? "" : "Cheddar's line doesn't say what it counts as, with a link to it")` }],
     [`/ingredients/${s.cheddar}`, null, { expect: `(${COUNTS_AS}) || (${CRUMBS})` }],
     [`/ingredients/${s.cheddar}`, "admin", { expect: `(${COUNTS_AS}) || (${ADMIN_BAR("This ingredient")}) || (${SHOP_TERM({ name: "Aged cheddar", term: "aged cheddar cheese" })})` }],
     [`/ingredients/${s.cheese}`, null, { expect: `(${INCLUDES}) || (${ALLERGEN_NOTICE})` }],
     [`/ingredients/${s.cheese}`, null, { phone: true, expect: ITEM_PAGE({ says: /^In \d+ recipes across \d+ sources, including everything it includes$/, note: "as written", typed: "bake" }) }],
-    ["/equipment", null, { phone: true, expect: `(${IN_HEADER("Equipment")}) || (${EQUIPMENT_LIST(false)}) || (${COUNT_SAID("/^\\d+ pieces of equipment\\.$/")})` }],
+    ["/equipment", null, { phone: true, expect: `(${IN_HEADER("Equipment")}) || (${EQUIPMENT_LIST(false)}) || (${NAME_INDEX("equipment-list")}) || (${FIND_ON_BAND("equipment-filter")}) || (${COUNT_SAID("/^\\d+ pieces of equipment\\.$/")})` }],
     ["/equipment?assumed=true&sort=name", null, { phone: true, expect: EQUIPMENT_LIST(true) }],
     ["/equipment?q=frying+pan", null, { expect: `(${EQUIPMENT_LIST(true, 1)}) || (${COUNT_SAID("/^1 piece of equipment matches “frying pan”\\.$/")})` }],
     ["/equipment?q=no+such+thing", null, { expect: NO_TOOLS }],
@@ -3451,8 +3505,15 @@ function pages(s) {
     [`/equipment/${s.slowCooker}`, null, { expect: HIERARCHY(["Includes"], ["Counts as", "Also called"], "/equipment/") }],
     [`/equipment/${s.wok}`, null, { expect: HIERARCHY([], ["Counts as", "Includes", "Also called"], "/equipment/") }],
     [`/equipment/${s.stovetop}`, null, { expect: EQUIPMENT_SAYS("Expected in any kitchen, so recipes don't list it.") }],
-    ["/authors", null],
+    ["/authors", null, { expect: FIND_ON_BAND("author-filter") }],
     ["/authors?sort=recipes&kind=person", null],
+    // Nothing has this id: each kind of page says so, under its band.
+    ["/sources/00000000-0000-4000-8000-000000000000", null, { expect: NOT_THERE("Sources", "There's nothing here.") }],
+    ["/recipes/00000000-0000-4000-8000-000000000000", null, { expect: NOT_THERE("Sources", "There's no recipe here.") }],
+    ["/ingredients/00000000-0000-4000-8000-000000000000", null, { expect: NOT_THERE("Ingredients", "There's no ingredient here.") }],
+    ["/equipment/00000000-0000-4000-8000-000000000000", null, { expect: NOT_THERE("Equipment", "There's no equipment here.") }],
+    ["/authors/00000000-0000-4000-8000-000000000000", null, { expect: NOT_THERE("Authors", "There's no author here.") }],
+    ["/groups/00000000-0000-4000-8000-000000000000", "cook", { expect: NOT_THERE("Groups", "There's no group here") }],
     [`/authors/${s.author}`, null, { phone: true, expect: `(${AUTHOR_PAGE}) || (${CRUMBS})` }],
     [`/authors/${s.author}`, "admin", { expect: ADMIN_BAR("This author") }],
     ["/groups", "cook"],
@@ -3885,6 +3946,32 @@ const widest = (b, width) =>
     return said.length ? ": " + said.join(", ") : "";
   })()`);
 
+// Every page has the band under the header and one h1 (Ray's redesign
+// spec, 2026-12-08, its acceptance checks). The heading is on the band;
+// search's is the count of what it found, under the band, which has the
+// search box where a title would be (the spec's 3.3). Looked for on every
+// page the check opens, in whatever state the entry leaves it: a source
+// that isn't there had neither until this looked.
+const BAND = `(() => {
+  const bands = document.querySelectorAll("main .page-band").length;
+  if (bands !== 1) return "has " + bands + " bands under the header, not one";
+  const headings = [...document.querySelectorAll("h1")];
+  if (headings.length !== 1) return "has " + headings.length + " h1 headings, not one";
+  if (!headings[0].textContent.trim()) return "its h1 says nothing";
+  return headings[0].closest(".page-band") || headings[0].matches(".search-page .results-head") ? "" : "its h1 isn't on the band";
+})()`;
+// A page of something that isn't there (a wrong link, a thing merged or
+// removed) says so under a band with a heading and the way back to the
+// list it would be in.
+const NOT_THERE = (parent, words) => `(() => {
+  const heading = document.querySelector("main .page-band h1")?.textContent.trim();
+  if (heading !== "Not found") return "The page's heading is “" + heading + "”, not “Not found”";
+  const back = document.querySelector("main .page-band a.crumb-back");
+  if (back?.textContent.trim() !== ${JSON.stringify(parent)}) return "The link back reads “" + back?.textContent.trim() + "”, not ${parent}";
+  const said = [...document.querySelectorAll("main article > p")].map((p) => p.textContent.trim()).join(" ");
+  return said.startsWith(${JSON.stringify(words)}) ? "" : "Under the band it says “" + said + "”";
+})()`;
+
 // The control: a page with problems planted in it must fail, or a clean run
 // means nothing (the checker isn't running, or isn't looking).
 async function control(b) {
@@ -3902,6 +3989,13 @@ async function control(b) {
   if (wide <= 0) missed.push("overflow");
   if (!(await b.evaluate(BROKEN_WORDS)).some((w) => w.startsWith('"Breakfast"'))) missed.push("a broken word");
   if (!(await b.evaluate(SQUEEZED_CELLS)).some((c) => c.startsWith('"a title of a good many words'))) missed.push("a squeezed cell");
+  // The page as it is has its band and heading; with a second heading
+  // planted, or its band taken away, it hasn't.
+  if (await b.evaluate(BAND)) missed.push("a page with its band and one heading, called wrong");
+  await b.evaluate(`document.querySelector("main").insertAdjacentHTML("beforeend", "<h1>Another</h1>")`);
+  if (!(await b.evaluate(BAND)).includes("2 h1 headings")) missed.push("a second h1");
+  await b.evaluate(`document.querySelector("main .page-band").remove()`);
+  if (!(await b.evaluate(BAND)).includes("0 bands")) missed.push("a page without the band");
   if (missed.length)
     throw new Error(`The control wasn't caught (missed ${missed.join(", ")}); the check proves nothing.`);
   // What's only too wide under a finger is missed if the phone has a mouse.
@@ -4017,6 +4111,8 @@ async function look(b, path, theme, width, how) {
   if (overflow > 0) problems.push(`scrolls sideways by ${overflow}px at ${width}px wide${await widest(b, width)}`);
   for (const word of await b.evaluate(BROKEN_WORDS)) problems.push(`breaks ${word} in two`);
   for (const cell of await b.evaluate(SQUEEZED_CELLS)) problems.push(`squeezes a table: ${cell}`);
+  const band = await b.evaluate(BAND);
+  if (band) problems.push(band);
   // axe once per theme and page, at desktop width; the phone pass is for
   // layout, unless the page shows a phone something of its own.
   if (!between && (width >= 600 || how.phone)) {

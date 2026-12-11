@@ -400,8 +400,15 @@ const hasAside = computed(() => {
 
 <template>
   <article class="wide source-page" :class="{ hangs: isBook }">
-    <p v-if="missing">There's nothing here. It may have been removed, or the link is wrong.</p>
-    <p v-else-if="failed" role="alert">This couldn't be loaded. Try reloading the page.</p>
+    <!-- With nothing to show, still the band, a heading and the way back
+         (the redesign's acceptance checks: every page has them). -->
+    <template v-if="missing || failed">
+      <PageBand :trail="[{ href: '/sources', label: 'Sources' }]">
+        <h1>{{ missing ? "Not found" : "Something went wrong" }}</h1>
+      </PageBand>
+      <p v-if="missing">There's nothing here. It may have been removed, or the link is wrong.</p>
+      <p v-else role="alert">This couldn't be loaded. Try reloading the page.</p>
+    </template>
     <p v-else-if="!book" class="status">Loading…</p>
     <template v-else>
       <!-- "This book", "This website": the kind's name, as "Edit book" has

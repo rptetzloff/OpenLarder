@@ -191,7 +191,10 @@ too wide on a 384px phone, where the rating's spoons are sized for a finger).
 It fails as well on a page that breaks an ordinary word in two: any word may
 break now, so that the long one can, and what is squeezed no longer runs over
 where the layout check would see it. And on a table's cell that is squeezed:
-under 6rem wide with more than three lines in it. Between the phone and the
+under 6rem wide with more than three lines in it. And on a page without the
+green band under the header, or with no `h1` or more than one (*Ray's redesign
+spec, 2026-12-08*: a source that isn't there had neither until every page was
+asked). Between the phone and the
 desktop it looks at each page again, signed in, at 700, 820, 900, 996 and
 1024px, for layout only (*Ray's round 5 list, 2026-11-15*: nothing looked
 there, and an ingredient's table gave its book 71px of an 820px screen; 900px

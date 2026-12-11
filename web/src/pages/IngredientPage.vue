@@ -262,8 +262,15 @@ onMounted(() => {
 
 <template>
   <article class="wide ingredient-page">
-    <p v-if="missing">There's no ingredient here. It may have been merged into another.</p>
-    <p v-else-if="failed" role="alert">This ingredient couldn't be loaded. Try reloading the page.</p>
+    <!-- With nothing to show, still the band, a heading and the way back
+         (the redesign's acceptance checks: every page has them). -->
+    <template v-if="missing || failed">
+      <PageBand :trail="[{ href: '/ingredients', label: 'Ingredients' }]">
+        <h1>{{ missing ? "Not found" : "Something went wrong" }}</h1>
+      </PageBand>
+      <p v-if="missing">There's no ingredient here. It may have been merged into another.</p>
+      <p v-else role="alert">This ingredient couldn't be loaded. Try reloading the page.</p>
+    </template>
     <p v-else-if="!ingredient" class="status">Loading…</p>
     <template v-else>
       <AdminBand v-if="user?.may_edit" id="admin-here" label="This ingredient" before="Admin: ">

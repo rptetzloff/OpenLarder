@@ -2264,11 +2264,32 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         columns are covered by the server's tests alone. `IndexRow`
         takes `counted` (the number isn't read out as a page) and may
         have no link.
-      - [ ] A sweep of every other page (the spec's 3.10): the
-        Ingredients and Equipment lists as compact rows with the recipe
-        count; the Sources and Authors lists' filter in the band; every
-        page checked for one `h1` and a link back where it has a
-        parent.
+      - [x] A sweep of every other page (the spec's 3.10) (#280). The
+        Ingredients and Equipment lists are an index's rows, not tables:
+        the name, dots, and how many recipes where a recipe's page number
+        would be, with "Recipes" over the numbers and the "Counts as" and
+        "Also called" line under a name. What any kitchen has still has
+        no count, and so no dots. The box to find one with is on the band
+        on all four lists (Sources, Authors, Ingredients, Equipment);
+        what orders and narrows a list stays over it. Every page in 3.10
+        was opened and has the band, one `h1` and a link back where it
+        has a parent.
+        *Found:* a source, recipe, ingredient, piece of equipment or
+        author that isn't there (a wrong link, a thing merged) had no
+        band and no heading, and a group that isn't there a band with no
+        heading. Each now has the band, "Not found" (or "Something went
+        wrong" when it couldn't be loaded), and the way back to its list.
+        The accessibility check now asks every page it opens for one band
+        and one `h1`, with a control that plants a second heading and
+        takes the band away.
+        *Claude's choice:* the lists are 44rem wide, not the page's 69rem,
+        so a name isn't most of a screen from its number; the box is on
+        the band on Ingredients and Equipment too, where the spec names
+        only Sources and Authors, so the four lists work alike; a number
+        is read out as "Butter, 12 recipes" (`IndexRow`'s `unit`).
+        *Limits:* the Authors list and Groups are still tables (the spec
+        asks for the band and filter there, and "body as now"); a page
+        still has no band while it says "Loading…".
 - [ ] **Cookbook themes: year and country.** *Ray, 2026-12-06: "two
       different features for people to track cookbook themes: year and
       country". Asked what each means: year is when it was published;
