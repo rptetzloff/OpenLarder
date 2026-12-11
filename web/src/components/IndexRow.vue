@@ -14,7 +14,10 @@
 // A list of other things borrows it with a count where the page number
 // would be (the admin overview's rows): `counted` says so, and then the
 // number isn't read out as a page. A row with nowhere to lead (a figure
-// and no page of its own) has no `href`, and is words, not a link.
+// and no page of its own) has no `href`, and is words, not a link. Where
+// the list's heading says what is counted (the Ingredients list's
+// "Recipes"), `unit` says it after each number to a screen reader, which
+// has no column to look up: "Butter, 12 recipes".
 import { computed } from "vue";
 
 const props = withDefaults(
@@ -24,6 +27,9 @@ const props = withDefaults(
     pages?: string[];
     // The number is a count of something, not a page.
     counted?: boolean;
+    // What it counts, read out after it and not shown; a count without
+    // being told so.
+    unit?: string;
     // Its source's cover color; no bar without one.
     color?: string;
     // The heading the title is, under the list's own heading.
@@ -33,7 +39,7 @@ const props = withDefaults(
     // at the weight of the words around it, and no rule between rows.
     compact?: boolean;
   }>(),
-  { href: undefined, pages: () => [], color: undefined, level: 3, compact: false },
+  { href: undefined, pages: () => [], unit: undefined, color: undefined, level: 3, compact: false },
 );
 const page = computed(() => [...new Set(props.pages)].join(" / "));
 </script>
@@ -47,8 +53,9 @@ const page = computed(() => [...new Set(props.pages)].join(" / "));
         <template v-if="page">
           <span class="index-dots" aria-hidden="true"></span>
           <span class="index-page"
-            ><span class="visually-hidden">{{ counted ? ", " : ", page " }}</span
-            >{{ page }}</span
+            ><span class="visually-hidden">{{ counted || unit ? ", " : ", page " }}</span
+            >{{ page
+            }}<span v-if="unit" class="visually-hidden">&nbsp;{{ unit }}</span></span
           >
         </template>
       </component>

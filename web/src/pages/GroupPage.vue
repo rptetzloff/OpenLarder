@@ -102,6 +102,8 @@ function destroy() {
         <h1>{{ group.name }}</h1>
         <p class="muted">You: {{ ROLE_NAMES[group.role] }}</p>
       </template>
+      <!-- With no group to name, still the page's one heading. -->
+      <h1 v-else-if="missing">Not found</h1>
       <template v-if="group && isAdmin && !renaming" #actions>
         <button
           type="button"

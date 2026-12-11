@@ -322,6 +322,25 @@ async function add(into: string | null = null) {
         Cookbooks, websites, magazines, shows and more, with the recipes indexed from them.
         <a href="/authors">Browse by author</a>
       </p>
+      <!-- The box to find one with is on the band, under the title (Ray's
+           redesign spec, 3.10); what narrows and orders the list, and the
+           ways to add a source, stay over the list. -->
+      <template #extra>
+        <div class="list-find">
+          <label for="book-filter">Find a source</label>
+          <input
+            id="book-filter"
+            v-model="filter"
+            type="search"
+            autocomplete="off"
+            placeholder="Title, author or website"
+          />
+          <!-- Requests is in the footer; this is where someone wants it. -->
+          <p class="help request-prompt">
+            Can't find a source? <a href="/requests">Request it</a>
+          </p>
+        </div>
+      </template>
     </PageBand>
 
     <!-- Four ways to add one are four rows of buttons on a phone, above the
@@ -486,20 +505,6 @@ async function add(into: string | null = null) {
     </div>
 
     <div class="list-tools">
-      <div class="list-find">
-        <label for="book-filter">Find a source</label>
-        <input
-          id="book-filter"
-          v-model="filter"
-          type="search"
-          autocomplete="off"
-          placeholder="Title, author or website"
-        />
-        <!-- Requests is in the footer; this is where someone wants it. -->
-        <p class="help request-prompt">
-          Can't find a source? <a href="/requests">Request it</a>
-        </p>
-      </div>
       <!-- Each label stays beside its choice: on a phone the row wraps,
            and "Published" ended one line with its choice on the next. -->
       <div class="table-controls">

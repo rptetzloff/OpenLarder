@@ -82,19 +82,23 @@ const KINDS: { value: Kind | null; label: string }[] = [
         Everyone credited on a source: authors, editors, photographers, test kitchens. Open one to
         see their sources, or <a href="/sources">browse the sources</a>.
       </p>
+      <!-- The box to find one with is on the band, under the title (Ray's
+           redesign spec, 3.10); what orders the list stays over the list. -->
+      <template #extra>
+        <div class="list-find">
+          <label for="author-filter">Find an author</label>
+          <input
+            id="author-filter"
+            v-model="q"
+            type="search"
+            autocomplete="off"
+            placeholder="Name, as it's printed or filed"
+          />
+        </div>
+      </template>
     </PageBand>
 
     <div class="list-tools">
-      <div class="list-find">
-        <label for="author-filter">Find an author</label>
-        <input
-          id="author-filter"
-          v-model="q"
-          type="search"
-          autocomplete="off"
-          placeholder="Name, as it's printed or filed"
-        />
-      </div>
       <div class="table-controls">
         <label for="author-sort">Sort</label>
         <select id="author-sort" v-model="sort">

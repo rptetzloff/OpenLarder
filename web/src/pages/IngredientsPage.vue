@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IndexRow from "../components/IndexRow.vue";
 import PageBand from "../components/PageBand.vue";
 import { onMounted, ref, watch } from "vue";
 import { type IngredientSummary, listIngredients } from "../ingredients";
@@ -70,19 +71,23 @@ onMounted(() => load());
         Every ingredient the indexed recipes use. Open one to see the recipes that use it, or
         <a href="/search">search with what you have</a>.
       </p>
+      <!-- The box to find one with is on the band, under the title (Ray's
+           redesign spec, 3.10); what orders the list stays over the list. -->
+      <template #extra>
+        <div class="list-find">
+          <label for="ingredient-filter">Find an ingredient</label>
+          <input
+            id="ingredient-filter"
+            v-model="q"
+            type="search"
+            autocomplete="off"
+            placeholder="Name, or another name for it"
+          />
+        </div>
+      </template>
     </PageBand>
 
     <div class="list-tools">
-      <div class="list-find">
-        <label for="ingredient-filter">Find an ingredient</label>
-        <input
-          id="ingredient-filter"
-          v-model="q"
-          type="search"
-          autocomplete="off"
-          placeholder="Name, or another name for it"
-        />
-      </div>
       <div class="table-controls">
         <label class="check"><input v-model="top" type="checkbox" /> Main ingredients only</label>
         <label for="ingredient-sort">Sort</label>
@@ -99,41 +104,40 @@ onMounted(() => load());
       {{ q.trim() ? `No ingredient matches “${q.trim()}”.` : "No ingredients yet." }}
     </p>
     <template v-else>
-      <p class="status results-count" role="status">
-        <!-- One piece of text: a template for the last part lost the space
-             before it, and the line read "10 ingredientsmatch". -->
-        {{ total.toLocaleString() }} {{ top ? "main " : ""
-        }}{{ total === 1 ? "ingredient" : "ingredients"
-        }}{{ q.trim() ? ` ${total === 1 ? "matches" : "match"} “${q.trim()}”` : "" }}.
-      </p>
-      <table class="recipe-table ingredient-list">
-        <thead>
-          <tr>
-            <th scope="col">Ingredient</th>
-            <th scope="col" class="numeric">Recipes</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="i in ingredients" :key="i.id">
-            <td>
-              <a :href="`/ingredients/${i.id}`" class="strong">{{ i.name }}</a>
-              <!-- One line, only when there's something to say; it keeps
-                   its own words, so it reads without a column's heading. -->
-              <span v-if="i.parent || i.aliases?.length" class="more muted">
-                <template v-if="i.parent"
-                  >Counts as <a :href="`/ingredients/${i.parent.id}`">{{ i.parent.name }}</a></template
-                ><template v-if="i.parent && i.aliases?.length"> · </template
-                ><template v-if="i.aliases?.length">Also called {{ i.aliases.join(", ") }}</template>
-              </span>
-            </td>
-            <td class="numeric">
-              {{ i.recipes.toLocaleString() }}<span class="cell-label">
-                {{ i.recipes === 1 ? " recipe" : " recipes" }}</span
-              >
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="name-index-head">
+        <p class="status results-count" role="status">
+          <!-- One piece of text: a template for the last part lost the space
+               before it, and the line read "10 ingredientsmatch". -->
+          {{ total.toLocaleString() }} {{ top ? "main " : ""
+          }}{{ total === 1 ? "ingredient" : "ingredients"
+          }}{{ q.trim() ? ` ${total === 1 ? "matches" : "match"} “${q.trim()}”` : "" }}.
+        </p>
+        <!-- What the numbers down the right count. Each row says it for
+             itself to a screen reader (IndexRow's unit). -->
+        <span class="name-index-counts" aria-hidden="true">Recipes</span>
+      </div>
+      <!-- An index's entries (the redesign's 3.10): the name, dots, and how
+           many recipes use it where a recipe's page number would be. -->
+      <ul class="name-index ingredient-list">
+        <IndexRow
+          v-for="i in ingredients"
+          :key="i.id"
+          compact
+          :level="2"
+          :href="`/ingredients/${i.id}`"
+          :title="i.name"
+          :pages="[i.recipes.toLocaleString()]"
+          :unit="i.recipes === 1 ? 'recipe' : 'recipes'"
+        >
+          <!-- One line, only when there's something to say. -->
+          <template v-if="i.parent || i.aliases?.length" #where>
+            <template v-if="i.parent"
+              >Counts as <a :href="`/ingredients/${i.parent.id}`">{{ i.parent.name }}</a></template
+            ><template v-if="i.parent && i.aliases?.length"> · </template
+            ><template v-if="i.aliases?.length">Also called {{ i.aliases.join(", ") }}</template>
+          </template>
+        </IndexRow>
+      </ul>
       <p v-if="ingredients.length < total" class="show-more">
         <button type="button" class="secondary" :disabled="loading" @click="load(true)">
           Show more ({{ (total - ingredients.length).toLocaleString() }} left)
@@ -142,26 +146,3 @@ onMounted(() => load());
     </template>
   </article>
 </template>
-
-<style scoped>
-/* Two columns: the name, with what it comes under and is also called on a
-   line beneath; and how many recipes (Ray's cleanup pass, section 10). */
-.ingredient-list td:first-child {
-  white-space: normal;
-}
-.more {
-  display: block;
-  font-size: var(--text-sm);
-}
-.numeric {
-  width: 6rem;
-  text-align: right;
-  white-space: nowrap;
-}
-@media (max-width: 40rem) {
-  .numeric {
-    width: auto;
-    text-align: left;
-  }
-}
-</style>
