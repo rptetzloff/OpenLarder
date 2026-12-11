@@ -12,7 +12,7 @@ E = uuid.uuid4()
 
 @pytest.fixture
 async def work(adb):
-    work = await adb.scalar(text("INSERT INTO sources (title) VALUES ('Pink Cake') RETURNING id"))
+    work = await adb.scalar(text("INSERT INTO sources (title) VALUES ('Pink Bakes') RETURNING id"))
     await adb.execute(
         text("INSERT INTO editions (id, source_id) VALUES (:id, :w)"), {"id": E, "w": work}
     )
@@ -246,7 +246,7 @@ async def test_an_unknown_book_is_reported_and_left_out(admin, work, adb, client
     found = await _search(client, await _id(adb, "Egg"), source=[str(gone), str(work)])
     assert (found["missing_sources"], [b["name"] for b in found["sources"]]) == (
         [str(gone)],
-        ["Pink Cake"],
+        ["Pink Bakes"],
     )
     assert _titles(found) == ["Cake"]
 
@@ -338,6 +338,98 @@ async def test_a_title_search_has_at_most_ten_words(client) -> None:
     assert (
         await client.get("/api/search", params={"q": " ".join("abcdefghijk")})
     ).status_code == 422
+
+
+# By an ingredient's name, and the source's title
+
+
+async def _alias(adb, ingredient, name, region=None):
+    await adb.execute(
+        text(
+            "INSERT INTO ingredient_aliases (ingredient_id, name, match_key, region)"
+            " VALUES (:i, :n, :k, :r)"
+        ),
+        {"i": ingredient, "n": name, "k": name.casefold(), "r": region},
+    )
+
+
+def _why(found):
+    return [(r["title"], r["found_in"]) for r in found["recipes"]]
+
+
+async def test_a_word_is_read_in_an_ingredients_name_and_the_sources_title(
+    admin, work, adb, client
+) -> None:
+    other, edition = await _other_book(adb)
+    await adb.execute(text("UPDATE sources SET title = 'Quince Days' WHERE id = :o"), {"o": other})
+    await _add(admin, work, "Quince Tart", "1", ["Flour"])
+    await _add(admin, work, "Roast Pork", "2", ["Pork", "Quince Paste", "Quince"])
+    await _add(admin, work, "Plain Loaf", "3", ["Flour"])
+    await admin.post(
+        f"/api/sources/{other}/recipes",
+        json={"title": "Bun", "editions": [{"edition_id": str(edition)}], "ingredients": ["Egg"]},
+    )
+    found = await _search(client, q="QUIN")
+    # The title first, then the ingredient, then the book, whose recipe has
+    # the shortest title of the three; and which ingredients, A to Z.
+    assert _why(found) == [
+        ("Quince Tart", []),
+        ("Roast Pork", ["Quince", "Quince Paste"]),
+        ("Bun", []),
+    ]
+    assert found["total"] == 3
+
+
+async def test_each_word_may_be_somewhere_else(admin, work, adb, client) -> None:
+    await _add(admin, work, "Roast Pork", "1", ["Pork Shoulder", "Quince"])
+    await _add(admin, work, "Pork Pie", "2", ["Pork Shoulder", "Flour"])
+    await _add(admin, work, "Quince Jelly", "3", ["Quince"])
+    # Only the ingredients a word the title hasn't is in: not Pork Shoulder.
+    assert _why(await _search(client, q="pork quince")) == [("Roast Pork", ["Quince"])]
+    assert _why(await _search(client, q="pink pork")) == [("Pork Pie", []), ("Roast Pork", [])]
+    assert _titles(await _search(client, q="quince flour")) == []
+
+
+async def test_a_title_with_the_word_comes_before_an_ingredient_with_it(
+    admin, work, adb, client
+) -> None:
+    """Both rank last by title (title_rank.py): the word inside another, and
+    not there at all. The shorter title would come first of those."""
+    await _add(admin, work, "Harlequin Cake", "1", ["Egg", "Flour"])
+    await _add(admin, work, "Pork", "2", ["Egg", "Quince"])
+    assert _titles(await _search(client, q="quin")) == ["Harlequin Cake", "Pork"]
+    # And with what you have, for recipes level on that.
+    egg = await _id(adb, "Egg")
+    assert _titles(await _search(client, egg, q="quin")) == ["Harlequin Cake", "Pork"]
+
+
+async def test_another_name_for_an_ingredient_is_read(admin, work, adb, client) -> None:
+    await _add(admin, work, "Parmigiana", "1", ["Eggplant"])
+    await _add(admin, work, "Plain Loaf", "2", ["Flour"])
+    assert _titles(await _search(client, q="auber")) == []
+    await _alias(adb, await _id(adb, "Eggplant"), "Aubergine", "UK")
+    assert _why(await _search(client, q="auber")) == [("Parmigiana", ["Eggplant"])]
+
+
+async def test_a_word_is_not_read_in_what_counts_as_the_ingredient(
+    admin, work, adb, client
+) -> None:
+    await _add(admin, work, "Rarebit", "1", ["Aged Cheddar"])
+    await _add(admin, work, "Blintzes", "2", ["Cream Cheese"])
+    await _add(admin, work, "Plate", "3", ["Cheese"])
+    cheese, cheddar = await _id(adb, "Cheese"), await _id(adb, "Aged Cheddar")
+    await adb.execute(
+        text("UPDATE ingredients SET parent_id = :p WHERE id = :i"), {"p": cheese, "i": cheddar}
+    )
+    assert sorted(_titles(await _search(client, q="cheese"))) == ["Blintzes", "Plate"]
+    assert _titles(await _search(client, cheese)) == ["Plate", "Rarebit"]
+
+
+async def test_a_wildcard_is_a_typed_character_in_a_name_too(admin, work, adb, client) -> None:
+    await _add(admin, work, "Loaf", "1", ["Flour"])
+    assert _titles(await _search(client, q="%")) == []
+    assert _titles(await _search(client, q="fl_ur")) == []
+    assert _titles(await _search(client, q="flour")) == ["Loaf"]
 
 
 # Where each found recipe is, and narrowing by kind of source

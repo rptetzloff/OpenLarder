@@ -8,9 +8,11 @@ routes from there), and its shape may change with the page that uses it.
 
 What's typed is looked for, ignoring case, anywhere in three things:
 
-- **an ingredient's name**: the head term is the ingredient, and under it
-  the recipes matched to it (not to what's under it in the hierarchy, as on
-  the ingredient's own page);
+- **an ingredient's name**, or another name it goes by: the head term is
+  the ingredient, and under it the recipes matched to it (not to what's
+  under it in the hierarchy, as on the ingredient's own page). Found by
+  another name only, the term says which (`also`): "Eggplant" for "auber"
+  comes with "Aubergine";
 - **a recipe's title**: the head term is the word, or run of words, the
   letters fall in, and under it the titles with that word;
 - **a source's title**: the head term is the source, and under it a few of
@@ -28,13 +30,20 @@ typed; begins with it; has a word beginning with it; has it inside), then
 by how many recipes they have. At most PER_GROUP entries a term, and
 `limit` in all.
 
-`total` is the recipes found any of the three ways. It is not the count
-the search page gives for the same text, which reads titles only.
+`total` is what the search finds for the same text (routers/search.py,
+`has_words`), so "See them all" shows as many: the recipes with each word
+typed in the title, an ingredient's name or the source's title. ~~It is
+not the count the search page gives for the same text, which reads titles
+only.~~ *The search reads all three since 2026-12-11.* With one word that
+is the recipes found any of the three ways here. With several the terms
+are still for the whole text, so there can be recipes counted and no term
+to show: "quince pork" has no title with those letters together, and one
+recipe with both.
 
-What it doesn't do: an ingredient's other names (aliases) aren't read, and
-the head terms from titles are worked out from at most TITLES_READ of the
-matching titles, those with a word beginning with the text first. With two
-letters that can be a sample.
+What it doesn't do: the head terms from titles are worked out from at most
+TITLES_READ of the matching titles, those with a word beginning with the
+text first. With two letters that can be a sample. And text of more words
+than a search takes has no index.
 
 Timed 2026-12-09 on a made-up catalog of the live one's size (20,000
 recipes, 3,030 ingredients, 180,000 options), signed out, nothing kept:
@@ -53,7 +62,7 @@ an address.
 import re
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Literal
 
@@ -64,8 +73,16 @@ from sqlalchemy import case, func, or_, select
 from openlarder import ratelimit, title_order, usage, visibility
 from openlarder.auth import Viewer
 from openlarder.db import Session
-from openlarder.models import Ingredient, IngredientOption, Recipe, RecipeLocation, Source
+from openlarder.models import (
+    Ingredient,
+    IngredientAlias,
+    IngredientOption,
+    Recipe,
+    RecipeLocation,
+    Source,
+)
 from openlarder.routers.ingredients import contains_pattern
+from openlarder.routers.search import MAX_WORDS, has_words, words_of
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 
@@ -103,6 +120,9 @@ class Group(BaseModel):
     # The ingredient or the source, for a link to its own page; a word has
     # none.
     id: uuid.UUID | None = None
+    # An ingredient found by another name it goes by, its own not having
+    # the letters: that name.
+    also: str | None = None
     # How many recipes the term has, of which `entries` are the first.
     recipes: int
     entries: list[Entry]
@@ -130,6 +150,7 @@ class Term:
     kind: TermKind
     id: uuid.UUID | None = None
     recipes: int = 0
+    also: str | None = None
     labelled: dict[uuid.UUID, tuple[str, str]] = field(default_factory=dict)
 
     def add(self, recipe: Titled, label: str) -> None:
@@ -225,15 +246,24 @@ def gather(
     ingredients: Sequence[tuple[uuid.UUID, str, int, Sequence[Titled]]],
     sources: Sequence[tuple[uuid.UUID, str, int, Sequence[Titled]]],
     limit: int = LIMIT,
+    other_names: Mapping[uuid.UUID, str] | None = None,
 ) -> list[Term]:
     """The head terms for what was typed, in order, cut to `limit` entries.
 
     `titles` are the recipes whose titles have the text; `ingredients` and
     `sources` those whose names do, each (id, name, how many recipes, its
-    first recipes)."""
+    first recipes). `other_names`: for an ingredient found by another name
+    only, that name."""
+    other_names = other_names or {}
     terms: dict[str, Term] = {}
+    # An ingredient by the other name it was found by: a title's word goes
+    # under it as under its own.
+    by_other: dict[str, Term] = {}
     for ingredient_id, name, count, _ in ingredients:
-        terms[name.casefold()] = Term(name, "ingredient", ingredient_id, count)
+        term = Term(name, "ingredient", ingredient_id, count, other_names.get(ingredient_id))
+        terms[name.casefold()] = term
+        if term.also:
+            by_other.setdefault(term.also.casefold(), term)
     for source_id, title, count, _ in sources:
         terms.setdefault(title.casefold(), Term(title, "book", source_id, count))
 
@@ -246,13 +276,10 @@ def gather(
         key = text.casefold()
         # Under the ingredient of that name, or of its plain plural or
         # singular: one "Lemon", not "Lemon" and "Lemons".
+        forms = (key, key.removesuffix("s"), key + "s")
         home = next(
-            (
-                terms[k]
-                for k in (key, key.removesuffix("s"), key + "s")
-                if k in terms and terms[k].kind == "ingredient"
-            ),
-            None,
+            (terms[k] for k in forms if k in terms and terms[k].kind == "ingredient"),
+            next((by_other[k] for k in forms if k in by_other), None),
         )
         if home is None:
             home = words.setdefault(key, Term(_named(text), "word"))
@@ -273,7 +300,10 @@ def gather(
     for _, name, _, recipes in ingredients:
         term = terms[name.casefold()]
         for recipe in recipes:
-            term.add(recipe, label_under(recipe.title, name))
+            turned = label_under(recipe.title, name)
+            if turned == recipe.title and term.also:
+                turned = label_under(recipe.title, term.also)
+            term.add(recipe, turned)
         term.recipes = max(term.recipes, len(term.labelled))
     for source_id, title, _, recipes in sources:
         term = terms[title.casefold()]
@@ -283,7 +313,7 @@ def gather(
 
     ordered = sorted(
         (t for t in terms.values() if t.labelled),
-        key=lambda t: (quality(t.term, typed), -t.recipes, t.term.casefold()),
+        key=lambda t: (quality(t.also or t.term, typed), -t.recipes, t.term.casefold()),
     )
     out, left = [], limit
     for term in ordered:
@@ -389,16 +419,30 @@ async def _index(session: Session, viewer, typed: str, limit: int) -> Index:
     # Counted by the recipes the viewer sees, so an ingredient only hidden
     # recipes use isn't a term at all.
     uses = func.count(IngredientOption.recipe_id.distinct())
+    otherwise = select(IngredientAlias.ingredient_id).where(IngredientAlias.name.ilike(pattern))
     named = (
         await session.execute(
             select(Ingredient.id, Ingredient.name)
             .join(IngredientOption, IngredientOption.ingredient_id == Ingredient.id)
-            .where(Ingredient.name.ilike(pattern), visibility.options_seen_by(viewer))
+            .where(
+                or_(Ingredient.name.ilike(pattern), Ingredient.id.in_(otherwise)),
+                visibility.options_seen_by(viewer),
+            )
             .group_by(Ingredient.id)
             .order_by(_rank(Ingredient.name, typed), uses.desc(), Ingredient.name)
             .limit(TERMS_READ)
         )
     ).all()
+    # Found by another name only: which, the nearest to what was typed.
+    others = [i for i, name in named if typed.casefold() not in name.casefold()]
+    other_names: dict[uuid.UUID, str] = {}
+    if others:
+        for ingredient_id, other in await session.execute(
+            select(IngredientAlias.ingredient_id, IngredientAlias.name)
+            .where(IngredientAlias.ingredient_id.in_(others), IngredientAlias.name.ilike(pattern))
+            .order_by(_rank(IngredientAlias.name, typed), IngredientAlias.name)
+        ):
+            other_names.setdefault(ingredient_id, other)
     counts, firsts = (
         await _firsts(
             session, IngredientOption.ingredient_id, viewer, [i for i, _ in named], PER_GROUP
@@ -423,28 +467,11 @@ async def _index(session: Session, viewer, typed: str, limit: int) -> Index:
     )
     sources = [(s, title, counts.get(s, 0), firsts.get(s, [])) for s, title in shelved]
 
-    terms = gather(typed, titles, ingredients, sources, limit)
+    terms = gather(typed, titles, ingredients, sources, limit, other_names)
 
-    total = await session.scalar(
-        select(func.count())
-        .select_from(Recipe)
-        .where(
-            seen,
-            or_(
-                Recipe.title.ilike(pattern),
-                Recipe.id.in_(
-                    select(IngredientOption.recipe_id)
-                    .join(Ingredient, Ingredient.id == IngredientOption.ingredient_id)
-                    .where(Ingredient.name.ilike(pattern))
-                ),
-                Recipe.source_id.in_(
-                    select(Source.id).where(
-                        Source.title.ilike(pattern), visibility.sources_seen_by(viewer)
-                    )
-                ),
-            ),
-        )
-    )
+    # The search's own rule, so "See them all" shows this many.
+    found, _ = has_words(words_of(typed), viewer)
+    total = await session.scalar(select(func.count()).select_from(Recipe).where(seen, *found))
 
     shown = [recipe_id for term in terms for recipe_id in term.labelled]
     pages: dict[uuid.UUID, str] = {}
@@ -461,6 +488,7 @@ async def _index(session: Session, viewer, typed: str, limit: int) -> Index:
                 term=term.term,
                 term_kind=term.kind,
                 id=term.id,
+                also=term.also,
                 recipes=term.recipes,
                 entries=[
                     Entry(
@@ -498,7 +526,8 @@ async def live_index(
             headers={"Retry-After": str(max(1, round(wait))), "Cache-Control": "no-store"},
         )
     typed = tidy(q)
-    if len(typed) < MIN_LETTERS:
+    # More words than a search takes: "See them all" would be refused.
+    if len(typed) < MIN_LETTERS or len(words_of(typed)) > MAX_WORDS:
         return Index(groups=[], total=0)
     key = (typed.casefold(), limit, viewer.id if viewer else None)
     kept = _kept.get(key)

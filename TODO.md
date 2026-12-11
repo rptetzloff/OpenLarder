@@ -2090,15 +2090,44 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
         in the middle of a title isn't turned round ("Brown Butter Lemon
         Bars" stays whole), by the spec's "start simple". Answers are kept
         a minute, and typing is limited to 120 a minute an address.
-        *Limits:* the count is of recipes found by title, ingredient or
+        *Limits:* ~~the count is of recipes found by title, ingredient or
         source, so "See them all", a search of titles, can show fewer. An
-        ingredient's other names aren't read. Timed on a made-up catalog of
+        ingredient's other names aren't read.~~ *Both gone with #281.*
+        Timed on a made-up catalog of
         the live one's size: three letters, 60 to 105 ms; two letters that
         are in nearly every recipe, 120 to 155 ms, against the spec's 150.
-      - [ ] The search page's own search reads titles only: "See them all"
-        from the live index can show fewer than the index counted. Either
-        the search learns ingredients' and sources' names, or the count is
-        of titles.
+      - [x] The search reads what the live index counts (#281). ~~The
+        search page's own search reads titles only: "See them all" from
+        the live index can show fewer than the index counted.~~ A word
+        typed is looked for in a recipe's title, in the names of the
+        ingredients on its lines and in its source's title, and each word
+        may be in a different one ("quince pork" finds Roast Pork with
+        quince in it). The recipes with every word in the title come
+        first, in the order they had; then those found by an ingredient,
+        each saying which ("With Quince Paste"); then those found by
+        their source's title. The box on Search is labelled as home's is,
+        "Recipe, ingredient or book". The index's count is worked out by
+        the search's own rule, so the two can't part again, and a test
+        asks both for the same words as four different people.
+        *Another name counts too:* an ingredient is found by any other
+        name it goes by, in the search and in the index, where its head
+        term says which: "Eggplant (Aubergine)", the letters marked in
+        the other name.
+        *Claude's choice:* the search learned the names, not the count
+        cut to titles: the box says "Recipe, ingredient or book". `q`
+        means this for programs using the API too, with no way to ask
+        for titles only; what they got before still comes first. The
+        ingredient is the one named, not what counts as it ("cheese"
+        doesn't find a line of Cheddar), as the index has it.
+        *Limits:* with several words the index's head terms are still
+        for the whole text together, so it can count recipes and show no
+        term. Text of more than ten words has no index, as a search
+        refuses it. A recipe's swap finder ("Recipe, by title") uses the
+        same search, so past the titles it offers these too. The check's
+        data has no ingredient with another name: that head term is
+        covered by the server's tests and was looked at with one planted.
+        Not timed on a catalog of the live one's size; the count is the
+        query the index already ran.
       - [x] **An ingredient's page and a piece of equipment's (#276).**
         On the band: the name, "In 212 recipes across 48 books" ("Needed
         for", of equipment; "sources" when they aren't all books), and

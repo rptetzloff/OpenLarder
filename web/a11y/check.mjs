@@ -2063,6 +2063,23 @@ const FILTER_ARRIVED = `(() => {
   if (narrow) return more.getAttribute("aria-expanded") === "true" && words === "More options (1)" ? "" : "On a phone a link with a filter leaves “More options” " + (more.getAttribute("aria-expanded") === "true" ? "open" : "shut") + ", saying " + JSON.stringify(words);
   return more.getAttribute("aria-expanded") === "false" && words === "More options" ? "" : "On a wide screen a link with a filter has “More options” saying " + JSON.stringify(words);
 })()`;
+// A word that is in an ingredient's name finds the recipes with it, after
+// those with the word in the title; each of those says which ingredient,
+// and one with the word in its title doesn't. The box says what it reads.
+const FOUND_IN = (first, other, said) => `(() => {
+  const words = (e) => (e?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const label = words(document.querySelector('label[for="search-title"]'));
+  if (label !== "Recipe, ingredient or book") return "The search box is labelled “" + label + "”";
+  const rows = [...document.querySelectorAll(".index-list > li")];
+  const titled = rows.map((r) => words(r.querySelector(".index-title")));
+  if (!titled[0]?.startsWith(${JSON.stringify(first)})) return "The first found is “" + titled[0] + "”, not the one with the word in its title";
+  if (rows[0].querySelector(".hit-found")) return "A recipe with the word in its title says “" + words(rows[0].querySelector(".hit-found")) + "”";
+  const at = titled.indexOf(${JSON.stringify(other)});
+  if (at < 1) return "“" + ${JSON.stringify(other)} + "” isn't found after it: " + titled.join(" | ");
+  const why = words(rows[at].querySelector(".hit-found"));
+  if (why !== ${JSON.stringify(said)}) return "“" + titled[at] + "” says “" + why + "”, not “" + ${JSON.stringify(said)} + "”";
+  return "";
+})()`;
 // A search link made before the form was rearranged opens the same search:
 // its words in the bar, and what it leaves out shown where that now is.
 const OLD_LINK = `(() => {
@@ -3382,12 +3399,15 @@ function pages(s) {
     [`/search?i=${s.cheddar}`, null],
     ["/search?q=biscuits", null, { expect: `(${COLOR_BARS}) || (${INDEX_ROWS}) || (${FILTERS_IN_MORE})` }],
     ["/search?q=thumbnail+toast", null, { expect: COLOR_BARS }],
+    ["/search?q=aged", null, { phone: true, expect: FOUND_IN("Slow-Roasted Aged Cheddar", "Cheddar Biscuits", "With Aged cheddar") }],
     ["/search?q=biscuits&kind=book&kind=website", null],
     ["/search?q=biscuits", "cook", { phone: true, then: TICK_BOOKS, expect: onPhone(BOOKS_TICKED) }],
     ["/search?q=biscuits&own=1", "cook", { phone: true, expect: SHELVES_PICKED({ checked: [true, true], chip: "On my shelves" }) }],
     [`/search?q=biscuits&own=1&sh=${s.loft}`, "cook", { phone: true, expect: SHELVES_PICKED({ checked: [false, true], chip: `On ${LONG}` }) }],
     ["/search?q=bake&own=lacking", "cook", { phone: true, expect: NOT_HIS({ choice: "Ones I don't have", chip: "Books I don't have", found: "Bake Number" }) }],
-    ["/search?q=bake&own=unshelved", "cook", { expect: NOT_HIS({ choice: "On none of my shelves", chip: "On none of my shelves", found: "" }) }],
+    // "number", not "bake": a word is read in a source's title too, and
+    // Imported Bakes, on no shelf of his, would be found by its own.
+    ["/search?q=number&own=unshelved", "cook", { expect: NOT_HIS({ choice: "On none of my shelves", chip: "On none of my shelves", found: "" }) }],
     ["/search?q=grilled&own=unshelved", "cook", { expect: NOT_HIS({ choice: "On none of my shelves", chip: "On none of my shelves", found: "Grilled Corn" }) }],
     [`/search?q=bake&own=lacking&sh=${s.loft}`, "cook", { expect: SHELVES_PICKED({ checked: [false, true], chip: `Not had on ${LONG}`, choice: "Ones I don't have" }) }],
     ["/sources?mine=lacking", "cook", { phone: true, expect: NOT_HIS_BOOKS({ choice: "Books you don't have", count: "books you don't have", wanted: true }) }],

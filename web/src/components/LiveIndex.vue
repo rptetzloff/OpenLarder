@@ -18,6 +18,9 @@
 // On a phone the box goes to the top of the screen with a Cancel button,
 // and the index fills the screen under it.
 //
+// An ingredient found by another name it goes by has that name beside its
+// own, with the letters marked there: "Eggplant (Aubergine)".
+//
 // What it adds to the spec: under an ingredient or a source, a last entry
 // for its own page. A head term isn't an entry, so the keyboard would never
 // reach the ingredient or the book that was typed.
@@ -240,6 +243,13 @@ onBeforeUnmount(() => {
               <mark v-if="i === 1 && part">{{ part }}</mark>
               <template v-else>{{ part }}</template>
             </template>
+            <!-- Found by another name it goes by: the letters are in that. -->
+            <span v-if="g.term.also" class="live-also">
+              (<template v-for="(part, i) in marked(g.term.also, answered)" :key="i"
+                ><mark v-if="i === 1 && part">{{ part }}</mark
+                ><template v-else>{{ part }}</template></template
+              >)</span
+            >
           </div>
           <a
             v-for="o in g.options"
@@ -365,6 +375,10 @@ onBeforeUnmount(() => {
   border-radius: 2px;
   background: var(--mark);
   color: inherit;
+}
+/* The other name an ingredient was found by: beside its own, and lighter. */
+.live-also {
+  font-weight: 400;
 }
 /* An entry is a link in the page's own ink, as an index's line is: named
    with the panel so it outweighs the band's rule for its links (App.vue).

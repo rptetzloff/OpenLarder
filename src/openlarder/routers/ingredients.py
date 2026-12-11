@@ -211,6 +211,7 @@ async def recipes_where(
     by_rating: bool = False,
     a_to_z: bool = False,
     title: tuple[Sequence[str], str] | None = None,
+    nearer: Sequence[ColumnElement] = (),
     last: Sequence[ColumnElement[bool]] = (),
 ) -> tuple[list[UsedBy], int]:
     """A page of the recipes meeting the conditions, by book then title,
@@ -218,8 +219,9 @@ async def recipes_where(
     ones first, best first (routers/ratings.py), then the rest that way.
     a_to_z: by title, then book.
     title: the words of a title search and the search as typed; the
-    closest titles first (title_rank.py), then by title. last: what puts a
-    recipe after all the others, whatever else orders them."""
+    closest titles first (title_rank.py), then by title. nearer: with
+    title, what orders the recipes before their titles do. last: what puts
+    a recipe after all the others, whatever else orders them."""
     total = await session.scalar(select(func.count()).select_from(Recipe).where(*conditions))
     query = (
         select(Recipe.id, Recipe.title, Source.id, Source.title)
@@ -237,6 +239,7 @@ async def recipes_where(
         query = query.outerjoin(ratings, ratings.c.recipe_id == Recipe.id)
         if title:
             order = [
+                *nearer,
                 *title_rank.order(*title, best_first(ratings)),
                 title_order.key(Recipe.title),
                 title_order.key(Source.title),

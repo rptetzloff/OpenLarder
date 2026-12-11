@@ -38,8 +38,9 @@ const props = defineProps<{ user?: Me | null }>();
 document.title = "Search · OpenLarder";
 
 // What can I make from these sources with what I have? Ingredients you have
-// rank the recipes (the more of a recipe you have, the higher); title words,
-// sources and kinds of source narrow them. All of it is kept in the address
+// rank the recipes (the more of a recipe you have, the higher); words typed
+// (each in a title, an ingredient's name or a source's title), sources and
+// kinds of source narrow them. All of it is kept in the address
 // (?i=…&q=…&source=…&kind=…&page=…), so a search can be bookmarked or shared.
 //
 // Laid out from Ray's round 4 wireframes, 2026-11-14 (part C of that list):
@@ -164,7 +165,7 @@ watch(
 );
 // Only the recipes you've saved (routers/saved.py); enough to search by.
 const onlySaved = ref(params.get("sv") === "1");
-// The order: as they match (closest to made; for title words, the closest
+// The order: as they match (closest to made; for words typed, the closest
 // title; else by source and title), or the rated ones first, best first.
 // Ray, 2026-11-12.
 const sort = ref<"match" | "rating">(params.get("sort") === "rating" ? "rating" : "match");
@@ -268,7 +269,7 @@ const narrowedKinds = computed(() =>
   kinds.value.length === ALL_KINDS.length ? [] : kinds.value,
 );
 // What's narrowing the results, each to take off by itself, and all at
-// once. What's searched for (title words, what you have) isn't among them.
+// once. What's searched for (words typed, what you have) isn't among them.
 const tagName = (id: string) =>
   (allTags.value.find((t) => t.id === id) ?? result.value?.tags.find((t) => t.id === id))?.name ??
   "A tag";
@@ -521,6 +522,13 @@ function kitSaid(needs: string[]) {
   const more = needs.length - 2;
   return `Needs ${needs.slice(0, 2).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
 }
+// Why a hit is there when the words typed aren't all in its title: the
+// ingredients they're in, three and how many more ("With Quince and Quince
+// Paste").
+function foundSaid(names: string[]) {
+  const more = names.length - 3;
+  return more > 0 ? `With ${names.slice(0, 3).join(", ")} and ${more} more` : `With ${inWords(names)}`;
+}
 // Whether there's a count of what was found: then it is the page's heading.
 const counted = computed(() => !!(searching.value && result.value && !failed.value));
 // How many things you have, for the bars beside each recipe (HaveBars.vue):
@@ -739,14 +747,15 @@ const anyBooks = computed(
     <PageBand>
       <h1 v-if="!counted" class="visually-hidden">Search</h1>
       <form id="search-form" class="search-form" role="search" @submit.prevent="submit">
-        <label for="search-title" class="visually-hidden">Search recipe titles</label>
+        <label for="search-title" class="visually-hidden">Recipe, ingredient or book</label>
         <!-- The index while typing is of recipes, ingredients and books
-             (LiveIndex.vue); the search this form makes is by title. -->
+             (LiveIndex.vue), and the search this form makes reads the same
+             three, so "See them all" shows as many as the index counted. -->
         <LiveIndex
           v-model="title"
           class="search-bar"
           input-id="search-title"
-          placeholder="Search recipe titles"
+          placeholder="Recipe, ingredient or book"
         >
           <button type="submit" class="primary">Search</button>
         </LiveIndex>
@@ -1232,7 +1241,12 @@ const anyBooks = computed(
                   · {{ r.authors.length > 1 ? `${r.authors[0]} and others` : r.authors[0] }}</span
                 ><template v-if="aboutIt(r)"> · {{ aboutIt(r) }}</template>
               </template>
-              <div v-if="r.lines !== null || r.equipment.length || (useOwn && !r.equipment_recorded)" class="index-have">
+              <div
+                v-if="r.found_in.length || r.lines !== null || r.equipment.length || (useOwn && !r.equipment_recorded)"
+                class="index-have"
+              >
+                <!-- Why it's here, when its title doesn't say. -->
+                <p v-if="r.found_in.length" class="hit-found">{{ foundSaid(r.found_in) }}</p>
                 <template v-if="r.lines !== null">
                   <HaveBars :have="r.uses.length" :of="yoursCount" />
                   <!-- Kept to what you can make: what's missing is the thing to say. -->
@@ -1604,6 +1618,7 @@ const anyBooks = computed(
   font-weight: 600;
 }
 .hit-needs,
+.hit-found,
 .index-kit {
   color: var(--muted);
 }

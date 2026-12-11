@@ -947,7 +947,8 @@ FRONT_LEDE = (
 )
 # The newest sources the front page names: its shelf's worth.
 FRONT_ROW = 16
-# The site, and that it can be searched: a title's words go to /search as q.
+# The site, and that it can be searched: the words go to /search as q, and
+# are read in titles, ingredients' names and sources' titles.
 WEBSITE = {
     "@type": "WebSite",
     "@id": "/#website",

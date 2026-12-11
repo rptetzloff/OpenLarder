@@ -609,7 +609,7 @@ async function add(into: string | null = null) {
         >See every {{ cuisineName }} recipe</a
       >
       <a v-if="total === 0 && filter.trim()" :href="`/search?q=${encodeURIComponent(filter.trim())}`"
-        >Look for recipes with “{{ filter.trim() }}” in the title instead</a
+        >Look for recipes with “{{ filter.trim() }}” instead</a
       >
     </p>
     <p v-if="user && (anyBooks || choosing)" class="choose-toggle">
