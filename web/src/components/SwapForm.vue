@@ -97,7 +97,8 @@ function pickBook(b: BookSummary) {
   bookHits.value = [];
 }
 
-// Finding a recipe to stand in, by title.
+// Finding a recipe to stand in: the search's words, the titles with them
+// first (routers/search.py), and the first eight.
 const recipeQuery = ref("");
 const recipeHits = ref<SearchResult["recipes"]>([]);
 let asked = 0;

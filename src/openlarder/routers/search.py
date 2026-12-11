@@ -1,7 +1,7 @@
 """Search: what can I make from these books with what I have?
 
 Public, like the rest of the catalog. Three things narrow it, alone or
-together: ingredients you have, words of a title, and books.
+together: ingredients you have, words typed, and books.
 
 **Ingredients you have** rank recipes rather than filter them strictly. A
 recipe is found if any of its lines is covered. Recipes needing nothing
@@ -22,11 +22,23 @@ ingredients or a larder, keeps the recipes missing at most that many lines:
 as above, and doesn't change. Without ingredients it has nothing to count,
 and does nothing.
 
-**Title words** must all appear in the title, ignoring case; accents count,
-as they do for ingredients. The trigram index on recipe titles serves them.
-The closest titles come first (title_rank.py): the words as whole words,
-then beginning a word, then inside one. With ingredients too, that only
-orders recipes level on what you have.
+**Words typed** (`q`) must each be somewhere in the recipe, ignoring case;
+accents count, as they do for ingredients. A word is in a recipe when it's
+in its title, in the name of an ingredient on one of its lines (or another
+name the ingredient goes by), or in its source's title: what the live index
+counts (search_index.py), so "See them all" there shows as many as it said.
+~~Title words must all appear in the title.~~ *Until 2026-12-11 only the
+title was read, and the index counted recipes this didn't find.* The
+ingredient is the one named, not what counts as it: "cheese" finds a line
+of Cheese and one of Cream Cheese, not one of Cheddar.
+
+The recipes with every word in the title come first, the closest titles
+first of those (title_rank.py): the words as whole words, then beginning a
+word, then inside one. Then those that need an ingredient's name for a
+word, and last those found by their source's title. Each of the last two
+kinds says which of its ingredients the words are in (`found_in`). With
+ingredients you have too, all that only orders recipes level on what you
+have.
 
 **Your shelves** (routers/shelf.py): only the books you have, on any of
 your shelves or those shared with you, or on those of them named (not
@@ -68,7 +80,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import case, exists, func, or_, select, union
+from sqlalchemy import and_, case, exists, func, or_, select, union
 from sqlalchemy.orm import aliased
 
 from openlarder import equipment as kit
@@ -81,6 +93,7 @@ from openlarder.models import (
     Equipment,
     EquipmentOption,
     Ingredient,
+    IngredientAlias,
     IngredientOption,
     LarderItem,
     LarderList,
@@ -139,6 +152,10 @@ class Hit(UsedBy):
     # said. Kept to what someone has the equipment for, one that isn't is
     # there all the same, and says so.
     equipment_recorded: bool = False
+    # Searched by words its title hasn't all of: the ingredients on its
+    # lines with one of those words in a name, A to Z. Empty when the
+    # title has them all, or the source's title is where the rest are.
+    found_in: list[str] = []
 
 
 Kind = Literal[
@@ -173,7 +190,7 @@ class Found(BaseModel):
     # The tags searched for, in the order asked, and those that are gone.
     tags: list[Named] = []
     missing_tags: list[uuid.UUID] = []
-    # The title words searched for, tidied.
+    # The words searched for, tidied.
     q: str
     recipes: list[Hit]
     total: int
@@ -190,6 +207,76 @@ class Found(BaseModel):
     # have no equipment recorded, so are there without having been judged.
     equipment_items: int | None = None
     unrecorded: int | None = None
+
+
+def words_of(typed: str) -> list[str]:
+    """The words of what was typed, each once, in the order typed."""
+    return list(dict.fromkeys(typed.casefold().split()))
+
+
+def _named(pattern: str):
+    """An ingredient goes by a name with the word in it: its own, or
+    another it has (an alias, whatever its region)."""
+    return or_(
+        Ingredient.name.ilike(pattern, escape="\\"),
+        Ingredient.id.in_(
+            select(IngredientAlias.ingredient_id).where(
+                IngredientAlias.name.ilike(pattern, escape="\\")
+            )
+        ),
+    )
+
+
+def reads(word: str, viewer):
+    """Where a word can be in a recipe: (its title, the name of an
+    ingredient on one of its lines, its source's title)."""
+    pattern = contains_pattern(word)
+    return (
+        Recipe.title.ilike(pattern, escape="\\"),
+        Recipe.id.in_(
+            select(IngredientOption.recipe_id).where(
+                IngredientOption.ingredient_id.in_(select(Ingredient.id).where(_named(pattern)))
+            )
+        ),
+        Recipe.source_id.in_(
+            select(Source.id).where(
+                Source.title.ilike(pattern, escape="\\"), visibility.sources_seen_by(viewer)
+            )
+        ),
+    )
+
+
+def has_words(words: list[str], viewer):
+    """The recipes with each word somewhere (the module's docstring), and
+    what puts the nearest first: every word in the title, then an
+    ingredient's name needed for one, then the source's title."""
+    read = [reads(word, viewer) for word in words]
+    conditions = [or_(*places) for places in read]
+    nearest = case(
+        (and_(*(title for title, _, _ in read)), 0),
+        (and_(*(or_(title, ingredient) for title, ingredient, _ in read)), 1),
+        else_=2,
+    )
+    return conditions, nearest
+
+
+async def _found_in(session: Session, hits: list["Hit"], words: list[str]) -> None:
+    """Say, on each hit whose title hasn't every word, which of its
+    ingredients the missing words are in."""
+    found: dict[uuid.UUID, set[str]] = {}
+    for word in words:
+        without = [h.id for h in hits if word not in h.title.casefold()]
+        if not without:
+            continue
+        for recipe_id, name in await session.execute(
+            select(IngredientOption.recipe_id, Ingredient.name)
+            .join(Ingredient, Ingredient.id == IngredientOption.ingredient_id)
+            .where(IngredientOption.recipe_id.in_(without), _named(contains_pattern(word)))
+            .distinct()
+        ):
+            found.setdefault(recipe_id, set()).add(name)
+    for hit in hits:
+        hit.found_in = sorted(found.get(hit.id, ()), key=str.casefold)
 
 
 def _too_many(n: int, limit: int, what: str) -> None:
@@ -299,7 +386,7 @@ async def search(
         )
     asked = list(dict.fromkeys(ingredient or []))
     unwanted = list(dict.fromkeys(without or []))
-    words = list(dict.fromkeys(q.casefold().split()))
+    words = words_of(q)
     picked = list(dict.fromkeys(source or []))
     tagged = list(dict.fromkeys(tag or []))
     wanted_kit = list(dict.fromkeys(needing or []))
@@ -315,10 +402,10 @@ async def search(
     ):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Choose an ingredient, a tag or equipment, or type part of a title.",
+            "Choose an ingredient, a tag or equipment, or type a word to look for.",
         )
     _too_many(len(asked), MAX_INGREDIENTS, "ingredients")
-    _too_many(len(words), MAX_WORDS, "words of a title")
+    _too_many(len(words), MAX_WORDS, "words")
     _too_many(len(picked), MAX_SOURCES, "sources")
     _too_many(len(unwanted), MAX_INGREDIENTS, "ingredients to leave out")
     _too_many(len(tagged), MAX_TAGS, "tags")
@@ -399,7 +486,7 @@ async def search(
         and not mine
     ):
         return found
-    conditions = [Recipe.title.ilike(contains_pattern(w), escape="\\") for w in words]
+    conditions, nearest = has_words(words, viewer) if words else ([], None)
     conditions.append(visibility.recipes_seen_by(viewer))
     if kind:
         conditions.append(Recipe.source_id.in_(select(Source.id).where(Source.kind.in_(kind))))
@@ -436,6 +523,7 @@ async def search(
         conditions.append(~_cant_meet(had))
     by_rating = sort == "rating"
     title = (words, found.q) if words else None
+    nearer = [nearest] if words else []
     if stocked:
         found.recipes, found.total = await _best_match(
             session,
@@ -445,6 +533,7 @@ async def search(
             upward=stocked,
             by_rating=by_rating,
             title=title,
+            nearer=nearer,
             missing_max=missing_max,
             last=last,
         )
@@ -456,6 +545,7 @@ async def search(
             limit=PAGE,
             by_rating=by_rating,
             title=title,
+            nearer=nearer,
             last=last,
         )
         found.recipes = [Hit(**r.model_dump()) for r in page]
@@ -467,9 +557,12 @@ async def search(
             offset,
             by_rating=by_rating,
             title=title,
+            nearer=nearer,
             missing_max=missing_max,
             last=last,
         )
+    if words:
+        await _found_in(session, found.recipes, words)
     if mine:
         # The same search over again, kept to the recipes with nothing
         # recorded: only its count is wanted.
@@ -626,6 +719,7 @@ async def _best_match(
     upward: list[uuid.UUID] = (),
     by_rating: bool = False,
     title: tuple[list[str], str] | None = None,
+    nearer=(),
     missing_max: int | None = None,
     last=(),
     count: bool = False,
@@ -636,8 +730,10 @@ async def _best_match(
     *Ray, 2026-11-08:* frog's legs and garlic should put the recipes using
     both first; ranking by share alone put one-line garlic pastes there.
     by_rating: the rated ones first, best first, then the rest that way.
-    title: a title search's words and the search as typed; recipes level
-    on what you have come closest title first (title_rank.py).
+    title: the words searched for and the search as typed; recipes level
+    on what you have come closest title first (title_rank.py), after
+    `nearer`, which puts those with the words in the title before those
+    found by an ingredient's or a source's name.
     missing_max: only those with at most this many lines not covered.
     last: what puts a recipe after all the others, whatever else orders
     them. count: only how many there are."""
@@ -701,6 +797,7 @@ async def _best_match(
             first = best_first(ratings)
         if title:
             closest = [
+                *nearer,
                 *title_rank.order(*title, best_first(ratings)),
                 title_order.key(Recipe.title),
                 title_order.key(Source.title),

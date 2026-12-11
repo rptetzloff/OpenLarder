@@ -5,6 +5,7 @@ the viewer sees."""
 import uuid
 
 import pytest
+from sqlalchemy import text
 
 from openlarder.routers import search_index
 from openlarder.routers.search_index import Titled, gather, label, label_under, quality, span
@@ -279,3 +280,119 @@ async def test_typing_is_limited_by_address(client, monkeypatch) -> None:
     assert refused.status_code == 429
     assert int(refused.headers["retry-after"]) >= 1
     assert refused.headers["cache-control"] == "no-store"
+
+
+# Another name for an ingredient, and the count the search agrees with
+
+
+def test_an_ingredient_found_by_another_name_says_which() -> None:
+    titles = _titled("Aubergine Parmigiana", "Aubergines in Oil")
+    uses = _titled("Baked Eggplant", "Aubergine Dip")
+    eggplant = uuid.uuid4()
+    found = gather(
+        "auber", titles, [(eggplant, "Eggplant", 9, uses)], [], other_names={eggplant: "Aubergine"}
+    )
+    # One term, not the ingredient and the word: the titles with the other
+    # name go under it, turned round that name as round its own.
+    assert _shape(found) == [
+        ("Eggplant", "ingredient", ["Parmigiana", "in Oil", "Baked", "Dip"]),
+    ]
+    assert (found[0].also, found[0].recipes) == ("Aubergine", 9)
+
+
+def test_another_name_is_what_a_term_found_by_it_is_ranked_on() -> None:
+    eggplant, berry = uuid.uuid4(), uuid.uuid4()
+    found = gather(
+        "auber",
+        [],
+        [
+            (berry, "Sauberry", 50, _titled("Jam")),
+            (eggplant, "Eggplant", 2, _titled("Dip")),
+        ],
+        [],
+        other_names={eggplant: "Aubergine"},
+    )
+    # Aubergine begins with the letters; Sauberry only has them, for all
+    # its recipes.
+    assert [t.term for t in found] == ["Eggplant", "Sauberry"]
+
+
+async def _found(c, typed: str) -> int:
+    response = await c.get("/api/search", params={"q": typed})
+    assert response.status_code == 200, response.text
+    return response.json()["total"]
+
+
+async def test_an_ingredient_is_found_by_another_name(people, client, adb) -> None:
+    mo = await people("mo", role="moderator")
+    book = await _book(mo, "Plain Cakes")
+    await _recipe(mo, book, "Parmigiana", "12", ["Eggplant", "Egg"])
+    await _recipe(mo, book, "Aubergine Dip", "14", ["Eggplant"])
+    await _recipe(mo, book, "Sponge", "20")
+    assert _terms(await _asked(client, "auber")) == [
+        ("Aubergine", "word", [("Dip", "Plain Cakes", "14")]),
+    ]
+    await adb.execute(
+        text(
+            "INSERT INTO ingredient_aliases (ingredient_id, name, match_key, region)"
+            " SELECT id, 'Aubergine', 'aubergine', 'UK' FROM ingredients WHERE name = 'Eggplant'"
+        )
+    )
+    search_index.reset()
+    index = await _asked(client, "auber")
+    assert _terms(index) == [
+        (
+            "Eggplant",
+            "ingredient",
+            [("Dip", "Plain Cakes", "14"), ("Parmigiana", "Plain Cakes", "12")],
+        ),
+    ]
+    assert (index["groups"][0]["also"], index["total"]) == ("Aubergine", 2)
+    # Found by its own name, it doesn't say another.
+    assert (await _asked(client, "eggp"))["groups"][0]["also"] is None
+
+
+async def test_see_them_all_finds_as_many_as_the_index_counted(people, client, adb) -> None:
+    mo = await people("mo", role="moderator")
+    con = await people("con", role="contributor")
+    ann = await people("ann")
+    book, days = await _book(mo, "Plain Cakes"), await _book(mo, "Quince Days")
+    await _recipe(mo, book, "Quince Curd", "12", ["Quince", "Egg"])
+    await _recipe(mo, book, "Roast Pork", "40", ["Quince", "Pork"])
+    await _recipe(mo, days, "Sponge", "7")
+    await _recipe(mo, book, "Harlequin Cake", "90")
+    await _recipe(con, book, "Waiting Stew", "91", ["Quince", "Pork"])
+    made = await ann.post("/api/sources/family", json={"title": "Quince Box", "acknowledged": True})
+    assert made.status_code == 200, made.text
+    stew = await ann.post(
+        f"/api/sources/{made.json()['id']}/recipes",
+        json={"title": "Nana's Stew", "ingredients": ["Pork"]},
+    )
+    assert stew.status_code == 201, stew.text
+    await adb.execute(
+        text(
+            "INSERT INTO ingredient_aliases (ingredient_id, name, match_key)"
+            " SELECT id, 'Coing', 'coing' FROM ingredients WHERE name = 'Quince'"
+        )
+    )
+    counted = {}
+    for who, c in (("nobody", client), ("con", con), ("ann", ann), ("mo", mo)):
+        for typed in ("quin", "pork", "coing", "quince pork", "plain cake", "days", "zz"):
+            total = (await _asked(c, typed))["total"]
+            assert total == await _found(c, typed), (who, typed)
+            counted[who, typed] = total
+    # And the counts aren't all nought, or all alike: by title, ingredient
+    # and book (4); with the one waiting (5); with a family's own (5).
+    assert [counted[who, "quin"] for who in ("nobody", "con", "ann", "mo")] == [4, 5, 5, 5]
+    assert [counted[who, "pork"] for who in ("nobody", "con", "ann")] == [1, 2, 2]
+    assert counted["nobody", "coing"] == 2
+    # Each word somewhere: no title has the two together.
+    assert (counted["nobody", "quince pork"], counted["con", "quince pork"]) == (1, 2)
+    assert counted["nobody", "zz"] == 0
+
+
+async def test_more_words_than_a_search_takes_have_no_index(people, client) -> None:
+    mo = await people("mo", role="moderator")
+    await _recipe(mo, await _book(mo, "Plain Cakes"), "A B C D E F G H I J K", "12")
+    assert (await _asked(client, "a b c d e f g h i j"))["total"] == 1
+    assert await _asked(client, "a b c d e f g h i j k") == {"groups": [], "total": 0}

@@ -266,7 +266,8 @@ export interface SearchResult {
   // The tags searched for, and those that name nothing now.
   tags: Named[];
   missing_tags: string[];
-  // The title words searched for.
+  // The words searched for: each in the recipe's title, an ingredient's
+  // name or its source's title.
   q: string;
   // With ingredients: how many of the recipe's lines you have, of how many,
   // and the lines you don't. Null without ingredients.
@@ -281,6 +282,9 @@ export interface SearchResult {
     equipment: string[];
     // Whether its equipment is recorded: a need, or nothing special said.
     equipment_recorded: boolean;
+    // Its ingredients with a word searched for in the name, when the title
+    // hasn't every word.
+    found_in: string[];
   })[];
   total: number;
   // Recipes a page holds.
@@ -288,7 +292,7 @@ export interface SearchResult {
 }
 
 // Recipes ranked by how much of them the ingredients cover, narrowed by
-// title words, sources and kinds of source.
+// words, sources and kinds of source.
 export async function searchRecipes(
   ids: string[],
   {

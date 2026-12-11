@@ -13,6 +13,8 @@ export interface IndexGroup {
   term_kind: "ingredient" | "word" | "book";
   // The ingredient or the source; a word has none.
   id: string | null;
+  // An ingredient found by another name it goes by: that name.
+  also: string | null;
   recipes: number;
   entries: IndexEntry[];
 }
