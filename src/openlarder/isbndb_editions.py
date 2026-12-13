@@ -14,6 +14,10 @@ dumps: only the ISBN comes from ISBNdb. ISBNdb is then asked about it, as
 for an edition added by hand, so the site's pages show its cover,
 publisher and year (isbndb_titles.py); Hardcover is asked for its cover.
 
+One a person adds by its ISBN before a moderator has decided joins the
+book without one (*Ray, 2026-12-13: "Join it"*; books.same_by_isbndb), and
+its open suggestion goes.
+
 Not suggested: an ISBN that's already an edition here, of this book or
 another (two books here that ISBNdb says are one may be one; Merge on the
 book's page says so, not this); and one decided before.

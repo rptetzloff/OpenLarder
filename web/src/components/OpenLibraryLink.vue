@@ -49,8 +49,9 @@ async function link() {
   <section class="ol-link">
     <h2>Link to Open Library</h2>
     <p class="status">
-      This book isn't linked to Open Library, so another printing added by ISBN would arrive as a
-      separate book. Give the ISBN of a printing Open Library has, or a link to its page.
+      This book isn't linked to Open Library. Another printing added by ISBN joins it when ISBNdb
+      lists the two together; one that only Open Library knows would arrive as a separate book. Give
+      the ISBN of a printing Open Library has, or a link to its page.
     </p>
     <form class="isbn-form" @submit.prevent="look">
       <label for="ol-reference">ISBN or Open Library link</label>

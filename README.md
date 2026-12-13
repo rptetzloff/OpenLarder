@@ -226,7 +226,11 @@ Books' details and covers from ISBNdb, a paid service (`isbndb.py`). A
 book added by its ISBN is made from ISBNdb's record where it has one
 (*Ray, 2026-12-13*): its title, subtitle, authors, publisher and year
 become the book's own, the book is marked (`sources.from_isbndb`), and it
-and its recipes are left out of the data dumps. Open Library is asked
+and its recipes are left out of the data dumps. An ISBN that ISBNdb lists
+with an edition already here becomes another edition of that book instead,
+with the ISBN alone and no moderator's step (*Ray, 2026-12-13: "Join
+it"*); where ISBNdb is wrong, Split editions on the book's page takes it
+out again. Open Library is asked
 only for an ISBN ISBNdb doesn't know. The API isn't kept from such a
 book: that rests on the API being switched off (Admin).
 

@@ -38,7 +38,10 @@ disabled".* A book added by its ISBN is now made from ISBNdb's record when
 it has one: its title, subtitle, authors, publisher and year are copied
 into the book's own fields (books.add_from_isbndb), and the book is marked
 (``sources.from_isbndb``, migration 0102). Open Library is asked only for
-an ISBN ISBNdb doesn't know. What still holds, and what doesn't:
+an ISBN ISBNdb doesn't know. And an ISBN it lists with an edition already
+here joins that book as another edition, with the ISBN alone (*Ray, the
+same day: "Join it"*; books.same_by_isbndb). What still holds, and what
+doesn't:
 
 - such a book, and its recipes, are in no data dump (dumps.py reads the
   mark), whether or not dumps are switched on;

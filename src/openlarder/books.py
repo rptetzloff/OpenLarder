@@ -2,8 +2,10 @@
 
 ISBNdb is asked first (*Ray, 2026-12-13: "I'd actually prefer isbndb check
 first over open library"*), and a book it knows is made from its record
-(add_from_isbndb). Open Library is for an ISBN ISBNdb doesn't know, and the
-rest of this is about a book from there.
+(add_from_isbndb), unless ISBNdb says the ISBN is another edition of a book
+already here, which it then joins (same_by_isbndb, add_edition). Open
+Library is for an ISBN ISBNdb doesn't know, and the rest of this is about a
+book from there.
 
 A book is a Source with one or more Editions. An ISBN names one edition, so a
 second ISBN for a book already in the catalog joins it as another edition,
@@ -24,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from openlarder import book_split
 from openlarder.author_names import name_key
 from openlarder.isbndb import Record
-from openlarder.models import Author, Edition, Source, SourceCredit
+from openlarder.models import Author, Edition, IsbndbRecord, Source, SourceCredit
 from openlarder.openlibrary import FoundBook
 
 
@@ -137,13 +139,12 @@ async def add_from_isbndb(session: AsyncSession, isbn13: str, record: Record) ->
     data dump and API being disabled". What that leaves to this module:
     the mark, which the dumps read to leave these books out.
 
-    Always a new book. ISBNdb lists a book's other ISBNs, but "a revised
-    edition, or one with another title, as another ISBN of the same book"
-    (isbndb_editions.py), so an ISBN is never joined to a book here on its
-    word: two that are one are merged on the book's page. Authors are
-    matched by name, as for a book added by hand (author_named). The
-    caller has checked the ISBN isn't here, and that the record has a
-    title."""
+    ~~Always a new book: an ISBN is never joined to a book here on
+    ISBNdb's word.~~ *Reversed by Ray the same day*: the caller asks
+    same_by_isbndb first, and this is for an ISBN it says nothing of.
+    Authors are matched by name, as for a book added by hand
+    (author_named). The caller has checked the ISBN isn't here, and that
+    the record has a title."""
     work = Source(title=record.title, subtitle=record.subtitle, from_isbndb=True)
     session.add(work)
     await session.flush()
@@ -164,6 +165,50 @@ async def add_from_isbndb(session: AsyncSession, isbn13: str, record: Record) ->
     )
     await session.flush()
     return work.id
+
+
+async def same_by_isbndb(session: AsyncSession, isbn13: str, record: Record) -> list[uuid.UUID]:
+    """The books here that ISBNdb says this ISBN is another edition of:
+    those with an edition whose record lists it among its other ISBNs, and
+    those with an edition that its own record lists. In no order that
+    means anything.
+
+    *Ray, 2026-12-13*, shown that asking ISBNdb first made a second
+    printing a second book (the join had been Open Library's work ID), and
+    asked whether to join on ISBNdb's word, make the duplicate and suggest
+    a merge, or leave it: "Join it". The one book this names takes the
+    ISBN with no moderator's step; with several, which is meant can't be
+    told, and the caller makes a new book.
+
+    What it can't see: whether ISBNdb is right. It lists "a revised
+    edition, or one with another title, as another ISBN of the same book"
+    (isbndb_editions.py), and such an ISBN joins too; an edition that
+    doesn't belong is split off on the book's page (book_split.py). And an
+    eBook's ISBN is found only by what its own record lists: the records
+    kept list printed editions alone (isbndb.print_isbns)."""
+    listing = (
+        select(Edition.source_id)
+        .join(IsbndbRecord, IsbndbRecord.edition_id == Edition.id)
+        .where(IsbndbRecord.found, IsbndbRecord.other_isbns.contains([isbn13]))
+    )
+    named = listing
+    if record.other_isbns:
+        named = listing.union(
+            select(Edition.source_id).where(Edition.isbn13.in_(record.other_isbns))
+        )
+    return list(
+        await session.scalars(select(Source.id).where(Source.kind == "book", Source.id.in_(named)))
+    )
+
+
+async def add_edition(session: AsyncSession, isbn13: str, source_id: uuid.UUID) -> None:
+    """An edition of a book here, with the ISBN alone: what a moderator
+    accepting ISBNdb's edition makes (isbndb_editions.py), so only the ISBN
+    is ours and in the dumps, and its publisher and year show from
+    ISBNdb's record on the site's pages. The book's title, credits, adder
+    and review stay as they were."""
+    session.add(Edition(source_id=source_id, isbn13=isbn13))
+    await session.flush()
 
 
 async def add_without_isbn(

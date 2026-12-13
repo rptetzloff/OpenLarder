@@ -177,6 +177,19 @@ async def test_a_shelfs_isbn_is_added_from_isbndb_too(people, adb, openlib, ib) 
     assert tuple(asked) == ("Harbour Kitchen", "Hana Harbour, Ann Author, Hana Harbour")
 
 
+async def test_a_members_book_from_a_shelf_is_suggested_nothing_while_it_waits(
+    people, adb, openlib, ib
+) -> None:
+    """Its record names another ISBN and another author; a moderator is
+    asked about neither until the book is approved."""
+    ann = await people("ann")
+    ib.add(ONLY_ISBNDB, **HARBOUR, other_isbns=[{"isbn": "9780306406164", "binding": "Paperback"}])
+    done = await ann.post("/api/shelf/isbn", json={"isbn": ONLY_ISBNDB, "state": "have"})
+    assert done.json()["outcome"] == "new"
+    assert (await _book(adb, done.json()["source_id"])).review == "pending"
+    assert await adb.scalar(text("SELECT count(*) FROM suggestions")) == 0
+
+
 async def test_a_shelfs_isbn_falls_back_to_open_library(people, adb, openlib, ib) -> None:
     ann = await people("ann")
     done = await ann.post("/api/shelf/isbn", json={"isbn": PINK_CAKE, "state": "have"})
@@ -240,3 +253,160 @@ async def test_forgetting_leaves_such_a_book_and_counts_it(people, adb, openlib,
     assert await isbndb.forget(adb) == 2
     assert await isbndb.copied(adb) == 1
     assert (await _book(adb, added)).title == "Harbour Kitchen"
+
+
+# Another printing joins the book ISBNdb says it's of (*Ray, 2026-12-13:
+# "Join it"*; books.same_by_isbndb). Before, each was a second book.
+
+PAPERBACK = "9780306406164"
+THIRD = "9780306406171"
+WAITING = "Someone has added that book already; it's waiting for review."
+
+
+def _other(*isbns: str) -> list[dict]:
+    return [{"isbn": i, "binding": "Paperback"} for i in isbns]
+
+
+async def _editions(adb, source_id: str) -> list[tuple]:
+    rows = await adb.execute(
+        text(
+            "SELECT isbn13, publisher, published_year FROM editions WHERE source_id = :s"
+            " ORDER BY isbn13"
+        ),
+        {"s": source_id},
+    )
+    return [tuple(r) for r in rows]
+
+
+async def _open_edition_suggestions(adb) -> int:
+    return await adb.scalar(
+        text("SELECT count(*) FROM suggestions WHERE kind = 'isbndb_edition' AND status = 'open'")
+    )
+
+
+async def test_an_isbn_a_book_heres_record_lists_joins_that_book(people, adb, openlib, ib) -> None:
+    mo = await people("mo", role="moderator")
+    ib.add(ONLY_ISBNDB, **HARBOUR, other_isbns=_other(PAPERBACK))
+    first = await _add(mo, ONLY_ISBNDB)
+    assert first.json()["joined"] is False
+    book = first.json()["id"]
+    # Until someone adds it, it's a moderator's to decide.
+    assert await _open_edition_suggestions(adb) == 1
+    ib.add(PAPERBACK, **{**HARBOUR, "title": "Harbour Kitchen, New Edition", "publisher": "Quay"})
+    added = await _add(mo, PAPERBACK)
+    assert added.status_code == 201, added.text
+    assert added.json() == {"id": book, "via": "isbndb", "joined": True}
+    assert await adb.scalar(text("SELECT count(*) FROM sources")) == 1
+    # The ISBN alone: its publisher and year stay ISBNdb's, kept apart.
+    assert await _editions(adb, book) == [
+        (ONLY_ISBNDB, "Tidewater", 2019),
+        (PAPERBACK, None, None),
+    ]
+    assert (await _book_title(adb, book)) == "Harbour Kitchen"
+    assert ib.asked == [[ONLY_ISBNDB], [PAPERBACK]]
+    assert await adb.scalar(text("SELECT count(*) FROM isbndb_records WHERE found")) == 2
+    assert await _open_edition_suggestions(adb) == 0
+
+
+async def _book_title(adb, source_id: str) -> str:
+    return await adb.scalar(text("SELECT title FROM sources WHERE id = :s"), {"s": source_id})
+
+
+async def test_an_isbn_whose_own_record_lists_a_book_here_joins_it(
+    people, adb, openlib, ib
+) -> None:
+    """The book here is Open Library's, with no record of ISBNdb's saying
+    anything: the new ISBN's does."""
+    mo = await people("mo", role="moderator")
+    book = (await _add(mo, PINK_CAKE)).json()["id"]
+    ib.add(ONLY_ISBNDB, **HARBOUR, other_isbns=_other(PINK_CAKE))
+    added = await _add(mo, ONLY_ISBNDB)
+    assert added.json() == {"id": book, "via": "isbndb", "joined": True}
+    assert await adb.scalar(text("SELECT count(*) FROM sources")) == 1
+    # The book is still ours, and its new edition is the ISBN alone, so
+    # nothing of ISBNdb's is in what the dumps take.
+    kept = (
+        await adb.execute(text("SELECT title, from_isbndb FROM sources WHERE id = :s"), {"s": book})
+    ).one()
+    assert tuple(kept) == ("Love Is a Pink Cake", False)
+    assert (ONLY_ISBNDB, None, None) in await _editions(adb, book)
+
+
+async def test_an_isbn_isbndb_puts_with_two_books_here_is_a_book_of_its_own(
+    people, adb, openlib, ib
+) -> None:
+    mo = await people("mo", role="moderator")
+    one = (await _add(mo, PINK_CAKE)).json()["id"]
+    ib.add(PAPERBACK, **{**HARBOUR, "title": "Quay Kitchen"})
+    two = (await _add(mo, PAPERBACK)).json()["id"]
+    ib.add(ONLY_ISBNDB, **HARBOUR, other_isbns=_other(PINK_CAKE, PAPERBACK))
+    added = await _add(mo, ONLY_ISBNDB)
+    assert (added.status_code, added.json()["joined"]) == (201, False)
+    assert added.json()["id"] not in (one, two)
+    assert await adb.scalar(text("SELECT count(*) FROM sources")) == 3
+
+
+async def test_a_join_leaves_the_books_adder_and_review_as_they_were(
+    people, adb, openlib, ib
+) -> None:
+    con = await people("con", role="contributor")
+    mo = await people("mo", role="moderator")
+    ib.add(ONLY_ISBNDB, **HARBOUR, other_isbns=_other(PAPERBACK))
+    book = (await _add(con, ONLY_ISBNDB)).json()["id"]
+    before = (
+        await adb.execute(text("SELECT review, created_by FROM sources WHERE id = :s"), {"s": book})
+    ).one()
+    assert before.review == "pending"
+    ib.add(PAPERBACK, **HARBOUR)
+    assert (await _add(mo, PAPERBACK)).json() == {"id": book, "via": "isbndb", "joined": True}
+    after = (
+        await adb.execute(text("SELECT review, created_by FROM sources WHERE id = :s"), {"s": book})
+    ).one()
+    assert tuple(after) == tuple(before)
+
+
+async def test_a_book_waiting_for_review_is_not_joined_by_someone_who_cannot_see_it(
+    people, adb, openlib, ib
+) -> None:
+    con = await people("con", role="contributor")
+    dee = await people("dee", role="contributor")
+    ann = await people("ann")
+    ib.add(ONLY_ISBNDB, **HARBOUR, other_isbns=_other(PAPERBACK))
+    book = (await _add(con, ONLY_ISBNDB)).json()["id"]
+    ib.add(PAPERBACK, **HARBOUR)
+    refused = await _add(dee, PAPERBACK)
+    # As the book's own ISBN is answered: said to be waiting, not pointed to.
+    assert (refused.status_code, refused.json()["detail"]) == (409, {"message": WAITING})
+    shelved = await ann.post("/api/shelf/isbn", json={"isbn": PAPERBACK, "state": "have"})
+    assert shelved.json()["outcome"] == "waiting"
+    assert shelved.json()["source_id"] is None
+    assert await _editions(adb, book) == [(ONLY_ISBNDB, "Tidewater", 2019)]
+    assert await adb.scalar(text("SELECT count(*) FROM sources")) == 1
+    # Whose it is can.
+    assert (await _add(con, PAPERBACK)).json() == {"id": book, "via": "isbndb", "joined": True}
+
+
+async def test_a_shelfs_isbn_joins_the_book_and_is_shelved_as_that_edition(
+    people, adb, openlib, ib
+) -> None:
+    mo = await people("mo", role="moderator")
+    ann = await people("ann")
+    ib.add(ONLY_ISBNDB, **HARBOUR, other_isbns=_other(PAPERBACK))
+    book = (await _add(mo, ONLY_ISBNDB)).json()["id"]
+    ib.add(PAPERBACK, **HARBOUR)
+    done = await ann.post("/api/shelf/isbn", json={"isbn": PAPERBACK, "state": "have"})
+    assert done.status_code == 200, done.text
+    out = done.json()
+    # Put on the shelf as a book that was here, not as one new to the site.
+    assert (out["outcome"], out["source_id"], out["title"]) == ("added", book, "Harbour Kitchen")
+    assert await adb.scalar(text("SELECT count(*) FROM sources")) == 1
+    shelved = await adb.scalar(
+        text(
+            "SELECT e.isbn13 FROM shelf_books b JOIN editions e ON e.id = b.edition_id"
+            " WHERE b.source_id = :s"
+        ),
+        {"s": book},
+    )
+    assert shelved == PAPERBACK
+    # Not asked to be indexed again as a new book is.
+    assert await adb.scalar(text("SELECT count(*) FROM book_requests")) == 0

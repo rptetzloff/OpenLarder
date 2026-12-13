@@ -2630,9 +2630,10 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             and it and its recipes are in no data dump.
             *Claude's choice:* the mark and the dumps leaving these out,
             so the licence's "not passed on" holds for dumps whatever the
-            switch says; always a new book, never joined to one here on
+            switch says; ~~always a new book, never joined to one here on
             the word of ISBNdb's other ISBNs (it lists a revised edition
-            as the same book); an answer of "none" kept from the one
+            as the same book)~~ (*reversed by Ray, #283, below*); an
+            answer of "none" kept from the one
             asking, so a book isn't asked about twice; the shelf's
             wording no longer names where a book came from.
             - [ ] **The API isn't kept from these books.** Switched off
@@ -2642,10 +2643,42 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
             - [ ] **`--forget` doesn't undo it.** The copied details are
               the book's own and stay; it says how many such books
               there are.
-            - [ ] A second edition of a book added this way is a second
-              book until someone merges them: nothing joins them as Open
-              Library's work did. ISBNdb's record lists the other ISBNs,
-              so "is this the same book as …?" could be asked.
+            - [x] **Another printing joins the book already here
+              (#283).** ~~A second edition of a book added this way is a
+              second book until someone merges them.~~ *Ray, 2026-12-13,
+              shown that a shelf's file of a few hundred books would make
+              a duplicate of each book here under another ISBN, and asked:
+              join on ISBNdb's word, make the duplicate and suggest a
+              merge, or leave it: "Join it".* An ISBN that the record of
+              an edition here lists among its other ISBNs, or whose own
+              record lists an edition here, becomes an edition of that
+              book, with the ISBN alone, as a moderator accepting ISBNdb's
+              edition makes one: on Sources, in a shelf's batch and file,
+              and in an import. No moderator's step. The book's title,
+              credits, adder and review stay as they were, and the open
+              suggestion of that ISBN goes.
+              *Claude's choice:* the ISBN alone, not ISBNdb's publisher
+              and year, so nothing of ISBNdb's goes into a book of ours
+              that the dumps carry; a book waiting for review isn't
+              joined by someone who can't see it, who is told it's
+              waiting, as for its own ISBN.
+              - [x] Found on the built image with a real key (#283): a
+                member's book from a shelf was marked as waiting only
+                after ISBNdb's record was kept, so its other ISBNs,
+                title and authors were suggested to a moderator while it
+                waited, and the suggestions weren't tidied until it was
+                approved. Marked first now, as Sources does.
+              - [ ] ISBNdb puts the ISBN with two or more books here: a
+                new book is made, a third. Whoever adds it could be asked
+                which, as for a split book.
+              - [ ] ISBNdb lists a revised edition, or one with another
+                title, as the same book, and that joins too. Split
+                editions, on the book's page, takes it out again.
+              - [ ] An eBook's ISBN is found only by what its own record
+                lists: the records kept list printed editions alone.
+              - [ ] Seen while here: from Open Library, an ISBN joins a
+                book waiting for review that the adder can't see, and a
+                shelf then says "waiting". Not changed.
             - [ ] A book request by ISBN alone still asks Open Library
               for the title (`book_requests.py`): anyone can make one,
               signed in or not, and ISBNdb is paid for by the request.
