@@ -65,7 +65,14 @@ from sqlalchemy import delete, func, or_, select
 
 from openlarder import book_split, daily, edition_covers, isbn, openlibrary, title_order, visibility
 from openlarder.auth import CurrentUser, SameOrigin
-from openlarder.books import AlreadyIndexed, WhichBook, add_book, add_from_isbndb
+from openlarder.books import (
+    AlreadyIndexed,
+    WhichBook,
+    add_book,
+    add_edition,
+    add_from_isbndb,
+    same_by_isbndb,
+)
 from openlarder.countries import COUNTRIES
 from openlarder.db import Session
 from openlarder.models import (
@@ -611,12 +618,14 @@ Outcome = Literal["added", "already", "new", "waiting", "not_found", "which"]
 
 class ShelvedByIsbn(BaseModel):
     isbn13: str
-    # added: it's here, and now on a shelf; already: it was; new: it
-    # wasn't here, and is now, from Open Library, waiting for review if
-    # you're not a moderator, and asked to be indexed; waiting: someone
-    # else added it and it's waiting for review; not_found: Open Library
-    # doesn't know it; which: its Open Library work has been split here,
-    # and you're asked which of `choices` it's of (*Ray, 2026-12-06*).
+    # added: it's here, and now on a shelf (its ISBN too, if ISBNdb or
+    # Open Library had it as another edition of a book here); already: it
+    # was; new: it wasn't here, and is now, from ISBNdb or Open Library,
+    # waiting for review if you're not a moderator, and asked to be
+    # indexed; waiting: someone else added it and it's waiting for review;
+    # not_found: neither knows it; which: its Open Library work has been
+    # split here, and you're asked which of `choices` it's of (*Ray,
+    # 2026-12-06*).
     outcome: Outcome
     source_id: uuid.UUID | None = None
     title: str | None = None
@@ -636,7 +645,9 @@ async def by_isbn(
     add books to shelf or want list"*); the page sends them one at a time, so
     ISBNdb and Open Library are asked at a person's pace and each is
     answered as it's done. A book here goes on the shelf at the edition the
-    ISBN names. One that isn't is added from ISBNdb, or from Open Library
+    ISBN names. One that isn't joins the book ISBNdb says it's another
+    edition of, if that's here (books.same_by_isbndb), or is added from
+    ISBNdb, or from Open Library
     when ISBNdb doesn't know it, as a contributor's would be (a
     member's waits for review, *Ray*), and asked to be indexed. Without the
     contributor agreement (*Ray, 2026-12-06: an exception, since nothing in
@@ -662,7 +673,27 @@ async def by_isbn(
         record = answer[1]
         added = False
         if record is not None:
-            source_id, existed = await add_from_isbndb(session, isbn13, record), False
+            same = await same_by_isbndb(session, isbn13, record)
+            if len(same) == 1:
+                # Another edition of the one book ISBNdb names (*Ray,
+                # 2026-12-13: "Join it"*; books.py). Not of one waiting
+                # for review that isn't theirs to see: said before the
+                # join, which what follows would otherwise keep.
+                if not await visibility.can_see(
+                    session, user, await session.get_one(Source, same[0])
+                ):
+                    return ShelvedByIsbn(isbn13=isbn13, outcome="waiting")
+                await add_edition(session, isbn13, same[0])
+                source_id, existed = same[0], True
+            else:
+                source_id, existed = await add_from_isbndb(session, isbn13, record), False
+                # Whose it is, and waiting if it's a member's, before
+                # ISBNdb's record is kept: keeping it suggests to a
+                # moderator what the record says of a book anyone can
+                # see, and this one was that until marked (seen on the
+                # built image, 2026-12-13: a waiting book's other ISBN
+                # sat in the queue).
+                await _mark_new(session, user, source_id)
             named, by = record.title, ", ".join(record.authors) or None
             await edition_covers.ask_for_isbn(
                 session, isbn13, hc.token, hc.transport, isbndb_answer=answer

@@ -75,7 +75,15 @@ export async function addBook(book: ParsedBook): Promise<{ id: string; how: stri
     for (let attempt = 1; attempt <= 3; attempt++) {
       const { status, body } = await post("/api/sources", { isbn: book.isbn13 });
       if (status === 201)
-        return { id: body.id, how: body.via === "isbndb" ? "added from ISBNdb" : "added from Open Library" };
+        return {
+          id: body.id,
+          // Another edition of a book already here, on ISBNdb's word.
+          how: body.joined
+            ? "added to a book already here, as another edition"
+            : body.via === "isbndb"
+              ? "added from ISBNdb"
+              : "added from Open Library",
+        };
       if (status === 409 && body.detail?.source_id) return { id: body.detail.source_id, how: "already here" };
       // Its work was split in two here: which it's of is a person's choice.
       if (status === 409 && body.detail?.choices)

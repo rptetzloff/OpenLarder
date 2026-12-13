@@ -330,6 +330,9 @@ class Added(BaseModel):
     # Whose record the book was made from: ISBNdb's, asked first, or Open
     # Library's.
     via: Literal["isbndb", "open_library"] = "open_library"
+    # The ISBN became another edition of a book already here, on ISBNdb's
+    # word (books.same_by_isbndb): `id` is that book's.
+    joined: bool = False
 
 
 def _cover(cover_id: int | None) -> str | None:
@@ -954,13 +957,26 @@ async def add_by_isbn(
     answer = await edition_covers.isbndb_has(isbn13, hc.isbndb_key, hc.isbndb_transport)
     asked, record = answer
     if record is not None:
-        source_id = await books_module.add_from_isbndb(session, isbn13, record)
-        await _mark_new(session, admin, source_id)
-        await _check_title(session, source_id)
+        same = await books_module.same_by_isbndb(session, isbn13, record)
+        if len(same) == 1:
+            # Another edition of the one book ISBNdb names (*Ray,
+            # 2026-12-13: "Join it"*). One the asker can't see is answered
+            # as its own ISBN would be, and nothing is joined.
+            book = await session.get_one(Source, same[0])
+            if not await visibility.can_see(session, admin, book):
+                raise await _already_here(session, admin, book.id)
+            await books_module.add_edition(session, isbn13, book.id)
+        else:
+            source_id = await books_module.add_from_isbndb(session, isbn13, record)
+            await _mark_new(session, admin, source_id)
+            await _check_title(session, source_id)
         await edition_covers.ask_for_isbn(
             session, isbn13, hc.token, hc.transport, isbndb_answer=answer
         )
         await session.commit()
+        if len(same) == 1:
+            log.info("%s added %s to book %s, on ISBNdb's word", admin.id, isbn13, same[0])
+            return Added(id=same[0], via="isbndb", joined=True)
         log.info("%s added %s from ISBNdb", admin.id, isbn13)
         return Added(id=source_id, via="isbndb")
     try:
