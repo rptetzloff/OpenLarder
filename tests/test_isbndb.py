@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from fake_isbndb import JPEG, KEY
+from fake_isbndb import JPEG, KEY, open_librarys_book
 from fake_openlibrary import PINK_CAKE
 from openlarder import isbndb
 from openlarder.main import app
@@ -107,13 +107,17 @@ async def test_a_book_added_is_asked_about_and_kept_apart(people, adb, openlib, 
         240,
         ["Ann Author", "Co Writer"],
     )
-    # Nothing of it copied into the book's own fields.
+    # Until 2026-12-13 nothing of it was copied into the book's own fields,
+    # and this asserted that. Asked first now, the book is made from it
+    # (test_isbndb_first.py), and marked.
     own = (
         await adb.execute(
-            text("SELECT subtitle FROM sources s JOIN editions e ON e.source_id = s.id")
+            text(
+                "SELECT subtitle, from_isbndb FROM sources s JOIN editions e ON e.source_id = s.id"
+            )
         )
-    ).scalar()
-    assert own != "Bakes for Every Day"
+    ).one()
+    assert tuple(own) == ("Bakes for Every Day", True)
 
 
 async def test_one_it_doesnt_know_is_remembered_as_asked(people, adb, openlib, ib) -> None:
@@ -147,7 +151,8 @@ async def test_its_cover_comes_first_on_the_sites_pages_only(
 ) -> None:
     mo = await people("mo", role="moderator")
     record = ib.add(PINK_CAKE)
-    book = (await mo.post("/api/sources", json={"isbn": PINK_CAKE})).json()["id"]
+    # Open Library's book, so there's a cover of its for a program to be given.
+    book = await open_librarys_book(mo, ib, adb, PINK_CAKE)
     edition = await _edition(adb)
     served = f"/covers/isbndb/{edition}-{isbndb.digest(record['image'])}.jpg"
 
@@ -173,7 +178,7 @@ async def test_its_cover_comes_first_on_the_sites_pages_only(
 async def test_a_moderator_chooses_another_cover(people, client, adb, openlib, ib) -> None:
     mo = await people("mo", role="moderator")
     ib.add(PINK_CAKE)
-    book = (await mo.post("/api/sources", json={"isbn": PINK_CAKE})).json()["id"]
+    book = await open_librarys_book(mo, ib, adb, PINK_CAKE)
     edition = await _edition(adb)
     r = await mo.put(f"/api/editions/{edition}/cover", json={"choice": "open_library"})
     assert r.status_code == 204

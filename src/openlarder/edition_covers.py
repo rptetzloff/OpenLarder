@@ -143,6 +143,23 @@ async def ask_hardcover(
     return len(by_isbn)
 
 
+async def isbndb_has(
+    isbn13: str, key: str | None, transport: httpx2.AsyncBaseTransport | None = None
+) -> tuple[bool, isbndb.Record | None]:
+    """Before a book is added by its ISBN (*Ray, 2026-12-13: ISBNdb first*):
+    (whether ISBNdb answered, its record of the ISBN if it has one with a
+    title). Not asked without a key; and when it doesn't answer, adding goes
+    on to Open Library and isn't failed by it."""
+    if not key:
+        return False, None
+    try:
+        found = (await isbndb.records_for([isbn13], key, transport))[isbn13]
+    except isbndb.Unavailable as exc:
+        log.warning("ISBNdb lookup for %s: %s", isbn13, exc)
+        return False, None
+    return True, found if found is not None and found.title else None
+
+
 async def ask_isbndb(
     session: AsyncSession,
     editions: Iterable[Edition],
@@ -160,6 +177,17 @@ async def ask_isbndb(
     except isbndb.Unavailable as exc:
         log.warning("ISBNdb records: %s", exc)
         return 0
+    return await keep_isbndb(session, by_isbn, found)
+
+
+async def keep_isbndb(
+    session: AsyncSession,
+    by_isbn: dict[str, Edition],
+    found: dict[str, isbndb.Record | None],
+) -> int:
+    """ISBNdb's answer about these editions, by ISBN, stored apart; how
+    many. For an answer already in hand too: a book added from ISBNdb's
+    record isn't asked about twice."""
     now = datetime.now(UTC)
     for isbn13, edition in by_isbn.items():
         record = found.get(isbn13)
@@ -206,9 +234,12 @@ async def ask_for_isbn(
     transport: httpx2.AsyncBaseTransport | None = None,
     isbndb_key: str | None = None,
     isbndb_transport: httpx2.AsyncBaseTransport | None = None,
+    isbndb_answer: tuple[bool, isbndb.Record | None] = (False, None),
 ) -> None:
     """Hardcover's cover, and ISBNdb's record, for a book's edition just
-    added by its ISBN."""
+    added by its ISBN. `isbndb_answer`: what `isbndb_has` said, when it was
+    asked before the book was added; an answer is kept, a record or none,
+    without asking again."""
     edition = await session.scalar(
         select(Edition)
         .join(Source, Source.id == Edition.source_id)
@@ -216,7 +247,11 @@ async def ask_for_isbn(
     )
     if edition is not None:
         await ask_hardcover(session, [edition], token, transport)
-        await ask_isbndb(session, [edition], isbndb_key, isbndb_transport)
+        answered, record = isbndb_answer
+        if answered:
+            await keep_isbndb(session, {isbn13: edition}, {isbn13: record})
+        else:
+            await ask_isbndb(session, [edition], isbndb_key, isbndb_transport)
 
 
 async def due(session: AsyncSession, limit: int) -> list[Edition]:

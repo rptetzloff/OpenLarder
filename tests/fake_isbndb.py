@@ -53,3 +53,23 @@ class FakeIsbndb:
         if image is None:
             return httpx2.Response(404)
         return httpx2.Response(200, content=image, headers={"content-type": "image/jpeg"})
+
+
+async def open_librarys_book(client, ib: FakeIsbndb, adb, isbn13: str) -> str:
+    """A book from Open Library with ISBNdb's record of it kept apart, as
+    every book with one was until ISBNdb was asked first (2026-12-13;
+    books.add_from_isbndb): added while the fake doesn't have it, then asked
+    about again once it does. Its ID."""
+    from sqlalchemy import select
+
+    from openlarder import edition_covers
+    from openlarder.models import Edition
+
+    record = ib.books.pop(isbn13)
+    made = await client.post("/api/sources", json={"isbn": isbn13})
+    assert made.status_code == 201 and made.json()["via"] == "open_library", made.text
+    ib.books[isbn13] = record
+    edition = await adb.scalar(select(Edition).where(Edition.isbn13 == isbn13))
+    await edition_covers.ask_isbndb(adb, [edition], KEY, httpx2.MockTransport(ib.handle))
+    await adb.commit()
+    return made.json()["id"]

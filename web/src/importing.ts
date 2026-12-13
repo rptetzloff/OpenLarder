@@ -66,26 +66,28 @@ export async function parseFiles(booksCsv: string, recipesCsv: string): Promise<
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Adds one book and resolves to its work ID: by ISBN through Open Library,
-// or from the list's own title and authors when it has no ISBN or Open
-// Library doesn't know it. Already in the catalog counts as success.
+// Adds one book and resolves to its work ID: by ISBN from ISBNdb, or Open
+// Library when ISBNdb doesn't know it, or from the list's own title and
+// authors when it has no ISBN or neither knows it. Already in the catalog
+// counts as success.
 export async function addBook(book: ParsedBook): Promise<{ id: string; how: string }> {
   if (book.isbn13) {
     for (let attempt = 1; attempt <= 3; attempt++) {
       const { status, body } = await post("/api/sources", { isbn: book.isbn13 });
-      if (status === 201) return { id: body.id, how: "added from Open Library" };
+      if (status === 201)
+        return { id: body.id, how: body.via === "isbndb" ? "added from ISBNdb" : "added from Open Library" };
       if (status === 409 && body.detail?.source_id) return { id: body.detail.source_id, how: "already here" };
       // Its work was split in two here: which it's of is a person's choice.
       if (status === 409 && body.detail?.choices)
         throw new Error(
           "Open Library has this ISBN under a book that has been split in two here. Add it on Sources first, choosing which, then import again.",
         );
-      if (status === 404) break; // not on Open Library: fall back to the list's details
+      if (status === 404) break; // neither knows it: fall back to the list's details
       if (status !== 502) throw new Error(reason(body, `Adding it failed (${status}).`));
       await sleep(2000 * attempt); // Open Library didn't answer; give it a moment
     }
   }
-  // Keeps the ISBN when Open Library doesn't know it: the recipes name
+  // Keeps the ISBN when neither knows it: the recipes name
   // their book by ISBN, and would find no edition without it.
   const { status, body } = await post("/api/sources/manual", {
     title: book.source_title,

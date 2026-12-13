@@ -236,11 +236,15 @@ export interface BookChoice {
 
 // Resolves to the book's ID, whether it was added now or was already here
 // (`existing`), or to the books it may be of (`choices`, with the question
-// to ask), or rejects with a reason to show beside the field.
+// to ask), or to `unknown`, the server's words when neither ISBNdb nor Open
+// Library has the ISBN (the page then offers to add it by hand); or rejects
+// with a reason to show beside the field.
 export async function addByIsbn(
   isbn: string,
   into: string | null = null,
-): Promise<{ id: string; existing: boolean } | { asked: string; choices: BookChoice[] }> {
+): Promise<
+  { id: string; existing: boolean } | { asked: string; choices: BookChoice[] } | { unknown: string }
+> {
   const res = await fetch("/api/sources", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -250,6 +254,7 @@ export async function addByIsbn(
   if (res.status === 201) return { id: body.id, existing: false };
   if (res.status === 409 && body.detail?.source_id) return { id: body.detail.source_id, existing: true };
   if (res.status === 409 && body.detail?.choices) return { asked: body.detail.message, choices: body.detail.choices };
+  if (res.status === 404) return { unknown: reason(body) };
   throw new Error(reason(body));
 }
 
@@ -261,8 +266,8 @@ function reason(body: { detail?: unknown }): string {
   return detail?.message ?? "That didn't work. Try again.";
 }
 
-// A book Open Library doesn't know, from its title and authors. A
-// contributor's waits for review.
+// A book neither ISBNdb nor Open Library knows, from its title and authors.
+// A contributor's waits for review.
 export async function addManually(
   title: string,
   authors: string[],

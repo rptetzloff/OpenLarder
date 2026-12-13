@@ -8,6 +8,7 @@ import zipfile
 import pytest
 from sqlalchemy import text
 
+from fake_isbndb import open_librarys_book
 from fake_openlibrary import PINK_CAKE
 from openlarder import isbndb
 from openlarder import isbndb_titles as t
@@ -308,7 +309,7 @@ async def test_a_new_title_from_isbndb_clears_the_acceptance(
     ada = await people("ada", admin=True)
     # Open Library's is "Love Is a Pink Cake", with a subtitle.
     ib.add(PINK_CAKE, title_long="Love Is a Pink Cake More Bakes")
-    book = (await ada.post("/api/sources", json={"isbn": PINK_CAKE})).json()["id"]
+    book = await open_librarys_book(ada, ib, adb, PINK_CAKE)
     # Suggested as it was asked about, with nothing pressed.
     (found,) = await _queue(ada)
     assert found["title"]["proposed"] == "Love Is a Pink Cake: More Bakes"

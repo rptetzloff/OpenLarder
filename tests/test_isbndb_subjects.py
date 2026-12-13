@@ -102,7 +102,7 @@ async def test_suggested_as_it_is_asked_and_tagged_once_accepted(
     (one,) = await _queue(mo)
     assert one["book_tag"] == {
         "source_id": book,
-        "book": "Love Is a Pink Cake",
+        "book": "Pink Cake",
         "exists": True,
         "tag_id": tags["Thai"],
         "kind": "cuisine",

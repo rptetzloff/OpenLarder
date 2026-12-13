@@ -65,7 +65,7 @@ from sqlalchemy import delete, func, or_, select
 
 from openlarder import book_split, daily, edition_covers, isbn, openlibrary, title_order, visibility
 from openlarder.auth import CurrentUser, SameOrigin
-from openlarder.books import AlreadyIndexed, WhichBook, add_book
+from openlarder.books import AlreadyIndexed, WhichBook, add_book, add_from_isbndb
 from openlarder.countries import COUNTRIES
 from openlarder.db import Session
 from openlarder.models import (
@@ -634,9 +634,10 @@ async def by_isbn(
 ) -> ShelvedByIsbn:
     """One ISBN of a batch pasted on Your shelves (*Ray, 2026-12-06: "bulk
     add books to shelf or want list"*); the page sends them one at a time, so
-    Open Library is asked at a person's pace and each is answered as it's
-    done. A book here goes on the shelf at the edition the ISBN names. One
-    that isn't is added from Open Library, as a contributor's would be (a
+    ISBNdb and Open Library are asked at a person's pace and each is
+    answered as it's done. A book here goes on the shelf at the edition the
+    ISBN names. One that isn't is added from ISBNdb, or from Open Library
+    when ISBNdb doesn't know it, as a contributor's would be (a
     member's waits for review, *Ray*), and asked to be indexed. Without the
     contributor agreement (*Ray, 2026-12-06: an exception, since nothing in
     it is their own writing*)."""
@@ -655,34 +656,60 @@ async def by_isbn(
                 f"{NEW_PER_DAY} books new to OpenLarder a day, from a shelf. Try the rest"
                 " tomorrow.",
             )
-        try:
-            found = await openlibrary.find_by_isbn(isbn13, transport)
-        except openlibrary.NotFound:
-            return ShelvedByIsbn(isbn13=isbn13, outcome="not_found")
-        except openlibrary.Unavailable:
-            raise HTTPException(
-                status.HTTP_502_BAD_GATEWAY, "Open Library didn't answer. Try again in a minute."
-            ) from None
-        try:
-            source_id, existed = await add_book(
-                session, found, await book_split.chosen(session, user, body.into)
-            )
-        except AlreadyIndexed as exc:
-            # The same edition, known by Open Library's edition ID.
-            edition = await session.scalar(
-                select(Edition).where(Edition.source_id == exc.source_id).limit(1)
-            )
-        except WhichBook as exc:
-            shown = await book_split.choices(session, user, exc.books)
-            if not shown:
-                return ShelvedByIsbn(isbn13=isbn13, outcome="waiting")
-            await session.commit()  # the day's count, taken above
-            return ShelvedByIsbn(isbn13=isbn13, outcome="which", title=found.title, choices=shown)
-        else:
-            # Its cover from Hardcover and its record from ISBNdb, whichever book it joined.
+        # ISBNdb first, and the book from its record; Open Library for what
+        # ISBNdb doesn't know (*Ray, 2026-12-13*; books.add_from_isbndb).
+        answer = await edition_covers.isbndb_has(isbn13, hc.isbndb_key, hc.isbndb_transport)
+        record = answer[1]
+        added = False
+        if record is not None:
+            source_id, existed = await add_from_isbndb(session, isbn13, record), False
+            named, by = record.title, ", ".join(record.authors) or None
             await edition_covers.ask_for_isbn(
-                session, isbn13, hc.token, hc.transport, hc.isbndb_key, hc.isbndb_transport
+                session, isbn13, hc.token, hc.transport, isbndb_answer=answer
             )
+            added = True
+        else:
+            try:
+                found = await openlibrary.find_by_isbn(isbn13, transport)
+            except openlibrary.NotFound:
+                return ShelvedByIsbn(isbn13=isbn13, outcome="not_found")
+            except openlibrary.Unavailable:
+                raise HTTPException(
+                    status.HTTP_502_BAD_GATEWAY,
+                    "Open Library didn't answer. Try again in a minute.",
+                ) from None
+            try:
+                source_id, existed = await add_book(
+                    session, found, await book_split.chosen(session, user, body.into)
+                )
+            except AlreadyIndexed as exc:
+                # The same edition, known by Open Library's edition ID.
+                edition = await session.scalar(
+                    select(Edition).where(Edition.source_id == exc.source_id).limit(1)
+                )
+            except WhichBook as exc:
+                shown = await book_split.choices(session, user, exc.books)
+                if not shown:
+                    return ShelvedByIsbn(isbn13=isbn13, outcome="waiting")
+                await session.commit()  # the day's count, taken above
+                return ShelvedByIsbn(
+                    isbn13=isbn13, outcome="which", title=found.title, choices=shown
+                )
+            else:
+                named, by = found.title, ", ".join(a.name for a in found.authors) or None
+                # Its cover from Hardcover and its record from ISBNdb,
+                # whichever book it joined.
+                await edition_covers.ask_for_isbn(
+                    session,
+                    isbn13,
+                    hc.token,
+                    hc.transport,
+                    hc.isbndb_key,
+                    hc.isbndb_transport,
+                    answer,
+                )
+                added = True
+        if added:
             if existed:
                 # A new edition of a book here: it joins it, and the book's
                 # adder and review stay as they were (before this, the book was
@@ -695,8 +722,8 @@ async def by_isbn(
                 await ask_for_isbn(
                     session,
                     isbn13,
-                    found.title,
-                    ", ".join(a.name for a in found.authors) or None,
+                    named,
+                    by,
                     user,
                     source_id=source_id if source.review == "published" else None,
                 )

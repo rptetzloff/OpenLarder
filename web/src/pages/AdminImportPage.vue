@@ -70,8 +70,9 @@ async function run() {
     detail: "No title or no book on this row",
   }));
 
-  // Books first, one at a time: each is an Open Library lookup, and the
-  // server paces those to Open Library's limits.
+  // Books first, one at a time: each is a lookup on ISBNdb, and on Open
+  // Library when ISBNdb doesn't know it, which the server paces to Open
+  // Library's limits.
   const works = new Map<string, { id: string; isbn13: string | null }>();
   for (const book of p.books) {
     try {
@@ -188,7 +189,7 @@ function download() {
 
     <section v-else-if="stage === 'review' && parsed" class="tool-panel import-form" aria-label="What's in the files">
       <ul>
-        <li>{{ parsed.books.length }} books: {{ withIsbn }} with an ISBN, looked up on Open Library; {{ parsed.books.length - withIsbn }} without, added from the list.</li>
+        <li>{{ parsed.books.length }} books: {{ withIsbn }} with an ISBN, looked up on ISBNdb and then Open Library; {{ parsed.books.length - withIsbn }} without, added from the list.</li>
         <li>
           {{ recipeTotal.toLocaleString() }} recipes<template v-if="withEquipment"
             >, {{ withEquipment.toLocaleString() }} with equipment</template
@@ -204,7 +205,7 @@ function download() {
         </li>
       </ul>
       <p class="status">
-        Books take a few minutes, paced for Open Library. Recipes publish at once; anything doubtful
+        Books take a few minutes, one at a time. Recipes publish at once; anything doubtful
         is flagged on its recipe. Running the import again skips what it already added.
       </p>
       <button type="button" class="primary" @click="run">Import</button>

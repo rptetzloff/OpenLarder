@@ -2608,6 +2608,51 @@ finishes, with the PR number, and add what it finds. *Ray, 2026-11-08.*
           - [ ] What tells the site's pages from a program is the
             Sec-Fetch-Site header, which a program can send, as for the
             API's switch.
+          - [x] **ISBNdb is asked first when a book is added by its ISBN
+            (#282).** *Ray, 2026-12-13: adding a source "checks open
+            library and if not in there it returns that the isbn isn't
+            there... that needs to check isbndb as well"; then "I'd
+            actually prefer isbndb check first over open library. As I've
+            said before, open library sucks".* On Sources and in a
+            shelf's batch of ISBNs, a book ISBNdb knows is made from its
+            record: title, subtitle, authors, publisher and year. Open
+            Library is asked only for an ISBN ISBNdb doesn't know, or when
+            ISBNdb isn't answering or there's no key. When neither knows
+            it, Sources says so and opens "Add a book by hand" with the
+            ISBN already in it.
+            ~~Nothing of ISBNdb's is copied into a book's own fields but
+            an ISBN (2026-12-08, "just the isbn").~~ *Reversed for these
+            five things. Asked where a book's own title should come from,
+            since ISBNdb's couldn't be copied there, Ray: "planning on
+            data dump and API being disabled".* The first answer, "Show
+            it, person types", was given before that and isn't built.
+            Such a book is marked (`sources.from_isbndb`, migration 0102),
+            and it and its recipes are in no data dump.
+            *Claude's choice:* the mark and the dumps leaving these out,
+            so the licence's "not passed on" holds for dumps whatever the
+            switch says; always a new book, never joined to one here on
+            the word of ISBNdb's other ISBNs (it lists a revised edition
+            as the same book); an answer of "none" kept from the one
+            asking, so a book isn't asked about twice; the shelf's
+            wording no longer names where a book came from.
+            - [ ] **The API isn't kept from these books.** Switched off
+              as this is written; switched on, a program is given their
+              titles and authors as any other's. The mark is there for a
+              rule to read.
+            - [ ] **`--forget` doesn't undo it.** The copied details are
+              the book's own and stay; it says how many such books
+              there are.
+            - [ ] A second edition of a book added this way is a second
+              book until someone merges them: nothing joins them as Open
+              Library's work did. ISBNdb's record lists the other ISBNs,
+              so "is this the same book as …?" could be asked.
+            - [ ] A book request by ISBN alone still asks Open Library
+              for the title (`book_requests.py`): anyone can make one,
+              signed in or not, and ISBNdb is paid for by the request.
+            - [ ] An import of hundreds of books asks ISBNdb once a
+              book, as fast as they're added. If ISBNdb refuses for
+              asking too fast, that book comes from Open Library
+              without a word; only the log says.
 - [ ] **Add books to your shelf, or your want list, in bulk.** *Ray,
       2026-12-06: "next feature to deal with after this... bulk add books
       to shelf or want list". Asked: pasted ISBNs, ticked in lists, and a

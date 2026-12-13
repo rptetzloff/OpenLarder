@@ -81,7 +81,8 @@ onMounted(async () => {
       <blockquote class="attribution">{{ dumps.attribution }}</blockquote>
       <p>
         Each download has a README listing its tables and what's in them. Book details come from
-        Open Library and author facts from Wikidata, both public domain.
+        Open Library and author facts from Wikidata, both public domain. A book whose details came
+        from ISBNdb is left out, with its recipes.
       </p>
 
       <template v-if="dumps.older.length">

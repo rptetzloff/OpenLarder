@@ -5,7 +5,10 @@ limits stay low, since whoever wants everything takes the file.
 
 What's in them is what someone signed out sees (visibility.py with no
 viewer): no private family collection, nothing waiting for review, and no
-ingredient or author only those use. Nothing about accounts: no user ids,
+ingredient or author only those use. And no book added from ISBNdb's
+record (``Source.from_isbndb``; *Ray, 2026-12-13*, books.add_from_isbndb),
+nor its recipes: its title, authors, publisher and year are ISBNdb's, which
+its licence lets the site show and not pass on (isbndb.py). Nothing about accounts: no user ids,
 no who-added-what, no edit history.
 
 Ratings are in them as a recipe's page shows them: the average, to one
@@ -188,8 +191,10 @@ ABOUT = {
 
 def _seen() -> dict:
     """Each table's rows someone signed out sees."""
-    sources = select(Source.id).where(visibility.sources_seen_by(None))
-    recipes = select(Recipe.id).where(visibility.recipes_seen_by(None))
+    sources = select(Source.id).where(visibility.sources_seen_by(None), ~Source.from_isbndb)
+    recipes = select(Recipe.id).where(
+        visibility.recipes_seen_by(None), Recipe.source_id.in_(sources)
+    )
     ingredients = select(Ingredient.id).where(visibility.ingredients_seen_by(None))
     credited = select(Base.metadata.tables["source_credits"].c.author_id).where(
         Base.metadata.tables["source_credits"].c.source_id.in_(sources)
@@ -311,7 +316,8 @@ def readme(day: str, rows: dict[str, list[dict]], kind: str) -> str:
         "",
         "Book details come from Open Library and author facts from Wikidata, both",
         "public domain (CC0). Private family collections, anything waiting for",
-        "review, and everything about accounts are left out.",
+        "review, books whose details came from ISBNdb (with their recipes), and",
+        "everything about accounts are left out.",
         "",
         "WHAT'S IN IT",
         "",

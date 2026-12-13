@@ -222,10 +222,17 @@ from Hardcover looks up the rest, 500 editions a press. The free plan allows
 
 ### ISBNdb
 
-Books' details and covers from ISBNdb, a paid service (`isbndb.py`). Its
-records are kept apart, in `isbndb_records`, and shown on the site's own
-pages only: never in a data dump, nor to a program reading the API, as its
-licence asks. Its cover comes first, then Hardcover's, then Open Library's.
+Books' details and covers from ISBNdb, a paid service (`isbndb.py`). A
+book added by its ISBN is made from ISBNdb's record where it has one
+(*Ray, 2026-12-13*): its title, subtitle, authors, publisher and year
+become the book's own, the book is marked (`sources.from_isbndb`), and it
+and its recipes are left out of the data dumps. Open Library is asked
+only for an ISBN ISBNdb doesn't know. The API isn't kept from such a
+book: that rests on the API being switched off (Admin).
+
+The rest of a record is kept apart, in `isbndb_records`, and shown on the
+site's own pages only: never in a data dump, nor to a program reading the
+API, as its licence asks. Its cover comes first, then Hardcover's, then Open Library's.
 Its title, subtitle, publisher and year are shown in place of ours where a
 person hasn't set ours by hand or kept it (the edit form's "Keep our
 title"), and a title that isn't plainly ours waits in Suggestions
@@ -244,7 +251,7 @@ key nothing is asked or shown.
 
 **If the subscription ends**, its licence asks for everything taken from it
 to be deleted: run `python -m openlarder.isbndb --forget` in the app's
-container. It takes the suggestions of its titles, authors, editions and tags too, and the authors accepted; editions and tags accepted are ours, and stay. Pages fall back to Hardcover and Open Library. Cloudflare may
+container. It takes the suggestions of its titles, authors, editions and tags too, and the authors accepted; editions and tags accepted are ours, and stay. **It does not undo a book made from ISBNdb's record**: that book's title, authors, publisher and year are its own and stay, and the command says how many such books there are. Pages fall back to Hardcover and Open Library. Cloudflare may
 keep showing an ISBNdb cover it had stored until it drops it; purge its
 cache to be sure.
 

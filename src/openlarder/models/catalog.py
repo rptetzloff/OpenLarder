@@ -162,6 +162,10 @@ class Source(Reviewed, Timestamps, Base):
     # A person set the title or subtitle by hand, so it's shown rather than
     # ISBNdb's (isbndb_titles.py, migration 0096).
     title_by_person: Mapped[bool] = mapped_column(nullable=False, server_default=false())
+    # Added from ISBNdb's record of its ISBN: its title, subtitle, authors,
+    # publisher and year were ISBNdb's (books.add_from_isbndb, migration
+    # 0102). It and its recipes are in no dump.
+    from_isbndb: Mapped[bool] = mapped_column(nullable=False, server_default=false())
     open_library_work_id: Mapped[str | None] = mapped_column(Text, unique=True)
     # Who added it, from migration 0041: a contributor's waits for review.
     created_by: Mapped[uuid.UUID | None] = mapped_column(

@@ -88,7 +88,7 @@ async def test_suggested_as_it_is_asked_and_added_once_accepted(
     assert one["edition"] == {
         "source_id": book,
         "isbn13": HARD,
-        "book": "Love Is a Pink Cake",
+        "book": "Pink Cake",
         "exists": True,
         "missing": True,
     }

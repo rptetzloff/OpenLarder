@@ -4,8 +4,9 @@ Open Library.
 Books are the only kind of source so far (migration 0019); the routes say
 source because later kinds come through them too. Reading is public, because
 the catalog is open data. Adding is for admins
-until review exists (migration 0010); it looks the ISBN up on Open Library
-and stores what comes back.
+until review exists (migration 0010); it looks the ISBN up on ISBNdb, then
+on Open Library, and stores what comes back (*Ray, 2026-12-13: ISBNdb
+first*; before that, Open Library alone).
 """
 
 import logging
@@ -326,6 +327,9 @@ class AddByIsbn(BaseModel):
 
 class Added(BaseModel):
     id: uuid.UUID
+    # Whose record the book was made from: ISBNdb's, asked first, or Open
+    # Library's.
+    via: Literal["isbndb", "open_library"] = "open_library"
 
 
 def _cover(cover_id: int | None) -> str | None:
@@ -933,22 +937,38 @@ async def add_by_isbn(
     transport: Transport,
     hc: Hardcover,
 ) -> Added:
-    """A book by its ISBN, from Open Library. A contributor's waits for
-    review (migration 0041)."""
+    """A book by its ISBN: from ISBNdb's record of it, or, when ISBNdb
+    doesn't know it, isn't answering or there's no key, from Open Library's
+    (*Ray, 2026-12-13: "I'd actually prefer isbndb check first over open
+    library"*; books.py). A contributor's waits for review (migration
+    0041)."""
     try:
         isbn13 = isbn.normalise(body.isbn)
     except isbn.InvalidIsbn as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
-    # Checked before asking Open Library, so a book already here costs no request.
+    # Checked before asking anyone, so a book already here costs no request.
     existing = await session.scalar(select(Edition.source_id).where(Edition.isbn13 == isbn13))
     if existing is not None:
         raise await _already_here(session, admin, existing)
+    answer = await edition_covers.isbndb_has(isbn13, hc.isbndb_key, hc.isbndb_transport)
+    asked, record = answer
+    if record is not None:
+        source_id = await books_module.add_from_isbndb(session, isbn13, record)
+        await _mark_new(session, admin, source_id)
+        await _check_title(session, source_id)
+        await edition_covers.ask_for_isbn(
+            session, isbn13, hc.token, hc.transport, isbndb_answer=answer
+        )
+        await session.commit()
+        log.info("%s added %s from ISBNdb", admin.id, isbn13)
+        return Added(id=source_id, via="isbndb")
     try:
         found = await openlibrary.find_by_isbn(isbn13, transport)
     except openlibrary.NotFound:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "Open Library has no book with that ISBN."
+            status.HTTP_404_NOT_FOUND,
+            NEITHER_HAS_IT if asked else "Open Library has no book with that ISBN.",
         ) from None
     except openlibrary.Unavailable as exc:
         log.warning("Open Library lookup failed for %s: %s", isbn13, exc)
@@ -971,11 +991,16 @@ async def add_by_isbn(
         await _mark_new(session, admin, source_id)
         await _check_title(session, source_id)
     await edition_covers.ask_for_isbn(
-        session, isbn13, hc.token, hc.transport, hc.isbndb_key, hc.isbndb_transport
+        session, isbn13, hc.token, hc.transport, hc.isbndb_key, hc.isbndb_transport, answer
     )
     await session.commit()
     log.info("%s added %s (%s)", admin.id, isbn13, found.title)
     return Added(id=source_id)
+
+
+NEITHER_HAS_IT = (
+    "Neither ISBNdb nor Open Library has a book with that ISBN. You can add it by hand."
+)
 
 
 async def _which(session, user: User, exc: WhichBook) -> HTTPException:
