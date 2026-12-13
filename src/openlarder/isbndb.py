@@ -16,9 +16,9 @@ store it "to the extent necessary to operate your Subscriber Products for
 the duration of the subscription". So:
 
 - its records are kept apart, in isbndb_records (models/isbndb.py), and
-  nothing of them is copied into a book's own fields, but for one thing a
-  moderator decides: an ISBN it lists, accepted as an edition of ours
-  (isbndb_editions.py; *Ray, 2026-12-08: "only the ISBN"*). A cuisine or
+  ~~nothing of them is copied into a book's own fields, but for one thing
+  a moderator decides: an ISBN it lists, accepted as an edition of ours
+  (isbndb_editions.py; *Ray, 2026-12-08: "only the ISBN"*)~~. A cuisine or
   diet its subjects suggest (isbndb_subjects.py) is one of our own tags,
   and a moderator accepting it copies nothing of ISBNdb's;
 - they are in no data dump, and no answer to a program reading the public
@@ -29,6 +29,28 @@ the duration of the subscription". So:
   the subscription ends; pages fall back to Hardcover and Open Library.
   Cloudflare may go on showing an ISBNdb cover it has kept until it drops
   it or is purged.
+
+**Reversed in part, 2026-12-13.** *Ray: "I'd actually prefer isbndb check
+first over open library. As I've said before, open library sucks"; and,
+asked where a book's own title should then come from, since ISBNdb's
+couldn't be copied there: "planning on data dump and API being
+disabled".* A book added by its ISBN is now made from ISBNdb's record when
+it has one: its title, subtitle, authors, publisher and year are copied
+into the book's own fields (books.add_from_isbndb), and the book is marked
+(``sources.from_isbndb``, migration 0102). Open Library is asked only for
+an ISBN ISBNdb doesn't know. What still holds, and what doesn't:
+
+- such a book, and its recipes, are in no data dump (dumps.py reads the
+  mark), whether or not dumps are switched on;
+- **the API is not kept from them**: with the API switched on, a program
+  is given these books' titles and authors as any other book's. It is
+  switched off as this is written (switches.py); the mark is there for a
+  rule to read if it's opened again;
+- **`--forget` does not undo it**: the copied details are the book's own
+  and stay. It says how many such books there are (`copied`);
+- everything else of the record (cover, synopsis, pages, binding,
+  language, other ISBNs, subjects) is kept apart and shown only to the
+  site's pages, as before.
 
 **What's shown of it** on a book's page: its cover, title, subtitle,
 publisher and year (isbndb_titles.py), authors a moderator accepted
@@ -51,10 +73,10 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 import httpx2
-from sqlalchemy import delete, update
+from sqlalchemy import delete, func, select, update
 
 from openlarder import cover_colors, isbn
-from openlarder.models import Edition, IsbndbRecord, Suggestion
+from openlarder.models import Edition, IsbndbRecord, Source, Suggestion
 
 log = logging.getLogger(__name__)
 
@@ -339,6 +361,13 @@ async def forget(session) -> int:
     return gone
 
 
+async def copied(session) -> int:
+    """How many books were added from ISBNdb's record (books.add_from_isbndb)
+    and so have its title, authors, publisher and year as their own, which
+    `forget` leaves."""
+    return await session.scalar(select(func.count()).select_from(Source).where(Source.from_isbndb))
+
+
 async def _main() -> None:
     from openlarder.db import dispose_engine, session_factory
 
@@ -354,6 +383,12 @@ async def _main() -> None:
         return
     async with session_factory()() as session:
         print(f"Deleted {await forget(session)} records from ISBNdb.")
+        kept = await copied(session)
+        if kept:
+            print(
+                f"{kept} books were added from ISBNdb's record: their title, authors,"
+                " publisher and year are their own now, and were left."
+            )
     await dispose_engine()
 
 

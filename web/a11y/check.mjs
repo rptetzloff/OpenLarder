@@ -2280,7 +2280,7 @@ const ISBNS_TYPED = `(() => {
   const panel = document.querySelector("details.shelf-isbn-add");
   if (!panel?.open) return "Your shelf has no “Add books by ISBN”";
   if (words(document.querySelector('label[for="shelf-isbns"]')) !== "ISBNs, one per line") return "The box isn't labelled";
-  if (!words(document.getElementById(document.getElementById("shelf-isbns").getAttribute("aria-describedby"))).includes("added from Open Library")) return "The box doesn't say what happens to a book not here";
+  if (!words(document.getElementById(document.getElementById("shelf-isbns").getAttribute("aria-describedby"))).includes("is added, and asked to be indexed")) return "The box doesn't say what happens to a book not here";
   if (words(panel.querySelector("legend")) !== "These are books") return "The choice of have or want has no legend";
   const choices = [...panel.querySelectorAll('input[type="radio"]')].map((r) => words(r.closest("label")));
   if (choices.join() !== "I have,I've ordered,I want") return "The choices are " + choices.join(", ");

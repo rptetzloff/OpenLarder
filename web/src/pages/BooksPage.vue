@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PageBand from "../components/PageBand.vue";
 import SourceCover from "../components/SourceCover.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AdminBar from "../components/AdminBar.vue";
 import AgreementPanel from "../components/AgreementPanel.vue";
 import ShelfChooseBar from "../components/ShelfChooseBar.vue";
@@ -262,7 +262,9 @@ async function addSite() {
   }
 }
 
-// A book without an ISBN Open Library knows.
+// A book without an ISBN, or with one neither ISBNdb nor Open Library
+// knows: then its panel is opened with the ISBN in it (`add`).
+const handOpen = ref(false);
 const handTitle = ref("");
 const handAuthors = ref("");
 const handYear = ref("");
@@ -302,6 +304,17 @@ async function add(into: string | null = null) {
     if ("choices" in added) {
       which.value = added;
       adding.value = false;
+      return;
+    }
+    if ("unknown" in added) {
+      // Nobody has it: say so, and open the form for adding it by hand with
+      // the ISBN already in it.
+      error.value = added.unknown;
+      handIsbn.value = isbn.value.trim();
+      handOpen.value = true;
+      adding.value = false;
+      await nextTick();
+      document.getElementById("hand-title")?.focus();
       return;
     }
     // A full load, so the new book's page fetches what was just stored.
@@ -399,8 +412,13 @@ async function add(into: string | null = null) {
           />
         </form>
       </details>
-      <details v-if="user.may_claim && user.agreed" class="add-panel">
-        <summary>Add a book without an ISBN</summary>
+      <details
+        v-if="user.may_claim && user.agreed"
+        class="add-panel"
+        :open="handOpen"
+        @toggle="handOpen = ($event.target as HTMLDetailsElement).open"
+      >
+        <summary>Add a book by hand</summary>
         <form class="recipe-form" @submit.prevent="addByHand">
           <label for="hand-title">Title</label>
           <input id="hand-title" v-model="handTitle" required maxlength="300" />
@@ -408,7 +426,7 @@ async function add(into: string | null = null) {
           <input id="hand-authors" v-model="handAuthors" maxlength="500" />
           <label for="hand-year">Year (optional)</label>
           <input id="hand-year" v-model="handYear" inputmode="numeric" maxlength="4" />
-          <label for="hand-isbn">ISBN, if it has one Open Library doesn't know (optional)</label>
+          <label for="hand-isbn">ISBN, if it has one (optional)</label>
           <input id="hand-isbn" v-model="handIsbn" inputmode="numeric" maxlength="40" />
           <p v-if="handError" class="error" role="alert">{{ handError }}</p>
           <button type="submit" class="primary">Add the book</button>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Books put on a shelf, as had, ordered or wanted, by their ISBNs, pasted or
 // scanned as a batch (*Ray, 2026-12-06: "bulk add books to shelf or want
-// list"; asked: one choice for the batch, and a book not here added from
-// Open Library and asked to be indexed*). Sent one at a time, so each line
-// says what happened as it does, and Open Library is asked at a person's
+// list"; asked: one choice for the batch, and a book not here added and
+// asked to be indexed*; added from ISBNdb's record, or Open Library's when
+// ISBNdb doesn't know it, *Ray, 2026-12-13*). Sent one at a time, so each
+// line says what happened as it does, and those two are asked at a person's
 // pace; Stop ends it after the one in hand. Or read out of a file another
 // site exported (bookFile.ts), into the same box.
 import { computed, ref } from "vue";
@@ -93,13 +94,13 @@ function said(r: ShelvedByIsbn): string {
       return `Already ${where(r)}: left there.`;
     case "new":
       return (
-        `New to OpenLarder: added from Open Library, put ${where(r)}, and asked to be indexed.` +
+        `New to OpenLarder: added, put ${where(r)}, and asked to be indexed.` +
         (props.publishesDirectly ? "" : " Others see it once a moderator has looked at it.")
       );
     case "waiting":
       return "Someone has added it already, and it's waiting for review.";
     case "not_found":
-      return "Open Library doesn't know this ISBN.";
+      return "No book was found for this ISBN.";
     case "which":
       return "Open Library has it under a book that has been split in two here.";
   }
@@ -161,8 +162,8 @@ async function run() {
     <form @submit.prevent="run">
       <label for="shelf-isbns">ISBNs, one per line</label>
       <p id="shelf-isbns-help" class="help">
-        Paste them, or scan the barcodes. A book not in OpenLarder yet is added from Open Library,
-        and asked to be indexed.
+        Paste them, or scan the barcodes. A book not in OpenLarder yet is added, and asked to be
+        indexed.
       </p>
       <textarea
         id="shelf-isbns"

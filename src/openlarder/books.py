@@ -1,4 +1,9 @@
-"""Adding a book to the catalog from what Open Library returned.
+"""Adding a book to the catalog from what ISBNdb or Open Library returned.
+
+ISBNdb is asked first (*Ray, 2026-12-13: "I'd actually prefer isbndb check
+first over open library"*), and a book it knows is made from its record
+(add_from_isbndb). Open Library is for an ISBN ISBNdb doesn't know, and the
+rest of this is about a book from there.
 
 A book is a Source with one or more Editions. An ISBN names one edition, so a
 second ISBN for a book already in the catalog joins it as another edition,
@@ -18,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from openlarder import book_split
 from openlarder.author_names import name_key
+from openlarder.isbndb import Record
 from openlarder.models import Author, Edition, Source, SourceCredit
 from openlarder.openlibrary import FoundBook
 
@@ -118,6 +124,46 @@ async def add_book(
     )
     await session.flush()
     return work.id, existed
+
+
+async def add_from_isbndb(session: AsyncSession, isbn13: str, record: Record) -> uuid.UUID:
+    """A new book from ISBNdb's record of its ISBN: the title, subtitle,
+    authors, publisher and year are copied from it, and the book marked
+    (``Source.from_isbndb``).
+
+    *Ray, 2026-12-13.* Until then nothing of ISBNdb's was copied into a
+    book's own fields but an ISBN (isbndb.py); asked where a book's own
+    title should come from when ISBNdb is asked first, Ray: "planning on
+    data dump and API being disabled". What that leaves to this module:
+    the mark, which the dumps read to leave these books out.
+
+    Always a new book. ISBNdb lists a book's other ISBNs, but "a revised
+    edition, or one with another title, as another ISBN of the same book"
+    (isbndb_editions.py), so an ISBN is never joined to a book here on its
+    word: two that are one are merged on the book's page. Authors are
+    matched by name, as for a book added by hand (author_named). The
+    caller has checked the ISBN isn't here, and that the record has a
+    title."""
+    work = Source(title=record.title, subtitle=record.subtitle, from_isbndb=True)
+    session.add(work)
+    await session.flush()
+    for position, name in enumerate(dict.fromkeys(record.authors), start=1):
+        author = await author_named(session, name)
+        session.add(
+            SourceCredit(
+                source_id=work.id, author_id=author.id, position=position, credited_as=name
+            )
+        )
+    session.add(
+        Edition(
+            source_id=work.id,
+            isbn13=isbn13,
+            publisher=record.publisher,
+            published_year=record.published_year,
+        )
+    )
+    await session.flush()
+    return work.id
 
 
 async def add_without_isbn(
